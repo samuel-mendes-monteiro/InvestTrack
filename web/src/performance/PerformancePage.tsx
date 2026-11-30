@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { usePerformance, type Period } from '../api/queries'
+import { ChartLoading } from '../components/ChartLoading'
 import { Metric } from '../components/Metric'
 import { pct, toneOf, wholePct } from '../format'
 import { PERIODS } from '../labels'
@@ -18,7 +19,13 @@ export function PerformancePage() {
     setParams(value === 'ALL' ? {} : { periodo: value }, { replace: true })
   }
 
-  if (performance.isPending) return <p className="muted">Calculando a rentabilidade…</p>
+  if (performance.isPending) {
+    return (
+      <div className="page">
+        <ChartLoading title="Rentabilidade acumulada" />
+      </div>
+    )
+  }
   if (performance.isError) return <p className="alert error">{performance.error.message}</p>
 
   const perf = performance.data
@@ -33,8 +40,11 @@ export function PerformancePage() {
         </p>
       )}
 
-      {!perf.points.length ? (
-        !perf.syncing && <p className="muted">Registre uma compra para ver a rentabilidade.</p>
+      {/* Partial history draws a wrong curve and wrong totals: hide both until it's complete. */}
+      {perf.syncing ? (
+        <ChartLoading title="Rentabilidade acumulada" progress={perf.progress} />
+      ) : !perf.points.length ? (
+        <p className="muted">Registre uma compra para ver a rentabilidade.</p>
       ) : (
         <>
           <PerformanceCard

@@ -133,6 +133,27 @@ test('also charts the return, linking to the Rentabilidade page', async () => {
   expect(within(chart).getByRole('link', { name: /Ver CDI, Ibovespa/ })).toHaveAttribute('href', '/rentabilidade')
 })
 
+test('while history downloads, the return chart shows its progress instead of a partial curve', async () => {
+  let calls = 0
+  fakeApi({
+    'GET /portfolio': { body: portfolio([position()]) },
+    'GET /performance': () => {
+      calls += 1
+      // First answer: only part of the history is stored, so the numbers are wrong.
+      return { body: calls === 1 ? performance({ syncing: true, progress: 0.4, twr: '3.1' }) : performance() }
+    },
+  })
+  renderWithApp(<PortfolioPage />)
+
+  const bar = await screen.findByRole('progressbar', { name: 'Baixando o histórico… 40%' })
+  expect(bar).toHaveAttribute('aria-valuenow', '40')
+  expect(screen.queryByText('+3,10%')).not.toBeInTheDocument()
+
+  const chart = await screen.findByRole('region', { name: 'Rentabilidade acumulada' }, { timeout: 8000 })
+  expect(within(chart).getByText('+48,82%', { selector: '.chart-figure' })).toBeInTheDocument()
+  expect(screen.queryByRole('progressbar')).not.toBeInTheDocument()
+}, 10000)
+
 test('while fixed income is being valued, the net worth waits instead of being wrong', async () => {
   let calls = 0
   fakeApi({
