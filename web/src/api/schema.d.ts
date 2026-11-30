@@ -994,6 +994,11 @@ export interface components {
             /** Points */
             points: components["schemas"]["PerformancePoint"][];
             /**
+             * Progress
+             * @description Share of the download already stored, 0 to 1, by files; null when not downloading or not started yet
+             */
+            progress?: number | null;
+            /**
              * Start
              * @description First trading day with a position, or the close a period starts from
              */

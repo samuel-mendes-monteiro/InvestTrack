@@ -163,3 +163,20 @@ def test_ipca_is_downloaded_whole_and_stored(engine):
     m.sync(date(2026, 11, 12))
     m._fetch_ipca.assert_called_once_with(date(2000, 1, 1), TODAY)
     assert m.series("IPCA", date(2026, 1, 1)) == {date(2026, 10, 1): Decimal("0.14")}
+
+
+def test_progress_counts_the_files_loaded(engine):
+    seen = []
+    cotahist = fake_cotahist()
+    m = market(engine, cotahist)
+    day = cotahist.fetch_day.side_effect
+
+    def record(d):
+        seen.append(m.progress)
+        return day(d)
+
+    cotahist.fetch_day.side_effect = record
+    assert m.progress is None  # nothing downloading
+    m.sync(date(2026, 11, 12))  # IBOV, CDI, IPCA, then Nov 12 and 13
+    assert seen == [3 / 5, 4 / 5]
+    assert m.progress is None

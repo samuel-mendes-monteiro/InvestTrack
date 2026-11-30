@@ -45,6 +45,7 @@ IPCA_SINCE = date(2000, 1, 1)
 
 class MarketDataSource(Protocol):
     syncing: bool
+    progress: float | None
 
     def is_synced(self, start: date, *, prices: bool = True) -> bool: ...
     def sync(self, start: date, *, prices: bool = True) -> None: ...
@@ -95,6 +96,10 @@ class MarketData:
         # One clock for "today" and for load timestamps, so tests control both.
         self._clock = clock
         self._lock = threading.Lock()
+        # Files loaded / files to load in the running sync. Plain ints written by
+        # the sync thread and read by requests: each assignment is atomic.
+        self._done = 0
+        self._total = 0
 
     def _today(self) -> date:
         return _day(self._clock())
@@ -102,6 +107,17 @@ class MarketData:
     @property
     def syncing(self) -> bool:
         return self._lock.locked()
+
+    @property
+    def progress(self) -> float | None:
+        """Share of the running download already stored, 0 to 1; None when idle.
+
+        It counts files, not bytes: a closed month weighs more than a day or a
+        benchmark, so the bar moves unevenly, but it only ever moves forward.
+        """
+        if not self.syncing or not self._total:
+            return None
+        return self._done / self._total
 
     def last_day(self) -> date:
         return self._today() - timedelta(days=1)
@@ -172,12 +188,16 @@ class MarketData:
         if not self._lock.acquire(blocking=False):
             return
         try:
-            for period in self.missing(start, prices=prices):
+            todo = self.missing(start, prices=prices)
+            self._done, self._total = 0, len(todo)
+            for period in todo:
                 try:
                     self._load(period, start)
                 except HistoryUnavailableError as e:
                     log.warning("Could not load %s: %s", period, e)
+                self._done += 1  # a failed file is done too: it waits for the next sync
         finally:
+            self._done = self._total = 0
             self._lock.release()
 
     def _load(self, period: str, start: date) -> None:
@@ -272,6 +292,7 @@ class StaticMarketData:
     """Fixed history (tests, offline demos): always synced, never downloads."""
 
     syncing = False
+    progress = None
 
     def __init__(
         self,

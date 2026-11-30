@@ -1148,6 +1148,20 @@
             "title": "Points",
             "type": "array"
           },
+          "progress": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Share of the download already stored, 0 to 1, by files; null when not downloading or not started yet",
+            "title": "Progress"
+          },
           "start": {
             "anyOf": [
               {

@@ -802,6 +802,18 @@ def test_missing_history_is_downloaded_in_the_background():
     assert market.synced_from == [MON]  # TestClient runs background tasks after the response
 
 
+class HalfwayMarket(UnsyncedMarket):
+    syncing = True
+    progress = 0.4
+
+
+def test_a_running_download_reports_how_far_it_got():
+    with performance_client(HalfwayMarket()) as client:
+        client.post("/operations", json=op(day="2026-03-02"))
+        body = client.get("/performance").json()
+    assert (body["syncing"], body["progress"]) == (True, 0.4)
+
+
 # --- fixed income ------------------------------------------------------------
 
 WED = date(2026, 3, 4)

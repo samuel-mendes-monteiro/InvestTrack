@@ -282,6 +282,13 @@ class PerformancePoint(BaseModel):
 
 class PerformanceOut(BaseModel):
     syncing: bool = Field(description="Historical data is being downloaded; numbers may change")
+    progress: float | None = Field(
+        None,
+        ge=0,
+        le=1,
+        description="Share of the download already stored, 0 to 1, by files; null when "
+        "not downloading or not started yet",
+    )
     start: date | None = Field(
         description="First trading day with a position, or the close a period starts from"
     )

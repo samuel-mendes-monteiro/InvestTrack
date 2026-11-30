@@ -26,9 +26,10 @@ from investtrack.storage.market_data import CDI, IBOV
 router = APIRouter(tags=["portfolio"])
 
 
-def empty(syncing: bool) -> PerformanceOut:
+def empty(syncing: bool, progress: float | None = None) -> PerformanceOut:
     return PerformanceOut(
         syncing=syncing,
+        progress=progress,
         start=None,
         as_of=None,
         twr=None,
@@ -93,7 +94,7 @@ def performance(
         )
     }
     if not history:
-        return empty(syncing)
+        return empty(syncing, market.progress)
 
     # Money put in until each close, over the whole history: a period's
     # gain is its change in net worth minus what went in during it.
@@ -155,6 +156,7 @@ def performance(
     last = points[-1]
     return PerformanceOut(
         syncing=syncing,
+        progress=market.progress,
         start=points[0].date,
         as_of=last.date,
         twr=last.twr,
