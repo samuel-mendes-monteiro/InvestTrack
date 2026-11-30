@@ -9,6 +9,7 @@ import { LoginPage } from './auth/LoginPage'
 import { ForgotPasswordPage, ResetPasswordPage } from './auth/PasswordReset'
 import { BarsIcon, ChartIcon, CoinsIcon, EyeIcon, EyeOffIcon, ListIcon, LogoMark, PlusIcon, WalletIcon } from './components/Icons'
 import { LandingPage } from './landing/LandingPage'
+import { LegalPage } from './legal/LegalPage'
 import { NewOperationDialog } from './operations/NewOperationDialog'
 import { toggleHideValues, useHideValues } from './privacy'
 
@@ -42,6 +43,14 @@ function Public() {
       <Route path="/criar-conta" element={<LoginPage key="register" notice={null} initialTab="register" />} />
       <Route path="/esqueci-senha" element={<ForgotPasswordPage />} />
       <Route path="/redefinir-senha" element={<ResetPasswordPage />} />
+      <Route
+        path="/privacidade"
+        element={
+          <main>
+            <LegalPage backTo="/" backLabel="Voltar ao início" />
+          </main>
+        }
+      />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
@@ -169,6 +178,7 @@ function Shell() {
             ))}
             <Route path="/perfil" element={<ProfilePage />} />
             <Route path="/ajuda/importar-b3" element={<ImportGuidePage />} />
+            <Route path="/privacidade" element={<LegalPage backTo="/perfil" backLabel="Voltar para o Perfil" />} />
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
         </Suspense>

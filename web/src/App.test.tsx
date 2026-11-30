@@ -37,6 +37,20 @@ test('the sign-up link opens the form on the Criar conta tab', async () => {
   expect(screen.getByLabelText('Repita a senha')).toBeInTheDocument()
 })
 
+test('sign-up links to the privacy policy, which opens without a session', async () => {
+  fakeApi({ 'GET /auth/me': NO_SESSION })
+  renderWithApp(<App />, { path: '/criar-conta' })
+  await userEvent.click(await screen.findByRole('link', { name: /política de privacidade/ }))
+  expect(await screen.findByRole('heading', { level: 1, name: 'Privacidade e termos de uso' })).toBeInTheDocument()
+})
+
+test('the privacy policy opens logged in too, from the profile', async () => {
+  fakeApi({ 'GET /auth/me': ME })
+  renderWithApp(<App />, { path: '/perfil' })
+  await userEvent.click(await screen.findByRole('link', { name: 'Privacidade e termos de uso' }))
+  expect(await screen.findByRole('heading', { level: 1, name: 'Privacidade e termos de uso' })).toBeInTheDocument()
+})
+
 test('an unknown address without a session goes to the product page', async () => {
   fakeApi({ 'GET /auth/me': NO_SESSION })
   renderWithApp(<App />, { path: '/rentabilidade' })

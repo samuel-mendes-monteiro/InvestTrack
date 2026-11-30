@@ -147,6 +147,9 @@ function RegisterForm() {
       <button type="submit" className="primary" disabled={mutation.isPending}>
         {mutation.isPending ? 'Criando…' : 'Criar conta'}
       </button>
+      <small>
+        Ao criar a conta, você concorda com os <Link to="/privacidade">termos de uso e a política de privacidade</Link>.
+      </small>
       <small>A primeira conta criada fica com os dados que já existiam antes do login.</small>
     </form>
   )

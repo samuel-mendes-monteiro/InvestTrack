@@ -82,3 +82,37 @@ test('deleting the account asks for the password, then logs out', async () => {
   await vi.waitFor(() => expect(getSession().status).toBe('out'))
   expect(await api.sent('POST /auth/delete-account')).toEqual([{ password: 'wrong one' }, { password: 'long enough' }])
 })
+
+test('downloads a copy of the data as a JSON file', async () => {
+  const data = { account: { email: 'ana@example.com' }, operations: [] }
+  fakeApi({ 'GET /auth/me': ME, 'GET /auth/export': { body: data } })
+  // jsdom has no files or downloads: catch the file and the click instead.
+  let saved: Blob | undefined
+  const createObjectURL = vi.fn((blob: Blob) => ((saved = blob), 'blob:copy'))
+  Object.assign(URL, { createObjectURL, revokeObjectURL: vi.fn() })
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+
+  renderWithApp(<ProfilePage />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Baixar meus dados' }))
+
+  await vi.waitFor(() => expect(click).toHaveBeenCalled())
+  const link = click.mock.contexts[0] as HTMLAnchorElement
+  expect(link.download).toMatch(/^investtrack-\d{4}-\d{2}-\d{2}\.json$/)
+  expect(JSON.parse(await saved!.text())).toEqual(data)
+  click.mockRestore()
+})
+
+test('a failed download says why and saves nothing', async () => {
+  fakeApi({
+    'GET /auth/me': ME,
+    'GET /auth/export': { status: 500, body: { detail: { code: 'X', message: 'Erro no servidor.' } } },
+  })
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+
+  renderWithApp(<ProfilePage />)
+  await userEvent.click(await screen.findByRole('button', { name: 'Baixar meus dados' }))
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Erro no servidor.')
+  expect(click).not.toHaveBeenCalled()
+  click.mockRestore()
+})

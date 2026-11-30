@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/react-query'
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router'
 import { api, call } from '../api/client'
 import { useMe } from '../api/queries'
 import { markLoggedOut } from '../api/session'
@@ -29,7 +30,11 @@ export function ProfilePage() {
         </div>
       </section>
       <PasswordForm />
+      <DownloadData />
       <DeleteAccount />
+      <p className="muted profile-legal">
+        <Link to="/privacidade">Privacidade e termos de uso</Link>
+      </p>
     </div>
   )
 }
@@ -111,6 +116,55 @@ function PasswordForm() {
       </form>
     </section>
   )
+}
+
+/**
+ * A copy of everything the account entered (LGPD art. 18). Fetched through the
+ * API client rather than a plain link, so an expired session logs out and an
+ * error shows here, instead of the browser saving the error as the file.
+ */
+function DownloadData() {
+  const mutation = useMutation({
+    mutationFn: () => call(api.GET('/api/auth/export')),
+    onSuccess: (data) => saveFile(`investtrack-${localDay()}.json`, JSON.stringify(data, null, 2)),
+  })
+
+  return (
+    <section className="card" aria-labelledby="data-title">
+      <h2 id="data-title">Seus dados</h2>
+      <p className="muted">
+        Um arquivo JSON com tudo o que você registrou ou importou: operações, proventos lançados, renda fixa e custos
+        de bonificação. Serve de cópia de segurança ou para levar a outro programa.
+      </p>
+      {mutation.isError && (
+        <p className="alert error" role="alert">
+          {mutation.error.message}
+        </p>
+      )}
+      <div className="actions">
+        <button onClick={() => mutation.mutate()} disabled={mutation.isPending}>
+          {mutation.isPending ? 'Preparando…' : 'Baixar meus dados'}
+        </button>
+      </div>
+    </section>
+  )
+}
+
+/** Today in the user's time zone, as 2026-11-30 (toISOString would give UTC's day). */
+function localDay() {
+  const d = new Date()
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
+/** Hand the browser a file to save: a link to an in-memory copy, clicked once. */
+function saveFile(name: string, text: string) {
+  const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+  const link = document.createElement('a')
+  link.href = url
+  link.download = name
+  link.click()
+  // Free the memory, but not at once: some browsers still read the URL after click() returns.
+  setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
 /** The way out: everything goes, after the password. There is no undo. */

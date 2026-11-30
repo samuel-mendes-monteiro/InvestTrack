@@ -118,7 +118,9 @@ export function LandingPage() {
         </section>
       </main>
 
-      <footer className="landing-footer muted">InvestTrack · projeto de código aberto, licença MIT</footer>
+      <footer className="landing-footer muted">
+        InvestTrack · projeto de código aberto, licença MIT · <Link to="/privacidade">Privacidade e termos</Link>
+      </footer>
     </div>
   )
 }

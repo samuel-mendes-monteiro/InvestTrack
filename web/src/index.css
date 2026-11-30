@@ -1631,6 +1631,52 @@ a.button:focus-visible {
 
 /* --- Help pages ------------------------------------------------------------ */
 
+/* Privacy and terms: running text, so headings and lists sit closer than in cards elsewhere. */
+.legal {
+  margin: 0 auto;
+}
+
+.legal a {
+  color: var(--accent);
+}
+
+.legal .card > h2 {
+  margin: 0 0 4px;
+}
+
+.legal h3 {
+  margin: 20px 0 6px;
+  font-size: 1rem;
+}
+
+.legal p,
+.legal ul {
+  margin: 0 0 8px;
+  line-height: 1.55;
+}
+
+.legal ul {
+  display: grid;
+  gap: 6px;
+  padding-left: 20px;
+}
+
+.legal .welcome-hero .muted {
+  margin: 8px 0 0;
+  font-size: 0.85rem;
+}
+
+.landing-footer a,
+.profile-legal a {
+  color: inherit;
+}
+
+.profile-legal {
+  margin: 0;
+  font-size: 0.85rem;
+  text-align: center;
+}
+
 .guide {
   max-width: 760px;
 }
