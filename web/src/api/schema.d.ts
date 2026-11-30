@@ -24,6 +24,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/auth/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Export
+         * @description Everything the account entered, as a JSON file to download.
+         *
+         *     The copy of their data the LGPD (art. 18, II and V) gives every user.
+         *     Never the password hash or sessions: they are secrets, not the user's data.
+         */
+        get: operations["export_api_auth_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/auth/login": {
         parameters: {
             query?: never;
@@ -561,6 +584,26 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** DataExport */
+        DataExport: {
+            account: components["schemas"]["UserOut"];
+            /** Bonus Costs */
+            bonus_costs: components["schemas"]["ExportBonusCost"][];
+            /**
+             * Exported At
+             * Format: date-time
+             */
+            exported_at: string;
+            /** Fixed Income */
+            fixed_income: components["schemas"]["ExportFixedIncome"][];
+            /**
+             * Incomes
+             * @description Manual entries only
+             */
+            incomes: components["schemas"]["ExportIncome"][];
+            /** Operations */
+            operations: components["schemas"]["OperationOut"][];
+        };
         /** ErrorDetail */
         ErrorDetail: {
             /** Available */
@@ -597,6 +640,68 @@ export interface components {
         /** ErrorOut */
         ErrorOut: {
             detail: components["schemas"]["ErrorDetail"];
+        };
+        /** ExportBonusCost */
+        ExportBonusCost: {
+            /**
+             * Record Date
+             * Format: date
+             */
+            record_date: string;
+            /** Ticker */
+            ticker: string;
+            /** Unit Cost */
+            unit_cost: string;
+        };
+        /** ExportFixedIncome */
+        ExportFixedIncome: {
+            /** Amount */
+            amount: string;
+            indexer: components["schemas"]["Indexer"];
+            /**
+             * Maturity
+             * Format: date
+             */
+            maturity: string;
+            /** Name */
+            name: string;
+            /** Partial Redemptions */
+            partial_redemptions: components["schemas"]["ExportPartialRedemption"][];
+            product: components["schemas"]["Product"];
+            /** Rate */
+            rate: string;
+            /** Redeemed On */
+            redeemed_on: string | null;
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+        };
+        /** ExportIncome */
+        ExportIncome: {
+            /** Amount */
+            amount: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            income_type: components["schemas"]["IncomeType"];
+            /** Tax */
+            tax: string;
+            /** Ticker */
+            ticker: string;
+        };
+        /** ExportPartialRedemption */
+        ExportPartialRedemption: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Gross */
+            gross: string;
         };
         /** FixedIncomeCreate */
         FixedIncomeCreate: {
@@ -1298,6 +1403,26 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    export_api_auth_export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataExport"];
                 };
             };
         };

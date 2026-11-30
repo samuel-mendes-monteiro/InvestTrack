@@ -354,3 +354,48 @@ class ImportOut(BaseModel):
     skipped: int
     rows: list[ImportRowOut]
     skipped_rows: list[SkippedRowOut]
+
+
+# --- data export (LGPD art. 18) -----------------------------------------------
+# What the account typed or imported, as stored: no computed values (positions,
+# returns, B3's income), which change with prices and can be recalculated.
+
+
+class ExportIncome(BaseModel):
+    ticker: str
+    income_type: IncomeType
+    date: date
+    amount: Decimal
+    tax: Decimal
+
+
+class ExportPartialRedemption(BaseModel):
+    date: date
+    gross: Decimal
+
+
+class ExportFixedIncome(BaseModel):
+    name: str
+    product: Product
+    indexer: Indexer
+    rate: Decimal
+    start: date
+    maturity: date
+    amount: Decimal
+    redeemed_on: date | None
+    partial_redemptions: list[ExportPartialRedemption]
+
+
+class ExportBonusCost(BaseModel):
+    ticker: str
+    record_date: date
+    unit_cost: Decimal
+
+
+class DataExport(BaseModel):
+    exported_at: datetime
+    account: UserOut
+    operations: list[OperationOut]
+    incomes: list[ExportIncome] = Field(description="Manual entries only")
+    fixed_income: list[ExportFixedIncome]
+    bonus_costs: list[ExportBonusCost]

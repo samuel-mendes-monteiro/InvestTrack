@@ -73,6 +73,57 @@
         "title": "Credentials",
         "type": "object"
       },
+      "DataExport": {
+        "properties": {
+          "account": {
+            "$ref": "#/components/schemas/UserOut"
+          },
+          "bonus_costs": {
+            "items": {
+              "$ref": "#/components/schemas/ExportBonusCost"
+            },
+            "title": "Bonus Costs",
+            "type": "array"
+          },
+          "exported_at": {
+            "format": "date-time",
+            "title": "Exported At",
+            "type": "string"
+          },
+          "fixed_income": {
+            "items": {
+              "$ref": "#/components/schemas/ExportFixedIncome"
+            },
+            "title": "Fixed Income",
+            "type": "array"
+          },
+          "incomes": {
+            "description": "Manual entries only",
+            "items": {
+              "$ref": "#/components/schemas/ExportIncome"
+            },
+            "title": "Incomes",
+            "type": "array"
+          },
+          "operations": {
+            "items": {
+              "$ref": "#/components/schemas/OperationOut"
+            },
+            "title": "Operations",
+            "type": "array"
+          }
+        },
+        "required": [
+          "exported_at",
+          "account",
+          "operations",
+          "incomes",
+          "fixed_income",
+          "bonus_costs"
+        ],
+        "title": "DataExport",
+        "type": "object"
+      },
       "ErrorDetail": {
         "properties": {
           "available": {
@@ -187,6 +238,146 @@
           "detail"
         ],
         "title": "ErrorOut",
+        "type": "object"
+      },
+      "ExportBonusCost": {
+        "properties": {
+          "record_date": {
+            "format": "date",
+            "title": "Record Date",
+            "type": "string"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          },
+          "unit_cost": {
+            "title": "Unit Cost",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker",
+          "record_date",
+          "unit_cost"
+        ],
+        "title": "ExportBonusCost",
+        "type": "object"
+      },
+      "ExportFixedIncome": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "indexer": {
+            "$ref": "#/components/schemas/Indexer"
+          },
+          "maturity": {
+            "format": "date",
+            "title": "Maturity",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "partial_redemptions": {
+            "items": {
+              "$ref": "#/components/schemas/ExportPartialRedemption"
+            },
+            "title": "Partial Redemptions",
+            "type": "array"
+          },
+          "product": {
+            "$ref": "#/components/schemas/Product"
+          },
+          "rate": {
+            "title": "Rate",
+            "type": "string"
+          },
+          "redeemed_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Redeemed On"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "product",
+          "indexer",
+          "rate",
+          "start",
+          "maturity",
+          "amount",
+          "redeemed_on",
+          "partial_redemptions"
+        ],
+        "title": "ExportFixedIncome",
+        "type": "object"
+      },
+      "ExportIncome": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "income_type": {
+            "$ref": "#/components/schemas/IncomeType"
+          },
+          "tax": {
+            "title": "Tax",
+            "type": "string"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker",
+          "income_type",
+          "date",
+          "amount",
+          "tax"
+        ],
+        "title": "ExportIncome",
+        "type": "object"
+      },
+      "ExportPartialRedemption": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "gross": {
+            "title": "Gross",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "gross"
+        ],
+        "title": "ExportPartialRedemption",
         "type": "object"
       },
       "FixedIncomeCreate": {
@@ -1802,6 +1993,28 @@
           }
         },
         "summary": "Delete Account",
+        "tags": [
+          "auth"
+        ]
+      }
+    },
+    "/api/auth/export": {
+      "get": {
+        "description": "Everything the account entered, as a JSON file to download.\n\nThe copy of their data the LGPD (art. 18, II and V) gives every user.\nNever the password hash or sessions: they are secrets, not the user's data.",
+        "operationId": "export_api_auth_export_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DataExport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Export",
         "tags": [
           "auth"
         ]

@@ -1217,6 +1217,51 @@ def test_delete_account_takes_its_data_with_it(fi_client):
     assert fi_client.get("/fixed-income").json() == []
 
 
+def test_export_has_everything_the_account_entered(fi_client):
+    fi_client.post("/operations", json=op(qty="100", price="30.10", fees="4.90", day="2026-03-02"))
+    fi_client.post(
+        "/income",
+        json={"ticker": "PETR4", "income_type": "DIVIDEND", "date": "2026-03-03", "amount": "50"},
+    )
+    created = fi_client.post("/fixed-income", json=fixed()).json()
+    fi_client.post(
+        f"/fixed-income/{created['id']}/partial-redemptions",
+        json={"date": "2026-03-03", "gross": "100"},
+    )
+
+    r = fi_client.get("/auth/export")
+    assert r.status_code == 200
+    # A download: the browser saves it under this name instead of showing it.
+    assert r.headers["content-disposition"].startswith('attachment; filename="investtrack-')
+    body = r.json()
+    assert body["account"]["email"] == "ana@example.com"
+    assert [(o["ticker"], o["price"], o["fees"]) for o in body["operations"]] == [
+        ("PETR4", "30.10", "4.90")
+    ]
+    assert [(i["ticker"], i["amount"]) for i in body["incomes"]] == [("PETR4", "50")]
+    [investment] = body["fixed_income"]
+    assert (investment["name"], investment["amount"]) == ("LCI Banco X", "1000")
+    assert [(w["date"], w["gross"]) for w in investment["partial_redemptions"]] == [
+        ("2026-03-03", "100")
+    ]
+    assert body["bonus_costs"] == []
+    assert "password" not in r.text  # not even the hash
+
+
+def test_export_has_only_your_own_data(fi_client):
+    fi_client.post("/operations", json=op(day="2026-03-02"))
+    log_in(fi_client, "bia@example.com")
+    body = fi_client.get("/auth/export").json()
+    assert body["account"]["email"] == "bia@example.com"
+    assert body["operations"] == []
+
+
+def test_export_needs_a_session():
+    with api_client() as c:
+        c.post("/auth/logout")
+        assert c.get("/auth/export").status_code == 401
+
+
 def test_me_says_when_the_account_was_created(client):
     created = client.get("/auth/me").json()["created_at"]
     assert created.endswith(("Z", "+00:00"))  # UTC, even from SQLite

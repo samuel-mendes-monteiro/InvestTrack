@@ -1,6 +1,7 @@
 """Accounts and sessions: register, log in and out, password, deletion."""
 
 import logging
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, BackgroundTasks, Request, Response, status
 
@@ -10,14 +11,19 @@ from investtrack.api.errors import api_error
 from investtrack.api.schemas import (
     AccountDeletion,
     Credentials,
+    DataExport,
     ErrorOut,
+    ExportBonusCost,
+    ExportFixedIncome,
+    ExportIncome,
+    ExportPartialRedemption,
     PasswordChange,
     PasswordReset,
     PasswordResetRequest,
     SessionOut,
     UserOut,
 )
-from investtrack.api.views import user_out
+from investtrack.api.views import operation_out, user_out
 from investtrack.auth import (
     EmailTakenError,
     InvalidCredentialsError,
@@ -27,6 +33,7 @@ from investtrack.auth import (
     WeakPasswordError,
 )
 from investtrack.sources.email import Email, EmailUnavailableError, Mailer
+from investtrack.storage import repository
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 logger = logging.getLogger(__name__)
@@ -103,6 +110,56 @@ def logout(session: SessionDep, user: UserDep, request: Request, response: Respo
 @router.get("/me")
 def me(user: UserDep) -> UserOut:
     return user_out(user)
+
+
+@router.get("/export")
+def export(session: SessionDep, user: UserDep, response: Response) -> DataExport:
+    """Everything the account entered, as a JSON file to download.
+
+    The copy of their data the LGPD (art. 18, II and V) gives every user.
+    Never the password hash or sessions: they are secrets, not the user's data.
+    """
+    now = datetime.now(UTC)
+    # attachment: the browser saves the file instead of showing the JSON.
+    response.headers["Content-Disposition"] = (
+        f'attachment; filename="investtrack-{now:%Y-%m-%d}.json"'
+    )
+    return DataExport(
+        exported_at=now,
+        account=user_out(user),
+        operations=[operation_out(r) for r in repository.list_operations(session, user.id)],
+        incomes=[
+            ExportIncome(
+                ticker=r.asset.ticker,
+                income_type=r.income_type,
+                date=r.date,
+                amount=r.amount,
+                tax=r.tax,
+            )
+            for r in repository.list_incomes(session, user.id)
+        ],
+        fixed_income=[
+            ExportFixedIncome(
+                name=r.name,
+                product=r.product,
+                indexer=r.indexer,
+                rate=r.rate,
+                start=r.start,
+                maturity=r.maturity,
+                amount=r.amount,
+                redeemed_on=r.redeemed_on,
+                partial_redemptions=[
+                    ExportPartialRedemption(date=w.date, gross=w.gross)
+                    for w in r.partial_redemptions
+                ],
+            )
+            for r in repository.list_fixed_income(session, user.id)
+        ],
+        bonus_costs=[
+            ExportBonusCost(ticker=ticker, record_date=day, unit_cost=cost)
+            for (ticker, day), cost in sorted(repository.bonus_costs(session, user.id).items())
+        ],
+    )
 
 
 @router.post(
