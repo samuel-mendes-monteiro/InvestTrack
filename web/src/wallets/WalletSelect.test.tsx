@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
+import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
 import { toApiError } from '../api/errors'
@@ -7,7 +7,7 @@ import { fakeApi } from '../test/fakeApi'
 import { renderWithApp } from '../test/render'
 import { portfolio } from '../test/samples'
 import { WalletSelect } from './WalletSelect'
-import { useSelectedWallet } from './selection'
+import { selectWallet, useSelectedWallet } from './selection'
 
 const WALLETS = [
   { id: 3, name: 'Aposentadoria', goal_amount: null, goal_month: null, current: '0.00', left: null, progress: null, months_left: null, reached: false, past_deadline: false },
@@ -102,4 +102,26 @@ test('translates the wallet errors', () => {
   expect(msg('WALLET_NAME_TAKEN')).toBe('Já existe uma carteira com esse nome.')
   expect(msg('INVALID_GOAL')).toBe('A meta precisa de valor e mês, e o valor deve ser maior que zero.')
   expect(msg('INVALID_WALLET')).toBe('Dê um nome à carteira.')
+})
+
+test('keeps a freshly created wallet selected while the list refetches', async () => {
+  let calls = 0
+  fakeApi({
+    'GET /wallets': async () => {
+      calls++
+      if (calls > 1) await new Promise((r) => setTimeout(r, 50)) // the refetch after the create is slow
+      return { body: calls > 1 ? [...WALLETS, { ...WALLETS[1], id: 9, name: 'Nova' }] : WALLETS }
+    },
+    'GET /portfolio': { body: portfolio([]) },
+  })
+  const { client } = renderWithApp(<Harness />)
+  await screen.findByRole('option', { name: 'Viagem' })
+
+  act(() => {
+    void client.invalidateQueries({ queryKey: ['wallets'] }) // what creating a wallet does
+    selectWallet(9) // and the new wallet is picked before the list knows it
+  })
+  expect(screen.getByLabelText('selecionada')).toHaveTextContent('9')
+  await screen.findByRole('option', { name: 'Nova' })
+  expect(screen.getByLabelText('selecionada')).toHaveTextContent('9')
 })

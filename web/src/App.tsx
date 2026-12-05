@@ -1,11 +1,12 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { lazy, Suspense, useEffect, useState } from 'react'
+import { ManageWalletsDialog } from './wallets/ManageWalletsDialog'
 import { WalletSelect } from './wallets/WalletSelect'
 import { selectWallet } from './wallets/selection'
 import { NavLink, Navigate, Route, Routes } from 'react-router'
 import { api, call } from './api/client'
 import { useMe } from './api/queries'
-import { ApiError } from './api/errors'
+import { ApiError, rememberWallets } from './api/errors'
 import { markLoggedIn, markLoggedOut, useSession } from './api/session'
 import { LoginPage } from './auth/LoginPage'
 import { ForgotPasswordPage, ResetPasswordPage } from './auth/PasswordReset'
@@ -114,12 +115,20 @@ function Shell() {
   const me = useMe()
   const [leaving, setLeaving] = useState(false)
   const [creating, setCreating] = useState(false)
-  const [, setManaging] = useState(false) // the manage dialog arrives with the wallets screen
+  const [managing, setManaging] = useState(false)
   const hidden = useHideValues()
 
   // Leaving the shell (logout or expired session) empties the cache, so the
-  // next person to log in on this browser never sees this one's portfolio.
-  useEffect(() => () => queryClient.clear(), [queryClient])
+  // next person to log in on this browser never sees this one's portfolio, and
+  // forgets the wallet: its id means nothing to the next account.
+  useEffect(
+    () => () => {
+      queryClient.clear()
+      selectWallet(null)
+      rememberWallets([])
+    },
+    [queryClient],
+  )
 
   async function logout() {
     setLeaving(true)
@@ -129,7 +138,6 @@ function Shell() {
       // API unreachable: the screen still goes back to the login. The cookie
       // may then outlive this tab, but the next start asks the API again.
     }
-    selectWallet(null) // the next account on this browser starts in Geral, not in a foreign wallet id
     markLoggedOut()
   }
 
@@ -191,6 +199,7 @@ function Shell() {
         </Suspense>
       </main>
       {creating && <NewOperationDialog onClose={() => setCreating(false)} />}
+      {managing && <ManageWalletsDialog onClose={() => setManaging(false)} />}
     </>
   )
 }

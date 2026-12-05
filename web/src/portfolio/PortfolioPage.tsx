@@ -1,8 +1,11 @@
-import { usePortfolio } from '../api/queries'
 import { Metric } from '../components/Metric'
 import { FixedIncomeCard } from '../fixed-income/FixedIncomeCard'
 import { isZero, localTime, pct, toneOf } from '../format'
 import { usePrivateFormat } from '../privacy'
+import { usePortfolio, useWallets } from '../api/queries'
+import { GoalCard } from '../wallets/GoalCard'
+import { WalletsCard } from '../wallets/WalletsCard'
+import { useSelectedWallet } from '../wallets/selection'
 import { Distribution, type Slice } from './Distribution'
 import { netWorth } from './netWorth'
 import { ReturnChart } from './ReturnChart'
@@ -11,6 +14,10 @@ import { Welcome } from './Welcome'
 export function PortfolioPage() {
   const { brl, quantity } = usePrivateFormat()
   const portfolio = usePortfolio()
+  const selected = useSelectedWallet()
+  const wallet = useWallets().data?.find((w) => w.id === selected)
+  // Geral lists the wallets; a wallet shows its own goal.
+  const goal = selected === null ? <WalletsCard /> : wallet && <GoalCard wallet={wallet} />
 
   if (portfolio.isPending) return <p className="muted">Carregando a carteira…</p>
   if (portfolio.isError) return <p className="alert error">{portfolio.error.message}</p>
@@ -21,7 +28,12 @@ export function PortfolioPage() {
   const hasFixedIncome = totals.fixed_income == null || !isZero(totals.fixed_income)
 
   if (!positions.length && !hasFixedIncome) {
-    return <Welcome />
+    return (
+      <div className="portfolio">
+        {selected !== null && goal}
+        <Welcome wallet={wallet?.name} />
+      </div>
+    )
   }
 
   const total = netWorth(totals)
@@ -39,6 +51,7 @@ export function PortfolioPage() {
           Atualizando a renda fixa com o CDI mais recente. O patrimônio aparece sozinho em instantes.
         </p>
       )}
+      {goal}
       <div className="portfolio-top">
         <div className="portfolio-summary">
           <Metric

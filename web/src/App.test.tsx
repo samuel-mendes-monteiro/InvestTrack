@@ -5,6 +5,9 @@ import { expireSession, getSession, resetSession } from './api/session'
 import App from './App'
 import { fakeApi } from './test/fakeApi'
 import { renderWithApp } from './test/render'
+import { wallet } from './test/samples'
+import { selectWallet } from './wallets/selection'
+import { toApiError } from './api/errors'
 
 const ME = { status: 200, body: { id: 1, email: 'ana@example.com', created_at: '2026-03-15T12:00:00Z' } }
 const NO_SESSION = { status: 401, body: { detail: { code: 'NOT_AUTHENTICATED', message: 'x' } } }
@@ -159,6 +162,19 @@ test('an expired session goes back to the login screen with a notice', async () 
   act(() => expireSession()) // what a 401 from any call does
   expect(await screen.findByText('Sua sessão expirou. Entre de novo.')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Entrar' })).toBeInTheDocument()
+})
+
+test('an expired session forgets the selected wallet and the wallet names', async () => {
+  fakeApi({ 'GET /auth/me': ME, 'GET /wallets': { body: [wallet({ id: 7, name: 'Casa' })] } })
+  renderWithApp(<App />)
+  await screen.findByRole('option', { name: 'Casa' }) // the names reach the error messages
+  selectWallet(7)
+
+  act(() => expireSession())
+  await screen.findByText('Sua sessão expirou. Entre de novo.')
+  expect(localStorage.getItem('investtrack.wallet')).toBeNull()
+  const elsewhere = [{ wallet_id: 7, quantity: '1' }]
+  expect(toApiError(409, { detail: { code: 'INSUFFICIENT_POSITION', message: 'x', ticker: 'A', available: '0', requested: '1', elsewhere } }).message).toContain('na carteira outra')
 })
 
 test('the account button in the bar opens the profile', async () => {

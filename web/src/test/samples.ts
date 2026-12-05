@@ -186,3 +186,19 @@ export function taxDetail(overrides: Partial<Schemas['TaxMonthDetailOut']> = {})
     ...overrides,
   }
 }
+
+export function wallet(overrides: Partial<Schemas['WalletOut']> = {}): Schemas['WalletOut'] {
+  return {
+    id: 3,
+    name: 'Aposentadoria',
+    goal_amount: '100000.00',
+    goal_month: '2030-12-01',
+    current: '50000.00',
+    left: '50000.00',
+    progress: '50.00',
+    months_left: 49,
+    reached: false,
+    past_deadline: false,
+    ...overrides,
+  }
+}

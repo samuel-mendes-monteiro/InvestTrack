@@ -11,9 +11,11 @@ export function WalletSelect({ onManage }: { onManage: () => void }) {
 
   // A saved id that is gone (deleted elsewhere, or another account's on this
   // browser) would ask the API for a wallet that isn't there: back to Geral.
+  // Not while the list is refetching: a wallet just created is picked before
+  // the cached list knows it.
   useEffect(() => {
-    if (wallets.data && selected !== null && !wallets.data.some((w) => w.id === selected)) selectWallet(null)
-  }, [wallets.data, selected])
+    if (wallets.data && !wallets.isFetching && selected !== null && !wallets.data.some((w) => w.id === selected)) selectWallet(null)
+  }, [wallets.data, wallets.isFetching, selected])
 
   function change(value: string) {
     if (value === MANAGE) onManage() // not a choice: the select snaps back to what it showed

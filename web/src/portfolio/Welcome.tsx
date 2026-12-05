@@ -47,15 +47,24 @@ const NEXT: { icon: ReactNode; text: string }[] = [
  * The Carteira of a brand-new account: instead of an empty page, the ways to
  * put the first investment in, each opening its own dialog right here.
  */
-export function Welcome() {
+export function Welcome({ wallet }: { wallet?: string }) {
   const [open, setOpen] = useState<Open>(null)
   const close = () => setOpen(null)
 
   return (
     <div className="welcome">
       <section className="card welcome-hero">
-        <h1>Bem-vindo ao InvestTrack</h1>
-        <p className="lead">Sua carteira ainda está vazia. Escolha como começar:</p>
+        {wallet ? (
+          <>
+            <h1>A carteira {wallet} ainda está vazia</h1>
+            <p className="lead">Registre o primeiro investimento nela. Escolha como começar:</p>
+          </>
+        ) : (
+          <>
+            <h1>Bem-vindo ao InvestTrack</h1>
+            <p className="lead">Sua carteira ainda está vazia. Escolha como começar:</p>
+          </>
+        )}
       </section>
 
       <div className="welcome-ways">
