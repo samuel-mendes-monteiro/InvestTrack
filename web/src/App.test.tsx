@@ -166,8 +166,8 @@ test('an expired session goes back to the login screen with a notice', async () 
 test('an expired session forgets the selected wallet and the wallet names', async () => {
   fakeApi({ 'GET /auth/me': ME, 'GET /wallets': { body: [wallet({ id: 7, name: 'Casa' })] } })
   renderWithApp(<App />)
-  await screen.findByRole('option', { name: 'Casa' }) // the names reach the error messages
-  selectWallet(7)
+  act(() => selectWallet(7))
+  await screen.findByRole('button', { name: 'Carteira: Casa' }) // the names reach the error messages
 
   act(() => expireSession())
   await screen.findByText('Sua sessão expirou. Entre de novo.')

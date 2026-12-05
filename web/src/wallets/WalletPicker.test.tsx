@@ -6,7 +6,7 @@ import { useCreateOperation, usePortfolio, useWalletNames } from '../api/queries
 import { fakeApi } from '../test/fakeApi'
 import { renderWithApp } from '../test/render'
 import { portfolio } from '../test/samples'
-import { WalletSelect } from './WalletSelect'
+import { WalletPicker } from './WalletPicker'
 import { selectWallet, useSelectedWallet } from './selection'
 
 const WALLETS = [
@@ -20,7 +20,7 @@ function Harness({ onManage = () => {} }: { onManage?: () => void }) {
   const create = useCreateOperation()
   return (
     <>
-      <WalletSelect onManage={onManage} />
+      <WalletPicker onManage={onManage} />
       <output aria-label="selecionada">{String(selected)}</output>
       <button
         onClick={() =>
@@ -33,6 +33,16 @@ function Harness({ onManage = () => {} }: { onManage?: () => void }) {
   )
 }
 
+/** The picker's button, named after the wallet it shows. */
+const picker = (name: string) => screen.getByRole('button', { name: `Carteira: ${name}` })
+
+/** Open the picker (showing `from`) and click one of its choices. */
+async function choose(choice: string, from?: string) {
+  const button = from ? await screen.findByRole('button', { name: `Carteira: ${from}` }) : await screen.findByRole('button', { name: /^Carteira:/ })
+  await userEvent.click(button)
+  await userEvent.click(await screen.findByRole('button', { name: choice }))
+}
+
 const query = (r: Request) => new URL(r.url).searchParams.get('wallet')
 const portfolioCalls = (api: { requests: Request[] }) =>
   api.requests.filter((r) => new URL(r.url).pathname === '/api/portfolio')
@@ -43,11 +53,12 @@ test('sends the selected wallet and keeps caches apart', async () => {
   await waitFor(() => expect(portfolioCalls(api)).toHaveLength(1))
   expect(query(portfolioCalls(api)[0])).toBeNull()
 
-  await userEvent.selectOptions(await screen.findByLabelText('Carteira'), 'Aposentadoria')
+  await choose('Aposentadoria')
   await waitFor(() => expect(portfolioCalls(api)).toHaveLength(2))
   expect(query(portfolioCalls(api)[1])).toBe('3')
+  expect(picker('Aposentadoria')).toHaveAttribute('aria-expanded', 'false') // choosing closes it
 
-  await userEvent.selectOptions(screen.getByLabelText('Carteira'), 'Geral')
+  await choose('Geral')
   expect(screen.getByLabelText('selecionada')).toHaveTextContent('null')
   // Geral's cache is its own: whatever it asks again carries no wallet.
   await waitFor(() => expect(portfolioCalls(api).length).toBeGreaterThanOrEqual(2))
@@ -57,7 +68,8 @@ test('sends the selected wallet and keeps caches apart', async () => {
 test('asks only for the names, without valuing the wallets', async () => {
   const api = fakeApi({ 'GET /wallets': { body: WALLETS }, 'GET /portfolio': { body: portfolio([]) } })
   renderWithApp(<Harness />)
-  await screen.findByRole('option', { name: 'Viagem' })
+  await userEvent.click(await screen.findByRole('button', { name: /^Carteira:/ }))
+  await screen.findByRole('button', { name: 'Viagem' })
   const lists = api.requests.filter((r) => new URL(r.url).pathname === '/api/wallets')
   expect(lists.length).toBeGreaterThan(0)
   for (const r of lists) expect(new URL(r.url).searchParams.get('progress')).toBe('false')
@@ -73,10 +85,10 @@ test('"Gerenciar carteiras…" asks to manage and keeps the selection', async ()
   fakeApi({ 'GET /wallets': { body: WALLETS }, 'GET /portfolio': { body: portfolio([]) } })
   let managed = 0
   renderWithApp(<Harness onManage={() => managed++} />, { wallet: 3 })
-  await screen.findByRole('option', { name: 'Viagem' })
-  await userEvent.selectOptions(screen.getByLabelText('Carteira'), 'Gerenciar carteiras…')
+  await choose('Gerenciar carteiras…', 'Aposentadoria')
   expect(managed).toBe(1)
   expect(screen.getByLabelText('selecionada')).toHaveTextContent('3')
+  expect(picker('Aposentadoria')).toHaveAttribute('aria-expanded', 'false')
 })
 
 test('creates operations in the selected wallet', async () => {
@@ -86,7 +98,7 @@ test('creates operations in the selected wallet', async () => {
     'POST /operations': { status: 201, body: {} },
   })
   renderWithApp(<Harness />, { wallet: 3 })
-  await screen.findByRole('option', { name: 'Aposentadoria' })
+  await screen.findByRole('button', { name: /^Carteira: Aposentadoria/ })
   await userEvent.click(screen.getByRole('button', { name: 'criar' }))
   await waitFor(() => expect(api.requests.some((r) => r.method === 'POST')).toBe(true))
   expect((await api.sent('POST /operations'))[0].wallet_id).toBe(3)
@@ -124,13 +136,47 @@ test('keeps a freshly created wallet selected while the list refetches', async (
     'GET /portfolio': { body: portfolio([]) },
   })
   const { client } = renderWithApp(<Harness />)
-  await screen.findByRole('option', { name: 'Viagem' })
+  await screen.findByRole('button', { name: /^Carteira: Geral/ })
+  await waitFor(() => expect(calls).toBe(1))
 
   act(() => {
     void client.invalidateQueries({ queryKey: ['wallets'] }) // what creating a wallet does
     selectWallet(9) // and the new wallet is picked before the list knows it
   })
   expect(screen.getByLabelText('selecionada')).toHaveTextContent('9')
-  await screen.findByRole('option', { name: 'Nova' })
+  await screen.findByRole('button', { name: /^Carteira: Nova/ })
   expect(screen.getByLabelText('selecionada')).toHaveTextContent('9')
+})
+
+test('the panel works from the keyboard', async () => {
+  fakeApi({ 'GET /wallets': { body: WALLETS }, 'GET /portfolio': { body: portfolio([]) } })
+  const user = userEvent.setup()
+  renderWithApp(<Harness />)
+  const button = await screen.findByRole('button', { name: 'Carteira: Geral' })
+  await user.tab()
+  expect(button).toHaveFocus()
+  await user.keyboard('{Enter}')
+  expect(button).toHaveAttribute('aria-expanded', 'true')
+  await user.tab()
+  expect(screen.getByRole('button', { name: 'Geral' })).toHaveFocus()
+  await user.keyboard('{Escape}')
+  expect(button).toHaveAttribute('aria-expanded', 'false')
+  expect(button).toHaveFocus()
+})
+
+test('marks the selected wallet', async () => {
+  fakeApi({ 'GET /wallets': { body: WALLETS }, 'GET /portfolio': { body: portfolio([]) } })
+  renderWithApp(<Harness />, { wallet: 4 })
+  await userEvent.click(await screen.findByRole('button', { name: 'Carteira: Viagem' }))
+  expect(screen.getByRole('button', { name: 'Viagem' })).toHaveAttribute('aria-pressed', 'true')
+  expect(screen.getByRole('button', { name: 'Geral' })).toHaveAttribute('aria-pressed', 'false')
+})
+
+test('a click outside closes the panel', async () => {
+  fakeApi({ 'GET /wallets': { body: WALLETS }, 'GET /portfolio': { body: portfolio([]) } })
+  renderWithApp(<Harness />)
+  const button = await screen.findByRole('button', { name: 'Carteira: Geral' })
+  await userEvent.click(button)
+  await userEvent.click(screen.getByLabelText('selecionada'))
+  expect(button).toHaveAttribute('aria-expanded', 'false')
 })

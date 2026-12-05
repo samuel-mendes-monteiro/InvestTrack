@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { ManageWalletsDialog } from './wallets/ManageWalletsDialog'
-import { WalletSelect } from './wallets/WalletSelect'
+import { WalletPicker } from './wallets/WalletPicker'
 import { selectWallet } from './wallets/selection'
 import { NavLink, Navigate, Route, Routes } from 'react-router'
 import { api, call } from './api/client'
@@ -149,7 +149,7 @@ function Shell() {
           <LogoMark />
           InvestTrack
         </strong>
-        <WalletSelect onManage={() => setManaging(true)} />
+        <WalletPicker onManage={() => setManaging(true)} />
         {/* On phones this same nav becomes a tab bar fixed to the bottom of the screen. */}
         <nav className="app-nav" aria-label="Áreas">
           {PAGES.map((p) => (

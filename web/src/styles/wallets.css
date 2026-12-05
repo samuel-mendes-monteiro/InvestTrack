@@ -90,3 +90,91 @@
   padding: 8px 0;
   border-bottom: 1px solid var(--border);
 }
+
+/* --- Wallet picker (top of the sidebar) ------------------------------------ */
+
+.wallet-picker {
+  position: relative;
+  min-width: 0;
+}
+
+.wallet-picker-button {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 8px;
+  width: 100%;
+  padding: 6px 10px;
+  text-align: left;
+}
+
+.wallet-picker-label {
+  grid-column: 1;
+  font-size: 11px;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+/* Long names end in "…" instead of pushing the avatar off a phone's bar. */
+.wallet-picker-name {
+  grid-column: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.wallet-picker-button .icon {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+
+.wallet-picker-panel {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 4px);
+  left: 0;
+  min-width: max(100%, 200px);
+  max-width: 280px;
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+}
+
+.wallet-picker-panel button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  text-align: left;
+}
+
+.wallet-picker-choice {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.wallet-picker-panel .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.wallet-picker-panel hr {
+  margin: 4px 0;
+  border: none;
+  border-top: 1px solid var(--border);
+}
