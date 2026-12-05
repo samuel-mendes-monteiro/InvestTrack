@@ -9,7 +9,7 @@
     "lint": "oxlint",
     "typecheck": "tsc -b",
     "test": "vitest run",
-    "gen:api": "cd .. && .venv/bin/python -m investtrack.openapi > web/openapi.json && cd web && npx --yes openapi-typescript@7.13.0 openapi.json -o src/api/schema.d.ts",
+    "gen:api": "cd .. && .venv/bin/python -m investtrack.api.openapi > web/openapi.json && cd web && npx --yes openapi-typescript@7.13.0 openapi.json -o src/api/schema.d.ts",
     "preview": "vite preview"
   },
   "dependencies": {

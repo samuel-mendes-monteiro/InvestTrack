@@ -18,11 +18,11 @@ from investtrack.api.schemas import (
     PartialRedemptionOut,
     UserOut,
 )
-from investtrack.auth import as_utc
 from investtrack.core.fixed_income import FixedIncome, is_estimated, partial_valuations, value_on
 from investtrack.core.income import Income
 from investtrack.core.portfolio import value_position
 from investtrack.storage import repository
+from investtrack.storage.auth import as_utc
 from investtrack.storage.events import EventSource
 from investtrack.storage.market_data import CDI, IBOV, IPCA, IPCA_SINCE, MarketDataSource
 from investtrack.storage.models import IncomeRecord, OperationRecord, User

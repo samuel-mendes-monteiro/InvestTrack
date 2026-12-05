@@ -27,10 +27,10 @@ from investtrack.api.routes import (
     wallets,
 )
 from investtrack.api.web import serve_web
-from investtrack.auth import Auth
 from investtrack.sources.b3 import B3Client
 from investtrack.sources.brapi import BrapiClient
 from investtrack.sources.email import ConsoleMailer, Mailer, ResendMailer
+from investtrack.storage.auth import Auth
 from investtrack.storage.db import create_db_engine, init_db
 from investtrack.storage.events import EventSource, StoredEvents
 from investtrack.storage.issuers import IssuerSource, StoredIssuers

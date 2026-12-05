@@ -29,7 +29,9 @@ from investtrack.api.schemas import (
     UserOut,
 )
 from investtrack.api.views import operation_out, user_out
-from investtrack.auth import (
+from investtrack.sources.email import Email, EmailUnavailableError, Mailer
+from investtrack.storage import repository
+from investtrack.storage.auth import (
     EmailTakenError,
     InvalidCredentialsError,
     InvalidEmailError,
@@ -37,8 +39,6 @@ from investtrack.auth import (
     TooManyAttemptsError,
     WeakPasswordError,
 )
-from investtrack.sources.email import Email, EmailUnavailableError, Mailer
-from investtrack.storage import repository
 from investtrack.storage.wallets import list_wallets
 
 router = APIRouter(prefix="/auth", tags=["auth"])

@@ -45,3 +45,9 @@ def test_layer_imports_only_downwards(layer):
         if (imported := project_imports(file) - ALLOWED[layer] - {layer})
     }
     assert wrong == {}
+
+
+def test_every_module_lives_in_a_layer():
+    # A module at the top of the package would escape the rule above.
+    loose = sorted(f.name for f in PACKAGE.glob("*.py") if f.name != "__init__.py")
+    assert loose == []

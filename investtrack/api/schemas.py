@@ -110,7 +110,7 @@ class MonthlyIncomeOut(BaseModel):
 
 class Credentials(BaseModel):
     email: str = Field(max_length=254, examples=["ana@example.com"])
-    password: str = Field(max_length=256)  # the length rules live in auth.py
+    password: str = Field(max_length=256)  # the length rules live in storage/auth.py
 
 
 class UserOut(BaseModel):
@@ -125,7 +125,7 @@ class AccountDeletion(BaseModel):
 
 class PasswordChange(BaseModel):
     current_password: str = Field(max_length=256)
-    new_password: str = Field(max_length=256)  # the length rules live in auth.py
+    new_password: str = Field(max_length=256)  # the length rules live in storage/auth.py
 
 
 class PasswordResetRequest(BaseModel):
@@ -134,7 +134,7 @@ class PasswordResetRequest(BaseModel):
 
 class PasswordReset(BaseModel):
     token: str = Field(max_length=100, description="From the link in the email")
-    new_password: str = Field(max_length=256)  # the length rules live in auth.py
+    new_password: str = Field(max_length=256)  # the length rules live in storage/auth.py
 
 
 class SessionOut(BaseModel):

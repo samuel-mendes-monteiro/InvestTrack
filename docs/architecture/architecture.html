@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>InvestTrack — Architecture and maintenance guide</title>
+<!-- Source of docs/architecture.pdf. Edit this file, then run docs/architecture/build.sh. -->
+<style>
+  @page { size: A4; margin: 18mm 16mm 18mm 16mm; }
+  :root { --ink:#1a1a1a; --muted:#5f6368; --line:#d9dce1; --accent:#2563eb; --soft:#eef3fe; --core:#e8f5e9; --src:#fff4e5; --sto:#f3e8fd; --api:#e7f0fe; --web:#fde8ef; }
+  * { box-sizing: border-box; }
+  body { font: 10pt/1.5 -apple-system, "Helvetica Neue", Helvetica, Arial, sans-serif; color: var(--ink); margin: 0; }
+  h1 { font-size: 26pt; margin: 0 0 4pt; letter-spacing: -0.5pt; }
+  h2 { font-size: 15pt; margin: 0 0 8pt; padding-bottom: 4pt; border-bottom: 2px solid var(--accent); break-after: avoid; }
+  h3 { font-size: 11.5pt; margin: 14pt 0 4pt; break-after: avoid; }
+  p { margin: 0 0 7pt; }
+  ul, ol { margin: 0 0 8pt; padding-left: 16pt; }
+  li { margin-bottom: 2pt; }
+  code { font: 8.6pt/1.4 "SF Mono", Menlo, Consolas, monospace; background: #f3f4f6; padding: 0 2pt; border-radius: 2pt; }
+  pre { font: 8.4pt/1.45 "SF Mono", Menlo, Consolas, monospace; background: #f6f7f9; border: 1px solid var(--line); border-radius: 4pt; padding: 7pt 9pt; margin: 0 0 9pt; white-space: pre-wrap; break-inside: avoid; }
+  pre code { background: none; padding: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 0 0 10pt; font-size: 8.8pt; break-inside: auto; }
+  th, td { text-align: left; vertical-align: top; padding: 3.5pt 5pt; border-bottom: 1px solid var(--line); }
+  th { background: #f3f4f6; font-weight: 600; }
+  tr { break-inside: avoid; }
+  section { break-before: page; }
+  .muted { color: var(--muted); }
+  .note { background: var(--soft); border-left: 3px solid var(--accent); padding: 6pt 9pt; margin: 0 0 10pt; break-inside: avoid; }
+  .warn { background: #fff7e6; border-left: 3px solid #d97706; padding: 6pt 9pt; margin: 0 0 10pt; break-inside: avoid; }
+  .cover { height: 250mm; display: flex; flex-direction: column; justify-content: space-between; }
+  .cover .title { margin-top: 55mm; }
+  .cover .sub { font-size: 14pt; color: var(--muted); }
+  .cover .meta { font-size: 9.5pt; color: var(--muted); border-top: 1px solid var(--line); padding-top: 8pt; }
+  .toc ol { font-size: 10.5pt; line-height: 1.9; }
+  .fig { margin: 4pt 0 12pt; break-inside: avoid; text-align: center; }
+  .fig svg { max-width: 100%; }
+  .fig .cap { font-size: 8.5pt; color: var(--muted); margin-top: 3pt; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 12pt; }
+  .tag { display: inline-block; font-size: 7.8pt; padding: 0 5pt; border-radius: 8pt; font-weight: 600; }
+  .t-core { background: var(--core); } .t-src { background: var(--src); } .t-sto { background: var(--sto); } .t-api { background: var(--api); } .t-web { background: var(--web); }
+</style>
+</head>
+<body>
+
+<!-- ============================================================ COVER -->
+<div class="cover">
+  <div class="title">
+    <div class="tag t-api" style="font-size:9pt">InvestTrack · v1.1 · branch dev</div>
+    <h1 style="margin-top:10pt">Architecture and<br>maintenance guide</h1>
+    <p class="sub">How the system is built, why, and how to change it safely.</p>
+  </div>
+  <div class="meta">
+    Python 3.12+ · FastAPI · SQLAlchemy 2 · Alembic · SQLite / PostgreSQL · React 19 + TypeScript · Vite · TanStack Query<br>
+    Live at <b>investtrack.online</b> (Render free web service + Neon free PostgreSQL)<br>
+    December 2026 · Source of this PDF: <code>docs/architecture/architecture.html</code>
+  </div>
+</div>
+
+<!-- ============================================================ TOC -->
+<section class="toc">
+  <h2>Contents</h2>
+  <ol>
+    <li>System overview and principles</li>
+    <li>Backend layers</li>
+    <li>Module reference</li>
+    <li>Life of a request</li>
+    <li>Data model and migrations</li>
+    <li>External data: sources, caches and syncs</li>
+    <li>Frontend architecture</li>
+    <li>Security: accounts, sessions, ownership</li>
+    <li>Testing and CI</li>
+    <li>Build, deploy and configuration</li>
+    <li>Maintenance recipes</li>
+    <li>Known limits and things to watch</li>
+  </ol>
+  <div class="note" style="margin-top:16pt">
+    <b>Where the rest lives.</b> This guide is the map. The detail is in the repository:
+    <code>docs/calculation-rules.md</code> (every formula), <code>docs/technical-decisions.md</code> (the why behind each choice),
+    <code>docs/api.md</code> (every route), <code>docs/superpowers/</code> (the spec and plan written before each recent feature),
+    and the docstrings, which explain the non-obvious lines.
+  </div>
+</section>
+
+<!-- ============================================================ 1 -->
+<section>
+  <h2>1. System overview and principles</h2>
+  <p>InvestTrack is a portfolio tracker for the Brazilian stock market (B3). Each user records trades (or imports B3's trade statement), fixed income and manual income; the app computes positions, average cost, profit, income (<i>proventos</i>), time-weighted return, net worth, monthly income tax with its DARF, and the annual IRPF declaration, optionally split into goal wallets.</p>
+
+  <div class="fig">
+  <svg width="660" height="235" viewBox="0 0 660 235" font-family="Helvetica, Arial" font-size="11">
+    <defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#555"/></marker></defs>
+    <rect x="10" y="85" width="120" height="60" rx="6" fill="#fde8ef" stroke="#c2185b"/>
+    <text x="70" y="110" text-anchor="middle" font-weight="bold">Browser</text>
+    <text x="70" y="126" text-anchor="middle">React + TypeScript</text>
+    <line x1="130" y1="115" x2="215" y2="115" stroke="#555" marker-end="url(#a)"/>
+    <text x="172" y="107" text-anchor="middle" font-size="9.5">HTTPS /api</text>
+    <text x="172" y="130" text-anchor="middle" font-size="9.5">cookie session</text>
+    <rect x="215" y="20" width="220" height="195" rx="8" fill="#f8f9fb" stroke="#999" stroke-dasharray="4 3"/>
+    <text x="325" y="36" text-anchor="middle" font-weight="bold">One Docker container (uvicorn)</text>
+    <rect x="230" y="48" width="190" height="40" rx="5" fill="#e7f0fe" stroke="#2563eb"/>
+    <text x="325" y="72" text-anchor="middle">FastAPI: /api/* routes</text>
+    <rect x="230" y="96" width="190" height="34" rx="5" fill="#fde8ef" stroke="#c2185b"/>
+    <text x="325" y="117" text-anchor="middle">web/dist (SPA, every other path)</text>
+    <rect x="230" y="140" width="190" height="62" rx="5" fill="#fff" stroke="#999"/>
+    <text x="325" y="158" text-anchor="middle" font-size="10">core · sources · storage</text>
+    <text x="325" y="174" text-anchor="middle" font-size="10">background tasks: history</text>
+    <text x="325" y="190" text-anchor="middle" font-size="10">download, event sync</text>
+    <line x1="435" y1="60" x2="520" y2="35" stroke="#555" marker-end="url(#a)"/>
+    <line x1="435" y1="100" x2="520" y2="85" stroke="#555" marker-end="url(#a)"/>
+    <line x1="435" y1="140" x2="520" y2="135" stroke="#555" marker-end="url(#a)"/>
+    <line x1="435" y1="175" x2="520" y2="185" stroke="#555" marker-end="url(#a)"/>
+    <line x1="435" y1="200" x2="520" y2="225" stroke="#555" marker-end="url(#a)"/>
+    <rect x="520" y="15" width="130" height="34" rx="5" fill="#f3e8fd" stroke="#7b1fa2"/>
+    <text x="585" y="30" text-anchor="middle" font-weight="bold">PostgreSQL (Neon)</text>
+    <text x="585" y="43" text-anchor="middle" font-size="9">SQLite locally</text>
+    <rect x="520" y="68" width="130" height="34" rx="5" fill="#fff4e5" stroke="#d97706"/>
+    <text x="585" y="83" text-anchor="middle" font-weight="bold">brapi.dev</text>
+    <text x="585" y="96" text-anchor="middle" font-size="9">live quotes</text>
+    <rect x="520" y="118" width="130" height="34" rx="5" fill="#fff4e5" stroke="#d97706"/>
+    <text x="585" y="133" text-anchor="middle" font-weight="bold">B3 website</text>
+    <text x="585" y="146" text-anchor="middle" font-size="9">events, CNPJs, history</text>
+    <rect x="520" y="168" width="130" height="34" rx="5" fill="#fff4e5" stroke="#d97706"/>
+    <text x="585" y="183" text-anchor="middle" font-weight="bold">Central Bank SGS</text>
+    <text x="585" y="196" text-anchor="middle" font-size="9">CDI (12), IPCA (433)</text>
+    <rect x="520" y="210" width="130" height="24" rx="5" fill="#fff4e5" stroke="#d97706"/>
+    <text x="585" y="226" text-anchor="middle" font-weight="bold">Resend (email)</text>
+  </svg>
+  <div class="cap">Figure 1 — System context. One process serves the API and the built web app from the same origin.</div>
+  </div>
+
+  <h3>Principles that the whole code base follows</h3>
+  <table>
+    <tr><th style="width:32%">Principle</th><th>What it means in practice</th></tr>
+    <tr><td><b>Trades are the single source of truth</b></td><td>Positions, average cost, computed income, tax and returns are <i>never stored</i>. They are recomputed from the trades (plus market data) on every request, so editing an old trade fixes everything downstream.</td></tr>
+    <tr><td><b>No float for money</b></td><td><code>Decimal</code> in Python (the core rejects floats), decimal strings in JSON, <code>BigInt</code> arithmetic in <code>web/src/format.ts</code>. Decimals are stored as text on SQLite and as unbounded <code>NUMERIC</code> on PostgreSQL.</td></tr>
+    <tr><td><b>Layers import only downwards</b></td><td><code>core ← sources ← storage ← api</code>, enforced by <code>tests/test_architecture.py</code>.</td></tr>
+    <tr><td><b>Stable error codes</b></td><td>The API answers <code>{"code": "INSUFFICIENT_POSITION", ...}</code>; the frontend translates codes into Portuguese. The backend is language-neutral.</td></tr>
+    <tr><td><b>Only market data is cached</b></td><td>Quotes, B3 events, history, CDI/IPCA and issuers' CNPJs are stored and shared across users. Anything derived from a user's data is computed.</td></tr>
+    <tr><td><b>The frontend only talks HTTP</b></td><td>It is typed from the API's OpenAPI schema; a test fails if <code>web/openapi.json</code> is stale.</td></tr>
+    <tr><td><b>Tests never touch the network</b></td><td>HTTP clients, quote sources, the clock and the password hasher are injected and faked.</td></tr>
+  </table>
+</section>
+
+<!-- ============================================================ 2 -->
+<section>
+  <h2>2. Backend layers</h2>
+  <p>The Python package <code>investtrack/</code> has exactly four sub-packages and nothing else at its top level (a test checks that too). Each layer may import only the layers below it:</p>
+
+  <div class="fig">
+  <svg width="640" height="250" viewBox="0 0 640 250" font-family="Helvetica, Arial" font-size="11">
+    <defs><marker id="b" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#555"/></marker></defs>
+    <rect x="20" y="10" width="600" height="46" rx="6" fill="#e7f0fe" stroke="#2563eb"/>
+    <text x="40" y="30" font-weight="bold" font-size="13">api</text>
+    <text x="40" y="47">FastAPI app factory, routers, Pydantic schemas, dependencies, error mapping, SPA serving, OpenAPI export</text>
+    <rect x="20" y="70" width="600" height="46" rx="6" fill="#f3e8fd" stroke="#7b1fa2"/>
+    <text x="40" y="90" font-weight="bold" font-size="13">storage</text>
+    <text x="40" y="107">SQLAlchemy models, repository (validates via core), caches of market data, accounts &amp; sessions, migrations</text>
+    <rect x="20" y="130" width="600" height="46" rx="6" fill="#fff4e5" stroke="#d97706"/>
+    <text x="40" y="150" font-weight="bold" font-size="13">sources</text>
+    <text x="40" y="167">HTTP clients and parsers: B3 events/issuers, B3 statement (xlsx), brapi, COTAHIST/Ibov/CDI/IPCA, email</text>
+    <rect x="20" y="190" width="600" height="46" rx="6" fill="#e8f5e9" stroke="#2e7d32"/>
+    <text x="40" y="210" font-weight="bold" font-size="13">core</text>
+    <text x="40" y="227">Pure functions and dataclasses: positions, income, TWR, fixed income, tax, IRPF, wallets. No DB, no HTTP, no clock</text>
+    <line x1="600" y1="56" x2="600" y2="70" stroke="#555" marker-end="url(#b)"/>
+    <line x1="600" y1="116" x2="600" y2="130" stroke="#555" marker-end="url(#b)"/>
+    <line x1="600" y1="176" x2="600" y2="190" stroke="#555" marker-end="url(#b)"/>
+  </svg>
+  <div class="cap">Figure 2 — Layers. An arrow means "may import". <code>api</code> may use all three below it.</div>
+  </div>
+
+  <table>
+    <tr><th style="width:14%">Layer</th><th style="width:22%">May import</th><th>Rule of thumb for new code</th></tr>
+    <tr><td><span class="tag t-core">core</span></td><td>nothing from the project</td><td>A calculation or a rule from the tax law goes here. Takes plain values, returns plain values, raises domain errors (e.g. <code>InsufficientPositionError</code>). "Today" is a parameter.</td></tr>
+    <tr><td><span class="tag t-src">sources</span></td><td>core</td><td>Anything that knows a URL or a file format of the outside world. Output is <code>core</code>'s types. One module per source, so a format change is fixed in one place.</td></tr>
+    <tr><td><span class="tag t-sto">storage</span></td><td>core, sources</td><td>Anything that reads or writes the database: tables, per-user CRUD, caches that wrap a source with fallback, accounts and tokens.</td></tr>
+    <tr><td><span class="tag t-api">api</span></td><td>everything</td><td>HTTP only: parse the request, check the user and wallet, call storage/core, map errors to codes, shape the response. Keep routes thin; reads shared by several routes go to <code>api/views.py</code>.</td></tr>
+  </table>
+
+  <div class="note"><b>Why this matters for maintenance.</b> The rules that are hardest to get right (average cost, tax, TWR, fixed-income taxes) live in <code>core</code>, so they are tested in milliseconds with plain values. Swapping a data source (say, a paid API instead of B3's website) touches one module in <code>sources</code> and nothing above it.</div>
+
+  <h3>Dependency injection</h3>
+  <p><code>create_app()</code> in <code>api/app.py</code> takes every outside dependency as an optional argument (engine, price provider, event source, issuer source, market data, password hasher, mailer, public URL, web dir). In production the lifespan builds the real ones and stores them on <code>app.state</code>; routes receive them through the <code>Annotated</code> aliases in <code>api/deps.py</code>: <code>SessionDep</code>, <code>UserDep</code>, <code>WalletDep</code>, <code>TargetWalletDep</code>, <code>PricesDep</code>, <code>EventsDep</code>, <code>IssuersDep</code>, <code>MarketDep</code>, <code>TodayDep</code>, <code>StatementDep</code>. Tests build the app with fakes instead.</p>
+</section>
+
+<!-- ============================================================ 3 -->
+<section>
+  <h2>3. Module reference</h2>
+  <h3><span class="tag t-core">core</span> — pure calculations</h3>
+  <table>
+    <tr><th style="width:24%">Module</th><th>Responsibility</th></tr>
+    <tr><td><code>portfolio.py</code></td><td><code>Operation</code>, <code>OpType</code>, <code>AssetType</code>, <code>StockEvent</code>; <code>calculate_position</code> (average cost, realized profit, splits/reverse splits/bonus applied at end of record date), <code>value_position</code>.</td></tr>
+    <tr><td><code>income.py</code></td><td>Income from B3 events × shares held at end of record date; JCP 15% withheld; pending vs received; monthly totals.</td></tr>
+    <tr><td><code>performance.py</code></td><td>Daily TWR with and without income, CDI and Ibovespa accumulation, period rebasing, net worth and money-in series.</td></tr>
+    <tr><td><code>fixed_income.py</code></td><td>CDB/LCI/LCA at % of CDI, pre-fixed, IPCA+; IOF and regressive IR; redemptions and partial redemptions (1 − R/V model).</td></tr>
+    <tr><td><code>statement_import.py</code></td><td>Classifies B3 statement rows: new, already registered (multiset match), conflict, rejected, skipped.</td></tr>
+    <tr><td><code>buckets.py</code></td><td>Positions per wallet ("bucket"); shares the total's post-event quantity across buckets (largest remainder).</td></tr>
+    <tr><td><code>goals.py</code></td><td>A goal wallet's progress towards amount and month.</td></tr>
+    <tr><td><code>tax.py</code>, <code>calendar.py</code></td><td>Monthly swing-trade IR: Comum 15% / FII 20%, R$ 20k stock exemption, loss carry-forward, IRRF estimate, DARF &lt; R$ 10 carried; due date on last business day.</td></tr>
+    <tr><td><code>irpf.py</code>, <code>cnpj.py</code></td><td>Annual declaration sheets (Bens e Direitos, isentos, exclusivos, renda variável); CNPJ validation incl. the alphanumeric format.</td></tr>
+  </table>
+
+  <h3><span class="tag t-src">sources</span> — the outside world</h3>
+  <table>
+    <tr><td style="width:24%"><code>b3.py</code></td><td>B3 website's undocumented JSON endpoints: corporate events (income, splits, bonus) and issuers' CNPJs. Matched by ISIN.</td></tr>
+    <tr><td><code>b3_statement.py</code></td><td>Parses B3's "Negociação" xlsx (fixes the wrong <code>&lt;dimension&gt;</code>, reads floats via <code>repr</code>, uses defusedxml).</td></tr>
+    <tr><td><code>brapi.py</code></td><td>Live quotes from brapi.dev; token in a header; JSON parsed straight into <code>Decimal</code>.</td></tr>
+    <tr><td><code>history.py</code></td><td>COTAHIST zip files (read line by line, low memory), Ibovespa table, BCB SGS series (CDI 12, IPCA 433).</td></tr>
+    <tr><td><code>email.py</code></td><td><code>Mailer</code> protocol; <code>ResendMailer</code> (HTTP API) and <code>ConsoleMailer</code> (logs, for development).</td></tr>
+  </table>
+
+  <h3><span class="tag t-sto">storage</span> — database and caches</h3>
+  <table>
+    <tr><td style="width:24%"><code>db.py</code>, <code>models.py</code></td><td>Engine (SQLite or psycopg 3, <code>pool_pre_ping</code>), <code>SafeDecimal</code> column type, all tables; <code>init_db</code> runs Alembic to head on startup.</td></tr>
+    <tr><td><code>repository.py</code></td><td>Per-user CRUD for operations, income, fixed income, bonus costs, tax settings, DARFs, overrides. Every write is validated by replaying the history through <code>core</code> before commit.</td></tr>
+    <tr><td><code>wallets.py</code></td><td>Create/rename/delete goal wallets; delete moves contents to Geral.</td></tr>
+    <tr><td><code>auth.py</code></td><td><code>Auth</code>: register/login/logout, Argon2id with rehash, session and reset tokens (SHA-256 stored), <code>LoginThrottle</code> (in memory).</td></tr>
+    <tr><td><code>prices.py</code></td><td><code>CachedPriceProvider</code>: 15-min DB cache, stale fallback, 1-min circuit breaker on outages.</td></tr>
+    <tr><td><code>events.py</code></td><td><code>StoredEvents</code>: B3 events synced at most once a day per ticker, kept forever, fallback to stored.</td></tr>
+    <tr><td><code>issuers.py</code></td><td><code>StoredIssuers</code>: CNPJ lookups cached, asked once a day at most.</td></tr>
+    <tr><td><code>market_data.py</code></td><td><code>MarketData</code>: derives which history periods are missing, downloads them in a background task under a lock.</td></tr>
+    <tr><td><code>demo.py</code></td><td>Seeds a demo account: <code>python -m investtrack.storage.demo</code>.</td></tr>
+    <tr><td><code>migrations/</code></td><td>Alembic environment and versions <code>0001</code>–<code>0008</code>.</td></tr>
+  </table>
+
+  <h3><span class="tag t-api">api</span> — HTTP</h3>
+  <table>
+    <tr><td style="width:24%"><code>app.py</code></td><td><code>create_app()</code> factory, lifespan, router list (order = OpenAPI order; <code>declaration</code> before <code>tax</code> on purpose), <code>/api/health</code>.</td></tr>
+    <tr><td><code>routes/*.py</code></td><td>One router per resource: auth, wallets, operations, income, declaration, tax, portfolio, fixed_income, imports, performance.</td></tr>
+    <tr><td><code>deps.py</code></td><td>Session per request, user from the cookie, <code>?wallet=</code> checked against the user, upload size limit.</td></tr>
+    <tr><td><code>schemas.py</code></td><td>Pydantic request/response models; money serialized as strings.</td></tr>
+    <tr><td><code>errors.py</code></td><td><code>api_error(status, CODE, exc, **fields)</code> and the domain-error mapping.</td></tr>
+    <tr><td><code>views.py</code></td><td>Domain → response conversions and reads shared by several routes.</td></tr>
+    <tr><td><code>web.py</code>, <code>emails.py</code>, <code>openapi.py</code></td><td>SPA serving with fallback and cache headers; email bodies (pt-BR); OpenAPI export for the frontend.</td></tr>
+  </table>
+</section>
+
+<!-- ============================================================ 4 -->
+<section>
+  <h2>4. Life of a request</h2>
+  <p>Example: the Carteira page loads <code>GET /api/portfolio?wallet=3</code>.</p>
+  <div class="fig">
+  <svg width="660" height="300" viewBox="0 0 660 300" font-family="Helvetica, Arial" font-size="10">
+    <defs><marker id="c" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#444"/></marker></defs>
+    <g font-weight="bold" font-size="10.5" text-anchor="middle">
+      <rect x="5" y="5" width="96" height="26" rx="4" fill="#fde8ef" stroke="#c2185b"/><text x="53" y="22">React hook</text>
+      <rect x="135" y="5" width="96" height="26" rx="4" fill="#e7f0fe" stroke="#2563eb"/><text x="183" y="22">deps.py</text>
+      <rect x="265" y="5" width="96" height="26" rx="4" fill="#e7f0fe" stroke="#2563eb"/><text x="313" y="22">routes/portfolio</text>
+      <rect x="395" y="5" width="96" height="26" rx="4" fill="#f3e8fd" stroke="#7b1fa2"/><text x="443" y="22">storage</text>
+      <rect x="525" y="5" width="96" height="26" rx="4" fill="#e8f5e9" stroke="#2e7d32"/><text x="573" y="22">core</text>
+    </g>
+    <g stroke="#bbb" stroke-dasharray="3 3"><line x1="53" y1="31" x2="53" y2="295"/><line x1="183" y1="31" x2="183" y2="295"/><line x1="313" y1="31" x2="313" y2="295"/><line x1="443" y1="31" x2="443" y2="295"/><line x1="573" y1="31" x2="573" y2="295"/></g>
+    <g stroke="#444" marker-end="url(#c)">
+      <line x1="53" y1="50" x2="181" y2="50"/>
+      <line x1="183" y1="80" x2="441" y2="80"/>
+      <line x1="183" y1="105" x2="311" y2="105"/>
+      <line x1="313" y1="130" x2="441" y2="130"/>
+      <line x1="443" y1="155" x2="571" y2="155"/>
+      <line x1="313" y1="185" x2="441" y2="185"/>
+      <line x1="313" y1="215" x2="571" y2="215"/>
+      <line x1="311" y1="250" x2="55" y2="250"/>
+    </g>
+    <g font-size="9.5">
+      <text x="60" y="45">GET /api/portfolio?wallet=3 (cookie)</text>
+      <text x="190" y="75">user = session token → users  ·  wallet 3 belongs to user?</text>
+      <text x="190" y="100">UserDep, WalletDep, SessionDep, PricesDep…</text>
+      <text x="320" y="125">operations + incomes of (user, wallet)</text>
+      <text x="450" y="150">calculate_position()</text>
+      <text x="450" y="165" fill="#555">per ticker, with stock events</text>
+      <text x="320" y="180">quotes (cache → brapi) · fixed income (CDI)</text>
+      <text x="320" y="210">value_position(), net income</text>
+      <text x="60" y="245">PortfolioOut JSON, money as strings; syncing=true if CDI missing</text>
+      <text x="60" y="275" fill="#555">React Query caches it under ['portfolio', wallet]; any mutation invalidates and refetches.</text>
+    </g>
+  </svg>
+  <div class="cap">Figure 3 — A read request. Writes follow the same path, but the repository replays the history through core before committing.</div>
+  </div>
+
+  <h3>Write path and validation</h3>
+  <ol>
+    <li>The route receives a Pydantic model (e.g. <code>OperationCreate</code>), resolves the target wallet (<code>TargetWalletDep</code>).</li>
+    <li><code>repository.add_operation</code> loads the bucket's history, appends the new trade, and calls <code>calculate_position</code> with the stock events. If any sale would exceed what was held on its date, core raises and nothing is written.</li>
+    <li>The domain error becomes <code>422 {"code": "INSUFFICIENT_POSITION", "ticker": …, "available": …}</code> via <code>api/errors.py</code>; the frontend maps the code to Portuguese in <code>web/src/api/errors.ts</code>.</li>
+  </ol>
+
+  <h3>Background work</h3>
+  <p>There is no job queue. Slow, idempotent work runs as FastAPI <code>BackgroundTasks</code> after the response: the B3 history / CDI / IPCA download (<code>market_data.py</code>, guarded by a lock) and the password reset email. Endpoints that depend on it answer immediately with what is stored plus <code>syncing: true</code>; the web app polls until it turns false. Event and CNPJ syncs are lazy: they happen during the request that needs them, at most once a day per ticker.</p>
+</section>
+
+<!-- ============================================================ 5 -->
+<section>
+  <h2>5. Data model and migrations</h2>
+  <p>All tables are in <code>investtrack/storage/models.py</code>. They fall into four groups:</p>
+  <div class="two">
+    <table>
+      <tr><th colspan="2">Accounts</th></tr>
+      <tr><td><code>users</code></td><td>email, Argon2id hash, created_at</td></tr>
+      <tr><td><code>auth_sessions</code></td><td>SHA-256 of the token, expiry</td></tr>
+      <tr><td><code>password_reset_tokens</code></td><td>SHA-256, 30 min, single use</td></tr>
+      <tr><th colspan="2">User data (every row has <code>user_id</code>)</th></tr>
+      <tr><td><code>wallets</code></td><td>name, goal amount and month</td></tr>
+      <tr><td><code>operations</code></td><td>buy/sell, qty, price, fees, date, <code>wallet_id</code> (NULL = Geral)</td></tr>
+      <tr><td><code>incomes</code></td><td>manual income only, <code>wallet_id</code></td></tr>
+      <tr><td><code>fixed_income</code></td><td>product, indexer, rate, dates, CNPJ, <code>wallet_id</code></td></tr>
+      <tr><td><code>partial_redemptions</code></td><td>withdrawals of a fixed income</td></tr>
+      <tr><td><code>bonus_costs</code></td><td>attributed cost per bonus event</td></tr>
+    </table>
+    <table>
+      <tr><th colspan="2">Tax (per user)</th></tr>
+      <tr><td><code>tax_settings</code></td><td>first month, carried losses</td></tr>
+      <tr><td><code>darf_payments</code></td><td>amount paid per month</td></tr>
+      <tr><td><code>asset_type_overrides</code></td><td>ticker taxed as another type</td></tr>
+      <tr><td><code>cnpj_overrides</code></td><td>user-typed CNPJ per ticker</td></tr>
+      <tr><th colspan="2">Market data (shared by all users)</th></tr>
+      <tr><td><code>assets</code></td><td>ticker, type, issuer CNPJ from B3</td></tr>
+      <tr><td><code>price_cache</code></td><td>last quote and when fetched</td></tr>
+      <tr><td><code>income_events</code></td><td>B3 income per share, record and pay dates</td></tr>
+      <tr><td><code>stock_events</code></td><td>splits, reverse splits, bonus factors</td></tr>
+      <tr><td><code>event_sync</code></td><td>last sync per ticker</td></tr>
+      <tr><td><code>daily_prices</code></td><td>COTAHIST closes, every ticker</td></tr>
+      <tr><td><code>benchmark_values</code></td><td>Ibovespa, CDI, IPCA by day</td></tr>
+      <tr><td><code>history_loads</code></td><td>which periods are loaded</td></tr>
+    </table>
+  </div>
+  <div class="warn"><b>Not tables, on purpose:</b> positions, average costs, computed income, monthly tax, TWR, net worth. If you feel the need to store one of them "for speed", measure first: the history replays are cheap, and a stored copy is a second source of truth that can disagree with the trades.</div>
+
+  <h3>Migrations</h3>
+  <table>
+    <tr><th style="width:30%">Version</th><th>Change</th></tr>
+    <tr><td>0001 baseline (v0.4)</td><td>Creates missing tables only, so old and new databases follow one path.</td></tr>
+    <tr><td>0002 users</td><td><code>user_id</code> on user data; the first account adopts pre-account rows; <code>bonus_costs</code> PK rebuilt by hand.</td></tr>
+    <tr><td>0003</td><td>Drops <code>income_event_sync</code>.</td></tr>
+    <tr><td>0004</td><td><code>partial_redemptions</code>.</td></tr>
+    <tr><td>0005</td><td><code>password_reset_tokens</code>.</td></tr>
+    <tr><td>0006 income tax</td><td><code>tax_settings</code>, <code>darf_payments</code>, <code>asset_type_overrides</code>.</td></tr>
+    <tr><td>0007 IRPF</td><td><code>cnpj_overrides</code>; issuer CNPJ on <code>assets</code> and <code>fixed_income</code>.</td></tr>
+    <tr><td>0008 wallets</td><td><code>wallets</code> + nullable <code>wallet_id</code> on operations, fixed_income, incomes.</td></tr>
+  </table>
+  <p>Migrations run automatically in <code>init_db</code> when the app starts (also on Render). <code>tests/test_migrations.py</code> checks that a new database gets every table, that a v0.4 database keeps its data, that running twice changes nothing, and that each recent migration upgrades and downgrades cleanly.</p>
+</section>
+
+<!-- ============================================================ 6 -->
+<section>
+  <h2>6. External data: sources, caches and syncs</h2>
+  <table>
+    <tr><th style="width:17%">Data</th><th style="width:18%">From</th><th style="width:22%">Stored in</th><th>Refresh and failure behaviour</th></tr>
+    <tr><td>Live quotes</td><td>brapi.dev (token)</td><td><code>price_cache</code></td><td>Reused 15 min. On error the last price is shown as stale with its timestamp. Timeout/5xx pauses brapi for 1 min; 401/404 affect one ticker only.</td></tr>
+    <tr><td>Income, splits, bonus</td><td>B3 website JSON (undocumented)</td><td><code>income_events</code>, <code>stock_events</code>, <code>event_sync</code></td><td>Once a day per ticker, on demand. Replaces the window B3 returned, keeps older rows forever (B3 shows only ~12 months of income). If B3 breaks, stored events still work.</td></tr>
+    <tr><td>Issuers' CNPJ</td><td>B3 website</td><td>cached via <code>issuers.py</code></td><td>Once a day per ticker; 3 s timeout so the IRPF report isn't held. Funds have none at B3: user types it.</td></tr>
+    <tr><td>Daily closes</td><td>B3 COTAHIST zips</td><td><code>daily_prices</code>, <code>history_loads</code></td><td>Background download of missing periods (month files, then day files to yesterday). ~10 MB/month zipped, parsed line by line. Unadjusted on purpose.</td></tr>
+    <tr><td>Ibovespa</td><td>B3 GetPortfolioDay</td><td><code>benchmark_values</code></td><td>With the history download.</td></tr>
+    <tr><td>CDI, IPCA</td><td>BCB SGS 12 / 433</td><td><code>benchmark_values</code></td><td>Must reach back to the oldest investment; IPCA whole series from 2000. Unpublished IPCA months repeat the last and are flagged <code>estimated</code>. The CDI series doubles as the business-day calendar.</td></tr>
+    <tr><td>Email</td><td>Resend HTTP API</td><td>—</td><td>Without <code>RESEND_API_KEY</code> the link is only logged (development).</td></tr>
+  </table>
+  <div class="note">Every source has a <i>protocol</i> (e.g. <code>PriceProvider</code>, <code>EventSource</code>, <code>MarketDataSource</code>, <code>Mailer</code>) and a stored/cached implementation. Tests use in-memory fakes of the protocol; nothing in <code>api</code> knows which implementation it got.</div>
+</section>
+
+<!-- ============================================================ 7 -->
+<section>
+  <h2>7. Frontend architecture (<code>web/</code>)</h2>
+  <p>React 19 + TypeScript, built by Vite, no UI framework. State the server owns lives in TanStack Query; the only client-side preferences are the selected wallet and the privacy (hide values) switch, both in <code>localStorage</code>.</p>
+
+  <h3>Structure</h3>
+  <table>
+    <tr><th style="width:26%">Path</th><th>What it holds</th></tr>
+    <tr><td><code>src/main.tsx</code>, <code>App.tsx</code></td><td>Entry; session check (<code>/api/auth/me</code>), public routes (landing, login, sign-up, password reset, privacy) vs the logged-in <code>Shell</code>.</td></tr>
+    <tr><td><code>src/shell/</code></td><td><code>Sidebar</code> (navigation + wallet picker), <code>ContentHeader</code>, <code>pages.tsx</code>: the six areas, each lazy-loaded with its URL and whether it is wallet-scoped.</td></tr>
+    <tr><td><code>src/api/</code></td><td><code>client.ts</code> (openapi-fetch typed by <code>schema.d.ts</code>; a 401 outside login expires the session), <code>queries.ts</code> (one hook per endpoint; query keys include the wallet), <code>errors.ts</code> (codes → Portuguese), <code>session.ts</code>.</td></tr>
+    <tr><td><code>src/&lt;area&gt;/</code></td><td><code>portfolio</code> (Carteira), <code>networth</code> (Patrimônio), <code>performance</code> (Rentabilidade), <code>income</code> (Proventos), <code>tax</code> (Imposto + Declaração anual), <code>operations</code>, <code>fixed-income</code>, <code>wallets</code>, <code>profile</code>, <code>auth</code>, <code>landing</code>, <code>legal</code>, <code>help</code>.</td></tr>
+    <tr><td><code>src/components/</code></td><td>Shared pieces: <code>Modal</code>, <code>Confirm</code>/<code>useConfirm</code>, <code>Metric</code>, <code>Icons</code>, <code>ChartLoading</code>.</td></tr>
+    <tr><td><code>src/format.ts</code>, <code>labels.ts</code></td><td>Exact pt-BR formatting of decimal strings with <code>BigInt</code>; Portuguese labels as <code>Record</code>s over the API's enums (a new enum value breaks the build).</td></tr>
+    <tr><td><code>src/styles/</code></td><td><code>tokens.css</code> (monochrome palette, blue <code>--accent</code>, <code>--cat-1…8</code> chart colours), <code>base.css</code>, one file per area.</td></tr>
+    <tr><td><code>src/test/</code></td><td><code>fakeApi.ts</code> (in-memory API for tests), <code>samples.ts</code>, <code>render.tsx</code>, <code>setup.ts</code>.</td></tr>
+  </table>
+
+  <h3>Wallet scope</h3>
+  <p><code>wallets/selection.ts</code> keeps the selected wallet (null = Geral = everything) outside React with <code>useSyncExternalStore</code>. Scoped hooks put it into the query key and send <code>?wallet=</code> only when one is picked, so switching never shows one wallet's numbers under another's name. Imposto is never scoped: tax is due on the CPF's total.</p>
+
+  <h3>Typed contract</h3>
+<pre><code>backend change ─► npm run gen:api ─► web/openapi.json + src/api/schema.d.ts ─► tsc finds every broken call
+                         (python -m investtrack.api.openapi | openapi-typescript)
+tests/test_openapi.py fails while the committed schema is stale.</code></pre>
+
+  <h3>Development and production</h3>
+  <p>In development Vite serves the app on :5173 and proxies <code>/api</code> to uvicorn (<code>API_URL</code>). In production FastAPI serves <code>web/dist</code> (<code>WEB_DIST</code>): hashed assets cached forever, <code>index.html</code> never cached, unknown paths fall back to <code>index.html</code> so client routes reload correctly.</p>
+</section>
+
+<!-- ============================================================ 8 -->
+<section>
+  <h2>8. Security: accounts, sessions, ownership</h2>
+  <table>
+    <tr><th style="width:26%">Concern</th><th>How it is handled</th></tr>
+    <tr><td>Passwords</td><td>Argon2id (argon2-cffi), NIST lengths (≥ 8, bounded), rehash on login when parameters change. Unknown emails are checked against a dummy hash: same message, same time.</td></tr>
+    <tr><td>Sessions</td><td>256-bit opaque token in an <code>HttpOnly</code>, <code>SameSite=Strict</code>, <code>Secure</code> (over HTTPS) cookie limited to <code>/api</code>; DB keeps only SHA-256; 30 days; logout deletes the row.</td></tr>
+    <tr><td>Brute force</td><td><code>LoginThrottle</code>: 5 per email+IP and 20 per IP in 15 min → <code>429</code> + <code>Retry-After</code>. Reset requests: 3 per email+IP, 10 per IP per hour.</td></tr>
+    <tr><td>Password reset</td><td>Always <code>204</code> (no account enumeration); token hashed, 30 min, single use, newer replaces older; link built from <code>PUBLIC_URL</code>, never the Host header; confirming ends every session.</td></tr>
+    <tr><td>Sensitive actions</td><td>Change password / delete account require the current password; wrong one is <code>403</code> (a <code>401</code> would log the app out).</td></tr>
+    <tr><td>Ownership</td><td>Every user-data query filters by <code>user_id</code>; another user's id answers <code>404</code>. <code>?wallet=</code> and <code>wallet_id</code> are checked against the user. A test walks every route and fails if one answers without a session.</td></tr>
+    <tr><td>Uploads</td><td>Raw body, &gt; 5 MB refused from <code>Content-Length</code> before reading, parsed via defusedxml; auth checked before the body is read.</td></tr>
+    <tr><td>Secrets</td><td><code>.env</code> (never committed) locally; Render dashboard in production. brapi token sent in a header, not the URL.</td></tr>
+  </table>
+</section>
+
+<!-- ============================================================ 9 -->
+<section>
+  <h2>9. Testing and CI</h2>
+  <div class="two">
+    <div>
+      <h3>Python (pytest)</h3>
+      <ul>
+        <li>~715 tests, ~98% coverage, ~20 s.</li>
+        <li>One file per module in <code>tests/</code>; <code>test_api*.py</code> drive the app through Starlette's TestClient with fakes from <code>conftest.py</code>.</li>
+        <li>In-memory SQLite by default; set <code>TEST_DATABASE_URL</code> to run on PostgreSQL (every table is dropped).</li>
+        <li><code>test_architecture.py</code>: layer imports and no loose modules. <code>test_openapi.py</code>: committed schema is current. <code>test_migrations.py</code>: upgrades and downgrades keep data.</li>
+        <li>Warnings about leaked connections are errors.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Web (Vitest + Testing Library)</h3>
+      <ul>
+        <li>~210 tests next to the components (<code>*.test.tsx</code>).</li>
+        <li>Screens are driven like a user (type, click, upload) against <code>src/test/fakeApi.ts</code>; assertions on what is shown and what is sent.</li>
+        <li><code>npm run lint</code> (oxlint), <code>npm run typecheck</code>, <code>npm test</code>, <code>npm run build</code>.</li>
+      </ul>
+    </div>
+  </div>
+  <h3>GitHub Actions (<code>.github/workflows/ci.yml</code>)</h3>
+  <table>
+    <tr><th style="width:18%">Job</th><th>Steps</th></tr>
+    <tr><td><code>test</code></td><td>Python 3.12 and 3.14: <code>ruff check</code>, <code>ruff format --check</code>, <code>pytest --cov</code>.</td></tr>
+    <tr><td><code>postgres</code></td><td>Same suite against a PostgreSQL 17 service.</td></tr>
+    <tr><td><code>web</code></td><td>Node 24: <code>npm ci</code>, lint, type-check, tests, <code>vite build</code>.</td></tr>
+    <tr><td><code>docker</code></td><td>Builds the production image.</td></tr>
+  </table>
+  <p>Runs on pushes to <code>main</code> and on every pull request. Feature work happens on branches merged into <code>dev</code>; <code>dev</code> goes to <code>main</code> (and production) by pull request.</p>
+  <p>Manual end-to-end scripts for features whose numbers must be checked by hand (e.g. the IRPF report) live in <code>docs/superpowers/manual-tests/</code>.</p>
+</section>
+
+<!-- ============================================================ 10 -->
+<section>
+  <h2>10. Build, deploy and configuration</h2>
+  <h3>The image (<code>Dockerfile</code>)</h3>
+  <ol>
+    <li><b>Stage 1 (node:24-slim):</b> <code>npm ci</code> + <code>vite build</code> → <code>/web/dist</code>.</li>
+    <li><b>Stage 2 (python:3.14-slim):</b> <code>pip install .</code>, copies <code>dist</code>, sets <code>WEB_DIST</code>. <code>deploy/entrypoint.sh</code> chowns <code>/data</code>, sets <code>HOME=/home/app</code> (libpq reads certs from <code>$HOME</code>) and drops to the unprivileged <code>app</code> user.</li>
+    <li><code>uvicorn investtrack.api:app --proxy-headers --forwarded-allow-ips '*'</code> on <code>$PORT</code>, <b>one worker</b> (the login throttle is per process).</li>
+  </ol>
+  <h3>Production (<code>render.yaml</code>)</h3>
+  <p>Render free web service <code>invest-track</code> (region virginia, Docker, health check <code>/api/health</code>, auto-deploy on push to <code>main</code>) + Neon free PostgreSQL in AWS us-east-1 (direct, non-pooled connection string). Custom domain <b>investtrack.online</b> (DNS at Hostinger: <code>A @ → 216.24.57.1</code>, <code>CNAME www → invest-track-y59y.onrender.com</code>). The free service sleeps after 15 min idle (~1 min cold start); 512 MB RAM drives the low-memory COTAHIST parser.</p>
+  <h3>Environment variables</h3>
+  <table>
+    <tr><th style="width:24%">Variable</th><th style="width:30%">Default</th><th>Purpose</th></tr>
+    <tr><td><code>DATABASE_URL</code></td><td><code>sqlite:///investtrack.db</code></td><td>SQLite or PostgreSQL (normalized to psycopg 3)</td></tr>
+    <tr><td><code>BRAPI_TOKEN</code></td><td>empty</td><td>brapi.dev token (without it only 4 tickers work)</td></tr>
+    <tr><td><code>PRICE_CACHE_MINUTES</code></td><td><code>15</code></td><td>Quote reuse</td></tr>
+    <tr><td><code>PUBLIC_URL</code></td><td><code>http://localhost:5173</code></td><td>Base of links in emails</td></tr>
+    <tr><td><code>RESEND_API_KEY</code>, <code>MAIL_FROM</code></td><td>empty / no-reply address</td><td>Password reset email</td></tr>
+    <tr><td><code>WEB_DIST</code></td><td>empty (set in image)</td><td>Built SPA to serve</td></tr>
+    <tr><td><code>PORT</code></td><td><code>8000</code></td><td>Listening port (Render sets it)</td></tr>
+    <tr><td><code>API_URL</code></td><td><code>http://localhost:8000</code></td><td>Vite dev proxy target</td></tr>
+    <tr><td><code>TEST_DATABASE_URL</code></td><td>unset</td><td>Run tests on PostgreSQL</td></tr>
+  </table>
+</section>
+
+<!-- ============================================================ 11 -->
+<section>
+  <h2>11. Maintenance recipes</h2>
+
+  <h3>Run everything locally</h3>
+<pre><code>python3 -m venv .venv &amp;&amp; source .venv/bin/activate &amp;&amp; pip install -e ".[dev]"
+cd web &amp;&amp; npm ci &amp;&amp; cd ..
+cp .env.example .env                       # add BRAPI_TOKEN
+python -m investtrack.storage.demo         # optional demo account
+uvicorn investtrack.api:app --reload       # API on :8000, docs at /api/docs
+cd web &amp;&amp; npm run dev                      # web on :5173</code></pre>
+
+  <h3>Add or change an endpoint</h3>
+  <ol>
+    <li>Rule or calculation? Put it in <code>core</code> with unit tests first.</li>
+    <li>Persistence? Add a function to <code>storage/repository.py</code> (or a focused storage module) that filters by <code>user_id</code> and validates through core.</li>
+    <li>Add request/response models to <code>api/schemas.py</code> (money as <code>Decimal</code> → string).</li>
+    <li>Add the route to the right <code>api/routes/&lt;resource&gt;.py</code> using the <code>*Dep</code> aliases; declare error responses with <code>ErrorOut</code>; raise <code>api_error(status, "CODE", exc)</code>. A new router goes into <code>ROUTERS</code> in <code>api/app.py</code>.</li>
+    <li>Run <code>cd web &amp;&amp; npm run gen:api</code>, then add the hook in <code>src/api/queries.ts</code> and the Portuguese message for any new code in <code>src/api/errors.ts</code>.</li>
+    <li>Test it in <code>tests/test_api*.py</code> (the all-routes auth test will cover the 401) and in the screen's <code>*.test.tsx</code>; document it in <code>docs/api.md</code>.</li>
+  </ol>
+
+  <h3>Change the database schema</h3>
+  <ol>
+    <li>Edit <code>storage/models.py</code>.</li>
+    <li><code>alembic revision --autogenerate -m "..."</code>, rename to the next <code>000N_</code>, review it (Alembic misses PK changes and data moves; keep it valid on SQLite with <code>batch_alter_table</code>).</li>
+    <li>Add an upgrade/downgrade test to <code>tests/test_migrations.py</code>; run it, and once with <code>TEST_DATABASE_URL</code> on PostgreSQL. It runs in production on the next start.</li>
+    <li>If it holds user data: add it to the account export (<code>/auth/export</code>) and to the account deletion.</li>
+  </ol>
+
+  <h3>Add a page to the web app</h3>
+  <ol>
+    <li>Create <code>src/&lt;area&gt;/&lt;Name&gt;Page.tsx</code> and its stylesheet in <code>src/styles/</code>, using the tokens.</li>
+    <li>Register it in <code>src/shell/pages.tsx</code> (path, label, icon, <code>walletScoped</code>) — or in <code>App.tsx</code> if it is not a sidebar area.</li>
+    <li>Test it against <code>fakeApi.ts</code> (extend the fake for new endpoints).</li>
+  </ol>
+
+  <h3>Add or replace an external data source</h3>
+  <p>Write the client/parser in <code>sources/</code> returning core types; wrap it in <code>storage/</code> if it needs caching; inject it through <code>create_app()</code> and a <code>*Dep</code>. Tests get a fake; never call the network in a test.</p>
+
+  <h3>Release</h3>
+  <p>Feature branch → <code>dev</code> → PR to <code>main</code> (CI green) → Render auto-deploys. Bump <code>version</code> in <code>pyproject.toml</code> and <code>investtrack/__init__.py</code>, regenerate the OpenAPI schema (the version is in it), and update the README roadmap.</p>
+
+  <h3>Update this PDF</h3>
+  <p>Edit <code>docs/architecture/architecture.html</code> and run <code>docs/architecture/build.sh</code> (headless Chrome → <code>docs/architecture.pdf</code>).</p>
+</section>
+
+<!-- ============================================================ 12 -->
+<section>
+  <h2>12. Known limits and things to watch</h2>
+  <table>
+    <tr><th style="width:30%">Item</th><th>Impact and what to do</th></tr>
+    <tr><td>B3 endpoints are undocumented</td><td>They may change without notice. Only <code>sources/b3.py</code> knows them; stored events keep working. Watch for sync errors in the logs.</td></tr>
+    <tr><td>Login throttle in memory</td><td>Correct for one uvicorn worker. More workers or instances need a shared store (Redis) first.</td></tr>
+    <tr><td>IRPF codes from the 2026 program</td><td>Confirm against the IRPF 2027 program (~late February 2027) and update <code>core/irpf.py</code>.</td></tr>
+    <tr><td>Tax open points</td><td>Whether units count for the R$ 20k exemption, 31/12 as a business day, and the per-day IRRF estimate are still to be confirmed with the Receita.</td></tr>
+    <tr><td>No day trade</td><td>Out of scope by decision; the tax module assumes swing trade only.</td></tr>
+    <tr><td>Fund CNPJs</td><td>B3 has none for FIIs/ETFs; users type them. CVM open data is a possible source.</td></tr>
+    <tr><td>Corporate actions</td><td>Spin-offs and capital reductions are not handled (only factor-based events). Auction cash from fractions is not tracked.</td></tr>
+    <tr><td>Free hosting</td><td>Cold starts (~1 min), 512 MB RAM, Neon suspends idle databases (hence <code>pool_pre_ping</code>).</td></tr>
+    <tr><td><code>HEAD /</code> answers 405</td><td>Routes are GET-only; harmless, but some uptime monitors use HEAD.</td></tr>
+    <tr><td>Pro plan not gated yet</td><td>Tax, IRPF and goal wallets are open to everyone; gating is on the roadmap (R$ 99/year).</td></tr>
+  </table>
+</section>
+
+</body>
+</html>

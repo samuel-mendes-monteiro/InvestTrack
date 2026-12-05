@@ -2,8 +2,8 @@
 
 from html import escape
 
-from investtrack.auth import RESET_MINUTES
 from investtrack.sources.email import Email
+from investtrack.storage.auth import RESET_MINUTES
 
 
 def password_reset_email(to: str, link: str) -> Email:

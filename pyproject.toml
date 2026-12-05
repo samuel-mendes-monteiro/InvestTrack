@@ -55,7 +55,7 @@ select = ["E", "F", "I", "B", "UP"]
 
 [tool.coverage.run]
 source = ["investtrack"]
-omit = ["investtrack/demo.py", "investtrack/storage/migrations/*"]  # migrations: test_migrations.py
+omit = ["investtrack/storage/demo.py", "investtrack/storage/migrations/*"]  # migrations: test_migrations.py
 
 [tool.ruff.lint.isort]
 known-first-party = ["investtrack"]

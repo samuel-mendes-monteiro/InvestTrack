@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-from investtrack.openapi import schema_json
+from investtrack.api.openapi import schema_json
 
 COMMITTED = Path(__file__).parent.parent / "web" / "openapi.json"
 

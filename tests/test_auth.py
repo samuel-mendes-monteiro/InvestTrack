@@ -8,7 +8,8 @@ from argon2 import PasswordHasher
 from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
-from investtrack.auth import (
+from investtrack.core.portfolio import AssetType, OpType
+from investtrack.storage.auth import (
     Auth,
     EmailTakenError,
     InvalidCredentialsError,
@@ -19,7 +20,6 @@ from investtrack.auth import (
     WeakPasswordError,
     hash_token,
 )
-from investtrack.core.portfolio import AssetType, OpType
 from investtrack.storage.db import init_db
 from investtrack.storage.models import (
     Asset,

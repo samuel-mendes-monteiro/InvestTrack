@@ -1,6 +1,6 @@
 """Demo: a database with a demo account, sample trades, income and fixed income.
 
-Run with:  python -m investtrack.demo
+Run with:  python -m investtrack.storage.demo
 Then log in to the web interface with the email and password printed.
 """
 
@@ -10,10 +10,10 @@ from decimal import ROUND_HALF_UP, Decimal
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from investtrack.auth import Auth
 from investtrack.core.fixed_income import FixedIncome, Indexer, Product
 from investtrack.core.income import Income, IncomeType, net_income_by_ticker
 from investtrack.core.portfolio import AssetType, Operation, OpType
+from investtrack.storage.auth import Auth
 from investtrack.storage.db import create_db_engine, init_db
 from investtrack.storage.models import OperationRecord, User
 from investtrack.storage.repository import (

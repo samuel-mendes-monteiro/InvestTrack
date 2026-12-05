@@ -2,11 +2,11 @@
 
 from fastapi import HTTPException
 
-from investtrack.auth import TooManyAttemptsError
 from investtrack.core.buckets import BucketPositionError
 from investtrack.core.fixed_income import RedemptionTooLargeError
 from investtrack.core.income import IncomeWithoutPositionError
 from investtrack.core.portfolio import InsufficientPositionError
+from investtrack.storage.auth import TooManyAttemptsError
 
 
 def api_error(status_code: int, code: str, error: Exception) -> HTTPException:
