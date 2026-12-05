@@ -15,6 +15,7 @@ import './styles/operations.css'
 import './styles/dialogs.css'
 import './styles/tax.css'
 import './styles/wallets.css'
+import './styles/auth.css'
 import App from './App.tsx'
 import { ConfirmProvider } from './components/Confirm'
 

@@ -20,11 +20,6 @@ small {
   color: var(--muted);
 }
 
-.narrow {
-  max-width: 400px;
-  padding-top: 64px;
-}
-
 .stack {
   display: flex;
   flex-direction: column;

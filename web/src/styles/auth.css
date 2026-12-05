@@ -1,0 +1,37 @@
+/* --- Login, sign-up and password reset ------------------------------------ */
+
+/* One centred column on the page's own background: no box around the form. */
+.narrow {
+  max-width: 360px;
+  padding-top: clamp(40px, 12vh, 120px);
+}
+
+.narrow > h1 {
+  margin: 0 0 28px;
+  font-size: 18px;
+}
+
+.narrow .tabs {
+  gap: 20px;
+}
+
+.narrow .tabs [role='tab'] {
+  padding: 8px 0;
+}
+
+.narrow .tabs [role='tab']:hover {
+  background: none;
+  color: var(--text);
+}
+
+.narrow form button.primary {
+  width: 100%;
+  margin-top: 4px;
+}
+
+.narrow .center {
+  display: block;
+  padding-top: 4px;
+  font-size: 13px;
+  color: var(--muted);
+}
