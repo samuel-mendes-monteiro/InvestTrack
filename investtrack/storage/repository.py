@@ -355,6 +355,63 @@ def _check_without(
     _check_ticker(session, user_id, ticker, buckets, events, record.asset.asset_type)
 
 
+def check_tickers(
+    session: Session, user_id: int, tickers: Iterable[str], events: EventSource
+) -> None:
+    """Raise if any bucket of these tickers is invalid as the session holds
+    them now (pending changes included: the queries flush them)."""
+    for ticker in tickers:
+        buckets = _ticker_buckets(session, user_id, ticker)
+        _check_ticker(session, user_id, ticker, buckets, events)
+
+
+def move_operations(
+    session: Session,
+    user_id: int,
+    operation_ids: list[int],
+    bucket: int | None,
+    events: EventSource = NO_EVENTS,
+) -> None:
+    """Move operations (of any tickers and buckets) to `bucket`: all or none.
+
+    A ticker's manual income rows of a source bucket go along when every
+    operation of that ticker in that bucket moves; otherwise they stay.
+    Every bucket of every touched ticker is then checked, the ones left
+    behind included (moving a buy out can strand a later sale). Raises
+    OperationNotFoundError (also for another user's id), BucketPositionError
+    or IncomeWithoutPositionError; nothing moves in those cases.
+    """
+    if not operation_ids:
+        raise ValueError("no operations to move")
+    records = []
+    for operation_id in operation_ids:
+        record = _owned(session, OperationRecord, operation_id, user_id)
+        if record is None:
+            raise OperationNotFoundError(operation_id)
+        records.append(record)
+
+    moving = {r.id for r in records}
+    tickers = {r.asset.ticker for r in records}
+    incomes: list[IncomeRecord] = []
+    for ticker, source in {(r.asset.ticker, r.wallet_id) for r in records}:
+        if all(
+            r.id in moving
+            for r in list_operations(session, user_id, ticker)
+            if r.wallet_id == source
+        ):
+            incomes += [i for i in list_incomes(session, user_id, ticker) if i.wallet_id == source]
+
+    # Moved first, then checked as saved: rolled back if the check fails.
+    for row in [*records, *incomes]:
+        row.wallet_id = bucket
+    try:
+        check_tickers(session, user_id, tickers, events)
+    except Exception:
+        session.rollback()
+        raise
+    session.commit()
+
+
 def _scoped_tickers(
     session: Session, user_id: int, events: EventSource, wallet_id: int | None
 ) -> list[tuple[list[Operation], list[StockEvent], TickerEvents]]:
@@ -538,6 +595,21 @@ def delete_income(session: Session, user_id: int, income_id: int) -> None:
     session.commit()
 
 
+def move_income(session: Session, user_id: int, income_id: int, bucket: int | None) -> None:
+    """Move a manual income row, if `bucket` had bought its ticker by then.
+
+    Raises IncomeNotFoundError or IncomeWithoutPositionError. The bucket it
+    leaves can't break: income doesn't hold up anything.
+    """
+    record = _owned(session, IncomeRecord, income_id, user_id)
+    if record is None:
+        raise IncomeNotFoundError(income_id)
+    buckets = _ticker_buckets(session, user_id, record.asset.ticker)
+    check_incomes(buckets.get(bucket, []), [income_to_domain(record)])
+    record.wallet_id = bucket
+    session.commit()
+
+
 def computed_incomes(
     session: Session, user_id: int, events: EventSource, *, wallet_id: int | None = None
 ) -> list[Income]:
@@ -705,6 +777,14 @@ def update_fixed_income(
         setattr(record, field, getattr(candidate, field))
     session.commit()
     return record
+
+
+def move_fixed_income(
+    session: Session, user_id: int, investment_id: int, bucket: int | None
+) -> None:
+    """Always allowed: a fixed income investment depends on nothing else."""
+    get_fixed_income(session, user_id, investment_id).wallet_id = bucket
+    session.commit()
 
 
 def delete_fixed_income(session: Session, user_id: int, investment_id: int) -> None:
@@ -888,30 +968,47 @@ def _asset_type(session: Session, ticker: str) -> AssetType:
 
 
 def plan_statement_import(
-    session: Session, user_id: int, rows: list[StatementRow], events: EventSource = NO_EVENTS
+    session: Session,
+    user_id: int,
+    rows: list[StatementRow],
+    events: EventSource = NO_EVENTS,
+    *,
+    bucket: int | None = None,
 ) -> list[PlannedRow]:
-    """What importing these rows would do, without saving anything."""
+    """What importing these rows into `bucket` would do, without saving anything.
+
+    Duplicates are looked for among all the user's operations, in every
+    bucket; the new rows of a ticker are checked as placed in `bucket`,
+    with every bucket of the ticker (see _check_ticker).
+    """
     existing = [to_domain(r) for r in list_operations(session, user_id)]
-    tickers = {r.ticker for r in rows}
-    stock = [
-        e
-        for ticker in tickers
-        for e in events.events_for(ticker, _asset_type(session, ticker)).stock
-    ]
-    return plan_import(existing, rows, _with_bonus_costs(session, user_id, stock))
+
+    def validate(ticker: str, new_ops: list[Operation]) -> None:
+        buckets = _ticker_buckets(
+            session, user_id, ticker, placed=[(bucket, None, op) for op in new_ops]
+        )
+        _check_ticker(session, user_id, ticker, buckets, events, _asset_type(session, ticker))
+
+    return plan_import(existing, rows, validate=validate)
 
 
 def import_statement(
-    session: Session, user_id: int, rows: list[StatementRow], events: EventSource = NO_EVENTS
+    session: Session,
+    user_id: int,
+    rows: list[StatementRow],
+    events: EventSource = NO_EVENTS,
+    *,
+    bucket: int | None = None,
 ) -> list[PlannedRow]:
-    """Save the NEW rows, all in one transaction: all of them or none."""
-    plan = plan_statement_import(session, user_id, rows, events)
+    """Save the NEW rows in `bucket`, all in one transaction: all of them or none."""
+    plan = plan_statement_import(session, user_id, rows, events, bucket=bucket)
     for planned in plan:
         if planned.status is Status.NEW:
             row = planned.row
             session.add(
                 OperationRecord(
                     user_id=user_id,
+                    wallet_id=bucket,
                     asset=get_or_create_asset(
                         session, row.ticker, _asset_type(session, row.ticker)
                     ),
