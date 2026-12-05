@@ -71,7 +71,7 @@ def test_v04_database_keeps_its_data_and_gets_owners(v04):
     engine = v04
     init_db(engine)
     with engine.connect() as c:
-        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0005"
+        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0006"
         quantity, owner = c.execute(text("SELECT quantity, user_id FROM operations")).one()
         assert (Decimal(quantity), owner) == (Decimal("100"), None)
         ticker, unit_cost = c.execute(text("SELECT ticker, unit_cost FROM bonus_costs")).one()
@@ -99,3 +99,16 @@ def test_downgrade_restores_v04_shape_and_data(v04):
         assert Decimal(c.execute(text("SELECT unit_cost FROM bonus_costs")).scalar()) == Decimal(
             "4.5"
         )
+
+
+TAX_TABLES = {"tax_settings", "darf_payments", "asset_type_overrides"}
+
+
+def test_income_tax_tables_come_and_go_with_0006(engine):
+    alembic(engine, "upgrade", "0005")
+    assert not TAX_TABLES & set(inspect(engine).get_table_names())
+    alembic(engine, "upgrade", "0006")
+    assert TAX_TABLES <= set(inspect(engine).get_table_names())
+    assert {"user_id", "month", "paid_on", "amount"} <= columns(engine, "darf_payments")
+    alembic(engine, "downgrade", "0005")
+    assert not TAX_TABLES & set(inspect(engine).get_table_names())

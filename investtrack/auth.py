@@ -29,13 +29,16 @@ from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
 from investtrack.storage.models import (
+    AssetTypeOverride,
     AuthSession,
     BonusCost,
+    DarfPaymentRecord,
     FixedIncomeRecord,
     IncomeRecord,
     OperationRecord,
     PartialRedemptionRecord,
     PasswordResetToken,
+    TaxSettings,
     User,
 )
 
@@ -309,10 +312,11 @@ class Auth:
     def delete_account(self, session: Session, user: User, password: str, ip: str = "") -> None:
         """Delete the account and everything it owns, after checking the password.
 
-        Its trades, income, fixed income (with its withdrawals), bonus costs
-        and sessions all go. What is shared between accounts stays: quotes,
-        B3's events and the market history. Wrong passwords count in the
-        login throttle, like a password change.
+        Its trades, income, fixed income (with its withdrawals), bonus costs,
+        income-tax settings, paid DARFs, type corrections and sessions all go.
+        What is shared between accounts stays: quotes, B3's events and the
+        market history. Wrong passwords count in the login throttle, like a
+        password change.
         """
         self.throttle.check(user.email, ip)
         try:
@@ -337,6 +341,9 @@ class Auth:
             BonusCost,
             AuthSession,
             PasswordResetToken,
+            TaxSettings,
+            DarfPaymentRecord,
+            AssetTypeOverride,
         ):
             session.execute(delete(model).where(model.user_id == user.id))
         session.delete(user)

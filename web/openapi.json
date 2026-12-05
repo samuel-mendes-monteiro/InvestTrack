@@ -78,11 +78,25 @@
           "account": {
             "$ref": "#/components/schemas/UserOut"
           },
+          "asset_type_overrides": {
+            "items": {
+              "$ref": "#/components/schemas/ExportAssetTypeOverride"
+            },
+            "title": "Asset Type Overrides",
+            "type": "array"
+          },
           "bonus_costs": {
             "items": {
               "$ref": "#/components/schemas/ExportBonusCost"
             },
             "title": "Bonus Costs",
+            "type": "array"
+          },
+          "darf_payments": {
+            "items": {
+              "$ref": "#/components/schemas/ExportDarfPayment"
+            },
+            "title": "Darf Payments",
             "type": "array"
           },
           "exported_at": {
@@ -111,6 +125,16 @@
             },
             "title": "Operations",
             "type": "array"
+          },
+          "tax_settings": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ExportTaxSettings"
+              },
+              {
+                "type": "null"
+              }
+            ]
           }
         },
         "required": [
@@ -119,7 +143,10 @@
           "operations",
           "incomes",
           "fixed_income",
-          "bonus_costs"
+          "bonus_costs",
+          "tax_settings",
+          "darf_payments",
+          "asset_type_overrides"
         ],
         "title": "DataExport",
         "type": "object"
@@ -240,6 +267,24 @@
         "title": "ErrorOut",
         "type": "object"
       },
+      "ExportAssetTypeOverride": {
+        "properties": {
+          "tax_class": {
+            "title": "Tax Class",
+            "type": "string"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker",
+          "tax_class"
+        ],
+        "title": "ExportAssetTypeOverride",
+        "type": "object"
+      },
       "ExportBonusCost": {
         "properties": {
           "record_date": {
@@ -262,6 +307,31 @@
           "unit_cost"
         ],
         "title": "ExportBonusCost",
+        "type": "object"
+      },
+      "ExportDarfPayment": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "month": {
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          },
+          "paid_on": {
+            "format": "date",
+            "title": "Paid On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "paid_on",
+          "amount"
+        ],
+        "title": "ExportDarfPayment",
         "type": "object"
       },
       "ExportFixedIncome": {
@@ -378,6 +448,30 @@
           "gross"
         ],
         "title": "ExportPartialRedemption",
+        "type": "object"
+      },
+      "ExportTaxSettings": {
+        "properties": {
+          "comum_loss": {
+            "title": "Comum Loss",
+            "type": "string"
+          },
+          "fii_loss": {
+            "title": "Fii Loss",
+            "type": "string"
+          },
+          "start_month": {
+            "format": "date",
+            "title": "Start Month",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start_month",
+          "comum_loss",
+          "fii_loss"
+        ],
+        "title": "ExportTaxSettings",
         "type": "object"
       },
       "FixedIncomeCreate": {

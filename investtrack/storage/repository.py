@@ -15,7 +15,7 @@ from dataclasses import replace
 from datetime import date
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, contains_eager
 
 from investtrack.core.fixed_income import FixedIncome, PartialRedemption, gross_values
@@ -31,16 +31,20 @@ from investtrack.core.portfolio import (
     calculate_position,
 )
 from investtrack.core.statement_import import PlannedRow, StatementRow, Status, plan_import
+from investtrack.core.tax import OpeningBalance, TaxClass, TaxMonth, monthly_tax, tax_class
 from investtrack.sources.b3_statement import guess_asset_type
 from investtrack.storage.events import NO_EVENTS, EventSource
 from investtrack.storage.models import (
     Asset,
     AssetType,
+    AssetTypeOverride,
     BonusCost,
+    DarfPaymentRecord,
     FixedIncomeRecord,
     IncomeRecord,
     OperationRecord,
     PartialRedemptionRecord,
+    TaxSettings,
 )
 
 
@@ -553,6 +557,106 @@ def update_fixed_income(
 def delete_fixed_income(session: Session, user_id: int, investment_id: int) -> None:
     session.delete(get_fixed_income(session, user_id, investment_id))
     session.commit()
+
+
+# --- monthly income tax --------------------------------------------------------
+
+
+def get_opening_balance(session: Session, user_id: int) -> OpeningBalance | None:
+    row = session.get(TaxSettings, user_id)
+    return OpeningBalance(row.start_month, row.comum_loss, row.fii_loss) if row else None
+
+
+def set_opening_balance(session: Session, user_id: int, opening: OpeningBalance) -> None:
+    """Save where the tax calculation starts; a second call replaces the first."""
+    if opening.start.day != 1:
+        raise ValueError("the start must be the first day of a month")
+    if opening.comum_loss < 0 or opening.fii_loss < 0:
+        raise ValueError("losses cannot be negative")
+    row = session.get(TaxSettings, user_id)
+    if row is None:
+        row = TaxSettings(user_id=user_id)
+        session.add(row)
+    row.start_month = opening.start
+    row.comum_loss = opening.comum_loss
+    row.fii_loss = opening.fii_loss
+    session.commit()
+
+
+def darf_payments(session: Session, user_id: int) -> dict[date, DarfPaymentRecord]:
+    rows = session.scalars(select(DarfPaymentRecord).where(DarfPaymentRecord.user_id == user_id))
+    return {r.month: r for r in rows}
+
+
+def mark_darf_paid(
+    session: Session, user_id: int, month: date, paid_on: date, amount: Decimal
+) -> None:
+    """Record the payment of a month's DARF; marking again keeps the last."""
+    row = session.get(DarfPaymentRecord, (user_id, month))
+    if row is None:
+        row = DarfPaymentRecord(user_id=user_id, month=month)
+        session.add(row)
+    row.paid_on = paid_on
+    row.amount = amount
+    session.commit()
+
+
+def unmark_darf_paid(session: Session, user_id: int, month: date) -> None:
+    session.execute(
+        delete(DarfPaymentRecord).where(
+            DarfPaymentRecord.user_id == user_id, DarfPaymentRecord.month == month
+        )
+    )
+    session.commit()
+
+
+def tax_overrides(session: Session, user_id: int) -> dict[str, TaxClass]:
+    rows = session.scalars(select(AssetTypeOverride).where(AssetTypeOverride.user_id == user_id))
+    return {r.ticker: r.tax_class for r in rows}
+
+
+def tax_classes(session: Session, user_id: int) -> dict[str, TaxClass]:
+    """How each ticker the user traded is taxed: its asset type, unless corrected.
+
+    Has every traded ticker, because the calculation fails on a sold ticker
+    it knows nothing about.
+    """
+    overrides = tax_overrides(session, user_id)
+    return {
+        ticker: overrides.get(ticker, tax_class(asset_type))
+        for ticker, (asset_type, _) in _operations_by_ticker(session, user_id).items()
+    }
+
+
+def set_tax_class(session: Session, user_id: int, ticker: str, new_class: TaxClass) -> None:
+    """Correct how a ticker is taxed. A correction equal to the default is
+    no correction, so it is deleted rather than kept."""
+    ticker = ticker.upper()
+    asset = session.scalar(select(Asset).where(Asset.ticker == ticker))
+    row = session.get(AssetTypeOverride, (user_id, ticker))
+    if asset is not None and tax_class(asset.asset_type) is new_class:
+        if row is not None:
+            session.delete(row)
+    elif row is None:
+        session.add(AssetTypeOverride(user_id=user_id, ticker=ticker, tax_class=new_class))
+    else:
+        row.tax_class = new_class
+    session.commit()
+
+
+def get_monthly_tax(
+    session: Session, user_id: int, events: EventSource, until: date
+) -> list[TaxMonth]:
+    """The tax month by month. The override only reaches the classes: the
+    events are looked up by the asset's own type, as everywhere else."""
+    operations, stock = operations_and_stock_events(session, user_id, events)
+    return monthly_tax(
+        operations,
+        stock,
+        tax_classes(session, user_id),
+        get_opening_balance(session, user_id),
+        until,
+    )
 
 
 # --- statement import --------------------------------------------------------

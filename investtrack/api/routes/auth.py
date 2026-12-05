@@ -13,10 +13,13 @@ from investtrack.api.schemas import (
     Credentials,
     DataExport,
     ErrorOut,
+    ExportAssetTypeOverride,
     ExportBonusCost,
+    ExportDarfPayment,
     ExportFixedIncome,
     ExportIncome,
     ExportPartialRedemption,
+    ExportTaxSettings,
     PasswordChange,
     PasswordReset,
     PasswordResetRequest,
@@ -158,6 +161,23 @@ def export(session: SessionDep, user: UserDep, response: Response) -> DataExport
         bonus_costs=[
             ExportBonusCost(ticker=ticker, record_date=day, unit_cost=cost)
             for (ticker, day), cost in sorted(repository.bonus_costs(session, user.id).items())
+        ],
+        tax_settings=(
+            ExportTaxSettings(
+                start_month=opening.start,
+                comum_loss=opening.comum_loss,
+                fii_loss=opening.fii_loss,
+            )
+            if (opening := repository.get_opening_balance(session, user.id))
+            else None
+        ),
+        darf_payments=[
+            ExportDarfPayment(month=month, paid_on=p.paid_on, amount=p.amount)
+            for month, p in sorted(repository.darf_payments(session, user.id).items())
+        ],
+        asset_type_overrides=[
+            ExportAssetTypeOverride(ticker=ticker, tax_class=cls.value)
+            for ticker, cls in sorted(repository.tax_overrides(session, user.id).items())
         ],
     )
 

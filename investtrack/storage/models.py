@@ -15,6 +15,7 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from investtrack.core.fixed_income import Indexer, Product
 from investtrack.core.income import IncomeType
 from investtrack.core.portfolio import AssetType, OpType, StockEventType
+from investtrack.core.tax import TaxClass
 from investtrack.storage.db import Base, SafeDecimal
 
 
@@ -296,3 +297,56 @@ class PartialRedemptionRecord(Base):
     gross: Mapped[Decimal] = mapped_column(SafeDecimal)
 
     investment: Mapped[FixedIncomeRecord] = relationship(back_populates="partial_redemptions")
+
+
+class TaxSettings(Base):
+    """Where the user's monthly income tax starts: the first month the app
+    calculates and the losses carried in from before it.
+
+    Typed by the user, because the losses of earlier years live in their
+    own records, not in the trades entered here.
+    """
+
+    __tablename__ = "tax_settings"
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    start_month: Mapped[date] = mapped_column(Date)  # always a 1st
+    comum_loss: Mapped[Decimal] = mapped_column(SafeDecimal)
+    fii_loss: Mapped[Decimal] = mapped_column(SafeDecimal)
+
+
+class DarfPaymentRecord(Base):
+    """A month's DARF the user marked as paid.
+
+    Keeps the amount paid, not only the date: when an old trade changes, the
+    page compares it with the recalculated amount ("pago R$ X, recalculado
+    R$ Y"). The tax itself is never stored; it is always recalculated.
+    """
+
+    __tablename__ = "darf_payments"
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    month: Mapped[date] = mapped_column(Date, primary_key=True)  # the 1st of the tax month
+    paid_on: Mapped[date] = mapped_column(Date)
+    amount: Mapped[Decimal] = mapped_column(SafeDecimal)
+
+
+class AssetTypeOverride(Base):
+    """The user's correction of how a ticker is taxed.
+
+    Per user and apart from `assets`, which is shared: one person's
+    correction must never change another's tax. Only the tax reads it; the
+    asset type that picks B3 events stays untouched.
+    """
+
+    __tablename__ = "asset_type_overrides"
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    ticker: Mapped[str] = mapped_column(String(12), primary_key=True)
+    tax_class: Mapped[TaxClass] = mapped_column(Enum(TaxClass, native_enum=False, length=20))

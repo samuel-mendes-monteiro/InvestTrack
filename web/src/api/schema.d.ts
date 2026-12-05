@@ -587,8 +587,12 @@ export interface components {
         /** DataExport */
         DataExport: {
             account: components["schemas"]["UserOut"];
+            /** Asset Type Overrides */
+            asset_type_overrides: components["schemas"]["ExportAssetTypeOverride"][];
             /** Bonus Costs */
             bonus_costs: components["schemas"]["ExportBonusCost"][];
+            /** Darf Payments */
+            darf_payments: components["schemas"]["ExportDarfPayment"][];
             /**
              * Exported At
              * Format: date-time
@@ -603,6 +607,7 @@ export interface components {
             incomes: components["schemas"]["ExportIncome"][];
             /** Operations */
             operations: components["schemas"]["OperationOut"][];
+            tax_settings: components["schemas"]["ExportTaxSettings"] | null;
         };
         /** ErrorDetail */
         ErrorDetail: {
@@ -641,6 +646,13 @@ export interface components {
         ErrorOut: {
             detail: components["schemas"]["ErrorDetail"];
         };
+        /** ExportAssetTypeOverride */
+        ExportAssetTypeOverride: {
+            /** Tax Class */
+            tax_class: string;
+            /** Ticker */
+            ticker: string;
+        };
         /** ExportBonusCost */
         ExportBonusCost: {
             /**
@@ -652,6 +664,21 @@ export interface components {
             ticker: string;
             /** Unit Cost */
             unit_cost: string;
+        };
+        /** ExportDarfPayment */
+        ExportDarfPayment: {
+            /** Amount */
+            amount: string;
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+            /**
+             * Paid On
+             * Format: date
+             */
+            paid_on: string;
         };
         /** ExportFixedIncome */
         ExportFixedIncome: {
@@ -702,6 +729,18 @@ export interface components {
             date: string;
             /** Gross */
             gross: string;
+        };
+        /** ExportTaxSettings */
+        ExportTaxSettings: {
+            /** Comum Loss */
+            comum_loss: string;
+            /** Fii Loss */
+            fii_loss: string;
+            /**
+             * Start Month
+             * Format: date
+             */
+            start_month: string;
         };
         /** FixedIncomeCreate */
         FixedIncomeCreate: {

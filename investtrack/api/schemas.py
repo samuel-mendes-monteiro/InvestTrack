@@ -392,6 +392,23 @@ class ExportBonusCost(BaseModel):
     unit_cost: Decimal
 
 
+class ExportTaxSettings(BaseModel):
+    start_month: date
+    comum_loss: Decimal
+    fii_loss: Decimal
+
+
+class ExportDarfPayment(BaseModel):
+    month: date
+    paid_on: date
+    amount: Decimal
+
+
+class ExportAssetTypeOverride(BaseModel):
+    ticker: str
+    tax_class: str
+
+
 class DataExport(BaseModel):
     exported_at: datetime
     account: UserOut
@@ -399,3 +416,6 @@ class DataExport(BaseModel):
     incomes: list[ExportIncome] = Field(description="Manual entries only")
     fixed_income: list[ExportFixedIncome]
     bonus_costs: list[ExportBonusCost]
+    tax_settings: ExportTaxSettings | None
+    darf_payments: list[ExportDarfPayment]
+    asset_type_overrides: list[ExportAssetTypeOverride]

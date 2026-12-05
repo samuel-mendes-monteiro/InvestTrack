@@ -21,8 +21,9 @@ from investtrack.core.portfolio import (
     StockEvent,
     StockEventType,
 )
+from investtrack.core.tax import OpeningBalance, TaxClass
 from investtrack.storage.db import init_db
-from investtrack.storage.events import StaticEvents
+from investtrack.storage.events import NO_EVENTS, StaticEvents
 from investtrack.storage.models import Asset, OperationRecord, User
 from investtrack.storage.repository import (
     IncomeNotFoundError,
@@ -31,13 +32,21 @@ from investtrack.storage.repository import (
     add_operation,
     bonus_costs,
     computed_incomes,
+    darf_payments,
     delete_bonus_cost,
     delete_income,
     delete_operation,
+    get_monthly_tax,
+    get_opening_balance,
     get_portfolio,
     list_incomes,
     list_operations,
+    mark_darf_paid,
     set_bonus_cost,
+    set_opening_balance,
+    set_tax_class,
+    tax_classes,
+    unmark_darf_paid,
     update_operation,
 )
 from tests.conftest import TEST_DATABASE_URL, fresh_engine
@@ -342,3 +351,86 @@ def test_bonus_cost_lowercase_ticker_and_delete_missing(session):
     delete_bonus_cost(session, USER, "PETR4", date(2026, 1, 6))  # nothing there: no error
     delete_bonus_cost(session, USER, "PETR4", date(2026, 1, 5))
     assert bonus_costs(session, USER) == {}
+
+
+# --- monthly income tax: what the user tells the app -------------------------
+
+
+def second_user(session) -> int:
+    other = User(email="bia@example.com", password_hash="-", created_at=datetime.now(UTC))
+    session.add(other)
+    session.commit()
+    return other.id
+
+
+def test_tax_classes_default_to_the_asset_type_and_apply_overrides(session):
+    add_operation(session, USER, buy(2, "10", "100", ticker="PETR4"))
+    add_operation(session, USER, buy(2, "10", "100", ticker="HGLG11"), AssetType.FII)
+    assert tax_classes(session, USER) == {"PETR4": TaxClass.STOCK, "HGLG11": TaxClass.FII}
+
+    set_tax_class(session, USER, "hglg11", TaxClass.ETF)
+    assert tax_classes(session, USER)["HGLG11"] is TaxClass.ETF
+    # The shared asset keeps its type: the correction is only for the tax.
+    assert session.scalar(select(Asset.asset_type).where(Asset.ticker == "HGLG11")) is AssetType.FII
+
+
+def test_override_equal_to_default_is_removed(session):
+    add_operation(session, USER, buy(2, "10", "100", ticker="HGLG11"), AssetType.FII)
+    set_tax_class(session, USER, "HGLG11", TaxClass.ETF)
+    set_tax_class(session, USER, "HGLG11", TaxClass.ETF)  # again: updates, no duplicate
+    set_tax_class(session, USER, "HGLG11", TaxClass.FII)
+    assert tax_classes(session, USER) == {"HGLG11": TaxClass.FII}
+    count = session.scalar(text("SELECT count(*) FROM asset_type_overrides"))
+    assert count == 0
+
+
+def test_override_is_per_user(session):
+    other = second_user(session)
+    add_operation(session, USER, buy(2, "10", "100", ticker="HGLG11"), AssetType.FII)
+    add_operation(session, other, buy(2, "10", "100", ticker="HGLG11"), AssetType.FII)
+    set_tax_class(session, USER, "HGLG11", TaxClass.ETF)
+    assert tax_classes(session, USER)["HGLG11"] is TaxClass.ETF
+    assert tax_classes(session, other)["HGLG11"] is TaxClass.FII
+
+
+def test_mark_darf_paid_twice_keeps_the_last(session):
+    month = date(2026, 1, 1)
+    mark_darf_paid(session, USER, month, date(2026, 2, 27), Decimal("100"))
+    mark_darf_paid(session, USER, month, date(2026, 2, 28), Decimal("120.50"))
+    [(key, paid)] = darf_payments(session, USER).items()
+    assert key == month
+    assert (paid.paid_on, paid.amount) == (date(2026, 2, 28), Decimal("120.50"))
+
+    unmark_darf_paid(session, USER, month)
+    unmark_darf_paid(session, USER, month)  # nothing there: no error
+    assert darf_payments(session, USER) == {}
+
+
+def test_opening_balance_round_trip_and_update(session):
+    assert get_opening_balance(session, USER) is None
+    set_opening_balance(session, USER, OpeningBalance(date(2026, 1, 1), Decimal("10.5")))
+    set_opening_balance(session, USER, OpeningBalance(date(2026, 2, 1), Decimal("0"), Decimal("7")))
+    assert get_opening_balance(session, USER) == OpeningBalance(
+        date(2026, 2, 1), Decimal("0"), Decimal("7")
+    )
+    assert get_opening_balance(session, second_user(session)) is None
+
+
+def test_opening_balance_rejects_a_day_that_is_not_the_first(session):
+    with pytest.raises(ValueError, match="first day"):
+        set_opening_balance(session, USER, OpeningBalance(date(2026, 1, 15)))
+    with pytest.raises(ValueError, match="negative"):
+        set_opening_balance(session, USER, OpeningBalance(date(2026, 1, 1), Decimal("-1")))
+    assert get_opening_balance(session, USER) is None
+
+
+def test_get_monthly_tax_uses_overrides(session):
+    add_operation(session, USER, buy(2, "10", "100", ticker="HGLG11"), AssetType.FII)
+    add_operation(session, USER, sell(10, "10", "150", ticker="HGLG11"), AssetType.FII)
+    until = date(2026, 1, 31)
+    [jan] = get_monthly_tax(session, USER, NO_EVENTS, until)
+    assert jan.fii.tax == Decimal("100")  # 500 x 20%
+
+    set_tax_class(session, USER, "HGLG11", TaxClass.ETF)
+    [jan] = get_monthly_tax(session, USER, NO_EVENTS, until)
+    assert (jan.fii.tax, jan.comum.tax) == (Decimal("0"), Decimal("75"))  # 500 x 15%

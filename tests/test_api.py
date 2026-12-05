@@ -6,12 +6,16 @@ from decimal import Decimal
 import pytest
 from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
+from sqlalchemy import text
+from sqlalchemy.orm import Session
 
 from investtrack.api import create_app
 from investtrack.api.deps import SESSION_COOKIE
 from investtrack.core.income import IncomeEvent, IncomeType
 from investtrack.core.portfolio import StockEvent, StockEventType
+from investtrack.core.tax import OpeningBalance, TaxClass
 from investtrack.sources.email import Email, EmailUnavailableError
+from investtrack.storage import repository
 from investtrack.storage.events import StaticEvents
 from investtrack.storage.market_data import StaticMarketData
 from investtrack.storage.prices import StaticPriceProvider
@@ -1245,7 +1249,34 @@ def test_export_has_everything_the_account_entered(fi_client):
         ("2026-03-03", "100")
     ]
     assert body["bonus_costs"] == []
+    assert body["tax_settings"] is None
+    assert body["darf_payments"] == []
+    assert body["asset_type_overrides"] == []
     assert "password" not in r.text  # not even the hash
+
+
+def test_export_and_deletion_cover_the_income_tax_tables(fi_client):
+    with Session(fi_client.app.state.engine) as s:
+        repository.set_opening_balance(s, 1, OpeningBalance(date(2026, 1, 1), Decimal("50")))
+        repository.mark_darf_paid(s, 1, date(2026, 1, 1), date(2026, 2, 27), Decimal("99.90"))
+        repository.set_tax_class(s, 1, "HGLG11", TaxClass.ETF)
+    body = fi_client.get("/auth/export").json()
+    assert body["tax_settings"] == {
+        "start_month": "2026-01-01",
+        "comum_loss": "50",
+        "fii_loss": "0",
+    }
+    assert body["darf_payments"] == [
+        {"month": "2026-01-01", "paid_on": "2026-02-27", "amount": "99.90"}
+    ]
+    assert body["asset_type_overrides"] == [{"ticker": "HGLG11", "tax_class": "ETF"}]
+
+    assert (
+        fi_client.post("/auth/delete-account", json={"password": "long enough"}).status_code == 204
+    )
+    with Session(fi_client.app.state.engine) as s:
+        for table in ("tax_settings", "darf_payments", "asset_type_overrides"):
+            assert s.execute(text(f"SELECT count(*) FROM {table}")).scalar() == 0
 
 
 def test_export_has_only_your_own_data(fi_client):
