@@ -1,0 +1,405 @@
+/* --- Carteira -------------------------------------------------------------- */
+
+.card {
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.card h2 {
+  margin: 0 0 12px;
+}
+
+.card-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.portfolio,
+.page {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.portfolio .alert,
+.page .alert {
+  margin: 0;
+}
+
+/* Summary on the left, donut on the right; one column on narrow screens. */
+.portfolio-top {
+  display: grid;
+  gap: 16px;
+}
+
+@media (min-width: 900px) {
+  .portfolio-top {
+    grid-template-columns: minmax(0, 1fr) 340px;
+    align-items: start;
+  }
+
+  /* The left column (numbers and the return chart) is the taller one: the
+     distribution follows the scroll instead of leaving a gap under it. */
+  .portfolio-top > section {
+    position: sticky;
+    top: 76px;
+  }
+}
+
+.portfolio-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Grid and flex items won't shrink below their content by default, and a
+   chart sized to "100%" would then keep the whole column wide on phones. */
+.portfolio > *,
+.portfolio-top > *,
+.page > *,
+.chart-card {
+  min-width: 0;
+}
+
+.portfolio .metrics,
+.page .metrics {
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  margin: 0;
+}
+
+.portfolio .metric,
+.page .metric {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.portfolio .metric-hero {
+  padding: 20px 22px;
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 12%, var(--surface)), var(--surface) 70%);
+}
+
+.metric-hero .metric-label {
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+
+.metric-hero .metric-value {
+  font-size: clamp(1.9rem, 6vw, 2.5rem);
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+.metric-hero .metric-detail {
+  margin-top: 4px;
+}
+
+/* Result percentages as small tinted pills. */
+.chip {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--muted) 14%, transparent);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.chip.positive {
+  background: color-mix(in srgb, var(--positive) 14%, transparent);
+}
+
+.chip.negative {
+  background: color-mix(in srgb, var(--negative) 14%, transparent);
+}
+
+table.positions tbody tr:last-child > * {
+  border-bottom: none;
+}
+
+table.positions tbody tr:hover > * {
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+}
+
+table.positions .value {
+  font-weight: 600;
+}
+
+/* Phones: each position becomes a small card. The header row is hidden and
+   every secondary value carries its own label from data-label. */
+@media (max-width: 640px) {
+  table.positions thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+
+  /* Block, not table layout, so the rows fit the card instead of its content. */
+  table.positions,
+  table.positions tbody {
+    display: block;
+  }
+
+  table.positions tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas:
+      'ticker value'
+      'result result'
+      'qty price'
+      'avg invested'
+      'income .';
+    gap: 6px 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--border);
+  }
+
+  table.positions tbody tr:last-child {
+    border-bottom: none;
+  }
+
+  table.positions tbody tr:hover > * {
+    background: none;
+  }
+
+  table.positions tbody th,
+  table.positions tbody td {
+    padding: 0;
+    border: none;
+    text-align: left !important;
+  }
+
+  table.positions .ticker { grid-area: ticker; font-size: 1.05rem; }
+  table.positions .value { grid-area: value; font-size: 1.05rem; text-align: right !important; }
+  table.positions .result { grid-area: result; text-align: right !important; }
+  table.positions .qty { grid-area: qty; }
+  table.positions .avg { grid-area: avg; }
+  table.positions .price { grid-area: price; text-align: right !important; }
+  table.positions .invested { grid-area: invested; text-align: right !important; }
+  table.positions .income { grid-area: income; }
+
+  table.positions td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    color: var(--muted);
+    font-size: 0.75rem;
+  }
+}
+
+.portfolio .distribution {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 16px;
+}
+
+.donut {
+  position: relative;
+  align-self: center;
+}
+
+.donut-center {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.donut-center span {
+  font-size: 0.8rem;
+}
+
+.donut-center strong {
+  font-size: 0.95rem;
+}
+
+/* The label of the slice in focus: its name, with the swatch beside it. */
+.donut-center .donut-label {
+  display: inline-flex;
+  align-items: center;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.donut-center .donut-share {
+  font-size: 1.5rem;
+  line-height: 1.2;
+}
+
+.donut-slice {
+  cursor: pointer;
+  outline: none;
+  transition: fill-opacity 0.15s;
+}
+
+.portfolio .legend {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.portfolio .legend td {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.portfolio .legend tr {
+  cursor: default;
+  transition: opacity 0.15s;
+}
+
+.portfolio .legend tr.faded {
+  opacity: 0.45;
+}
+
+.legend-share {
+  font-weight: 600;
+}
+
+/* Thin bar under the name: the share at a glance, without reading numbers. */
+.legend-bar {
+  display: block;
+  height: 3px;
+  margin-top: 4px;
+  border-radius: 2px;
+  background: var(--border);
+  overflow: hidden;
+}
+
+.legend-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: 2px;
+}
+
+.portfolio .legend tr:last-child td {
+  border-bottom: none;
+}
+
+.portfolio .legend td + td {
+  padding-left: 12px;
+  white-space: nowrap;
+}
+
+.legend-name {
+  width: 100%;
+}
+
+/* --- Welcome (a new account's empty Carteira) ------------------------------ */
+
+.welcome {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.welcome-hero {
+  padding: 28px 24px;
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 14%, var(--surface)), var(--surface) 70%);
+}
+
+.welcome-hero h1 {
+  margin: 0 0 6px;
+  font-size: clamp(1.5rem, 5vw, 2rem);
+  letter-spacing: -0.02em;
+}
+
+.welcome-hero .lead {
+  margin: 0;
+}
+
+.welcome-ways {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+/* A whole card is the button: easy to hit, and it says what happens. */
+.welcome-way-wrap {
+  /* Every card keeps a line under it, so the three are as tall as each
+     other whether or not a guide link fills that line. */
+  display: grid;
+  grid-template-rows: 1fr 1.4rem;
+  gap: 10px;
+}
+
+.welcome-way {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  padding: 18px;
+  text-align: left;
+  font-weight: 400;
+  transition: border-color 0.15s, transform 0.15s;
+}
+
+.welcome-way:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.welcome-way strong {
+  font-size: 1.05rem;
+}
+
+.welcome-way .feature-icon {
+  margin-bottom: 6px;
+}
+
+.welcome-badge {
+  position: absolute;
+  top: 18px;
+  right: 18px;
+}
+
+.welcome-next h2 {
+  margin: 8px 0 10px;
+  font-size: 1rem;
+}
+
+.welcome-next ul {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.welcome-next li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+}
+
+.welcome-next-icon {
+  display: inline-flex;
+  color: var(--accent);
+}
+
+.welcome-guide {
+  padding-left: 4px;
+  color: var(--accent);
+  font-size: 0.9rem;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.welcome-guide:hover {
+  text-decoration: underline;
+}

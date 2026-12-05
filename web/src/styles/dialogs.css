@@ -1,0 +1,93 @@
+/* --- Confirm dialog ------------------------------------------------------- */
+
+/* A question, not a form: narrower, and centered rather than near the top. */
+.backdrop:has(> .modal.confirm) {
+  align-items: center;
+}
+
+.modal.confirm {
+  width: min(400px, 100%);
+  animation: confirm-in 120ms ease-out;
+}
+
+.modal.confirm p {
+  margin: 0 0 20px;
+  color: var(--muted);
+}
+
+@keyframes confirm-in {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .modal.confirm {
+    animation: none;
+  }
+}
+
+/* Tax: the month detail dialog and the page's notes. */
+.modal.wide {
+  width: min(1000px, 100%);
+}
+
+/* The type picker in a table row: as narrow as its longest option. */
+.modal.wide td select {
+  width: auto;
+  padding: 2px 4px;
+}
+
+.summary {
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.summary-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.summary-line dt {
+  color: var(--muted);
+}
+
+.summary-line dd {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.summary-line.strong {
+  font-weight: 600;
+}
+
+.summary-line.strong dt {
+  color: var(--text);
+}
+
+.notes {
+  margin: 12px 0 0;
+  padding-left: 20px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.notes li + li {
+  margin-top: 4px;
+}
+
+@media (max-width: 640px) {
+  .modal.wide {
+    padding: 14px;
+  }
+
+  .summary-line {
+    flex-wrap: wrap;
+    gap: 2px 12px;
+  }
+}

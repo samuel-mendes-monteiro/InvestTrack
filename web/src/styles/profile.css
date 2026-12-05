@@ -1,0 +1,274 @@
+/* --- Profile --------------------------------------------------------------- */
+
+.avatar {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+  color: var(--accent);
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.avatar.large {
+  width: 56px;
+  height: 56px;
+  font-size: 1.5rem;
+}
+
+/* The account button in the bar: the round avatar, opening the account panel. */
+.account-menu {
+  position: relative;
+}
+
+.topbar .profile-button {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: none;
+  cursor: pointer;
+}
+
+.topbar .profile-button:hover,
+.topbar .profile-button[aria-expanded='true'] {
+  border-color: var(--muted);
+}
+
+.topbar .profile-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Hangs below the avatar, flush with its right edge so it never leaves the screen. */
+.account-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.account-panel .account-email {
+  margin: 0 0 6px;
+  padding: 6px 10px 10px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.account-panel a,
+.account-panel button {
+  padding: 8px 10px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.account-panel a:hover,
+.account-panel button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+
+.account-panel a.active {
+  color: var(--accent);
+}
+
+/* On phones the bar wraps and the avatar can land on the left, where a panel
+   hung from its right edge would leave the screen. The sticky bar becomes the
+   panel's anchor instead: it opens below the bar, against its right side. */
+@media (max-width: 960px) {
+  .account-menu {
+    position: static;
+  }
+
+  .account-panel {
+    top: 100%;
+    right: 12px;
+  }
+}
+
+.profile {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 640px;
+}
+
+.profile h1 {
+  margin: 0;
+}
+
+.profile-account {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+
+.profile-account > div {
+  min-width: 0;
+}
+
+.profile-email {
+  overflow: hidden;
+  font-size: 1.1rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.profile .alert {
+  margin: 0;
+}
+
+/* "Nova operação": exchange trade or fixed income, as two halves of one control. */
+.kind-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-bottom: 16px;
+  padding: 3px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+
+.kind-switch button {
+  padding: 7px 8px;
+  border: none;
+  border-radius: 6px;
+  color: var(--muted);
+}
+
+.kind-switch button[aria-pressed='true'] {
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* Fixed income card: its three totals in a row above the table. */
+.fi-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  margin: 4px 0 12px;
+}
+
+.fi-totals dt {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.fi-totals dd {
+  margin: 0;
+  font-size: 1.1rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.fixed-income .alert {
+  margin: 0 0 12px;
+}
+
+.fixed-income p.small {
+  margin-bottom: 0;
+}
+
+.small-tag {
+  margin-right: 6px;
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+.fixed-income tbody th .chip {
+  font-weight: 500;
+}
+
+/* A small "Ano" select in a card's head, beside the title like the period buttons. */
+.year-select {
+  font-size: 0.85rem;
+  font-weight: 500;
+}
+
+.year-select select {
+  padding: 3px 8px;
+  font-size: 0.85rem;
+}
+
+.page .card > .table-wrap:last-child {
+  margin-bottom: -4px;
+}
+
+.page .card-head h2 {
+  margin: 0 0 12px;
+}
+
+.page .chart-card .card-head h2 {
+  margin: 0;
+}
+
+/* A link at the foot of a card, to the page with the details. */
+.card-link {
+  margin: 12px 0 0;
+  font-size: 0.9rem;
+}
+
+.card-link a {
+  color: var(--accent);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.card-link a:hover {
+  text-decoration: underline;
+}
+
+/* --- Danger zone (Perfil) --------------------------------------------------- */
+
+.danger-zone {
+  border-color: color-mix(in srgb, var(--negative) 40%, var(--border));
+}
+
+.danger-zone h2 {
+  margin: 0 0 6px;
+  color: var(--negative);
+}
+
+.danger-zone p {
+  margin: 0 0 12px;
+}
+
+button.danger-solid {
+  border-color: var(--negative);
+  background: var(--negative);
+  color: #fff;
+  font-weight: 600;
+}
+
+/* The eye that hides amounts: an icon-only button, the size of the avatar. */
+.topbar button.hide-values {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 6px;
+}
+
+.topbar button.hide-values[aria-pressed='true'] {
+  color: var(--accent);
+}

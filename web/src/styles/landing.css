@@ -1,0 +1,266 @@
+/* --- Landing page ---------------------------------------------------------- */
+
+.landing main {
+  max-width: 1100px;
+  padding-top: 0;
+}
+
+.public-nav {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 20px;
+  border-bottom: 1px solid var(--border);
+  background: color-mix(in srgb, var(--bg) 85%, transparent);
+  backdrop-filter: blur(10px);
+}
+
+.public-nav nav {
+  display: flex;
+  gap: 4px;
+  margin-left: 16px;
+}
+
+.public-nav nav a {
+  padding: 6px 10px;
+  border-radius: 6px;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.public-nav nav a:hover {
+  color: var(--text);
+}
+
+@media (max-width: 720px) {
+  .public-nav nav {
+    display: none;
+  }
+
+  .public-nav {
+    gap: 8px;
+    padding: 10px 16px;
+  }
+}
+
+.hero {
+  display: grid;
+  align-items: center;
+  gap: 40px;
+  padding: 64px 0 48px;
+}
+
+@media (min-width: 900px) {
+  .hero {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    padding: 88px 0 72px;
+  }
+}
+
+.eyebrow {
+  margin: 0 0 12px;
+  color: var(--accent);
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.hero h1 {
+  margin: 0 0 16px;
+  font-size: clamp(2rem, 5.5vw, 3.2rem);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+
+.lead {
+  margin: 0 0 28px;
+  color: var(--muted);
+  font-size: 1.1rem;
+}
+
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.hero-preview {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 20px;
+  border-radius: 16px;
+  background: color-mix(in srgb, var(--accent) 8%, var(--bg));
+}
+
+.hero-preview .metric {
+  padding: 20px 22px;
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--border));
+  border-radius: 12px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.hero-preview .metric-value {
+  font-size: 2rem;
+  letter-spacing: -0.02em;
+}
+
+.preview-rows {
+  padding: 4px 18px;
+}
+
+.preview-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  font-variant-numeric: tabular-nums;
+}
+
+.preview-row:last-child {
+  border-bottom: none;
+}
+
+.preview-note {
+  align-self: flex-end;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.landing-section {
+  padding: 48px 0;
+  scroll-margin-top: 56px; /* the sticky bar would cover the heading after #recursos */
+}
+
+.landing-section > h2,
+.cta h2 {
+  margin: 0 0 24px;
+  font-size: clamp(1.4rem, 3.5vw, 1.9rem);
+  letter-spacing: -0.02em;
+}
+
+.feature-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+}
+
+.feature p,
+.steps p {
+  margin: 0;
+}
+
+.feature-icon {
+  display: inline-flex;
+  margin-bottom: 12px;
+  padding: 9px;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  color: var(--accent);
+}
+
+.steps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step-number {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-bottom: 12px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 700;
+}
+
+.cta {
+  margin: 24px 0 48px;
+  padding: 40px 24px;
+  text-align: center;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 14%, var(--surface)), var(--surface));
+}
+
+.landing-footer {
+  padding: 24px 16px 32px;
+  border-top: 1px solid var(--border);
+  font-size: 0.85rem;
+  text-align: center;
+}
+
+/* A chart in a card, the same on the Carteira and on Rentabilidade: title and
+   period buttons on top, a summary line, then the chart. */
+.chart-card .card-head {
+  flex-wrap: wrap;
+  align-items: center;
+  margin-bottom: 4px;
+}
+
+.chart-card h2 {
+  margin: 0;
+}
+
+.chart-card .segmented-buttons {
+  margin: 0;
+}
+
+.chart-card .segmented-buttons button {
+  min-width: 0;
+  padding: 3px 10px;
+  font-size: 0.8rem;
+}
+
+/* The period's result, big, with its dates beside it in small type. */
+.chart-caption {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+  margin: 6px 0 0;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.chart-figure {
+  font-size: clamp(1.6rem, 5vw, 2rem);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+
+/* How to read the chart, in small type under it. */
+.chart-note {
+  margin: 8px 0 0;
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.chart-card .chart {
+  margin-bottom: 0;
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.85rem;
+}
+
+.chart-legend .swatch {
+  margin-right: 6px;
+}

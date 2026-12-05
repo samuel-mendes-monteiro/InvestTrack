@@ -1,0 +1,32 @@
+/* Design tokens: colours, type and shadows, light and dark. */
+:root {
+  --text: #1f2328;
+  --muted: #59636e;
+  --bg: #ffffff;
+  --border: #d1d9e0;
+  --accent: #0969da;
+  --positive: #1a7f37;
+  --negative: #cf222e;
+  /* Raised panels (cards) sit on top of --bg. */
+  --surface: #ffffff;
+  --shadow: 0 1px 2px rgb(31 35 40 / 0.06), 0 2px 8px rgb(31 35 40 / 0.06);
+
+  font: 16px/1.5 system-ui, 'Segoe UI', Roboto, sans-serif;
+  color-scheme: light dark;
+  color: var(--text);
+  background: var(--bg);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --text: #e6edf3;
+    --muted: #9198a1;
+    --bg: #0d1117;
+    --border: #3d444d;
+    --accent: #4493f8;
+    --positive: #3fb950;
+    --negative: #f85149;
+    --surface: #151b23;
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+  }
+}
