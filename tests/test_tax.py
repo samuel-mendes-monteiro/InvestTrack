@@ -22,6 +22,7 @@ STOCK = TaxClass.STOCK
 ETF = TaxClass.ETF
 FII = TaxClass.FII
 FIXED_INCOME_ETF = TaxClass.FIXED_INCOME_ETF
+UNIT = TaxClass.UNIT
 
 CLASSES = {
     "PETR4": STOCK,
@@ -29,6 +30,7 @@ CLASSES = {
     "BOVA11": ETF,
     "HGLG11": FII,
     "IMAB11": FIXED_INCOME_ETF,
+    "TAEE11": UNIT,
 }
 UNTIL = date(2026, 12, 31)
 
@@ -177,6 +179,50 @@ def test_etf_gain_is_never_exempt_and_doesnt_count_for_the_limit():
 def _bova_gain(month: str, sell_price: str = "104") -> list[Operation]:
     """Buy 10@100 and sell 10@sell_price in the month: gain (price - 100) x 10."""
     return [b("BOVA11", f"{month}-02", "10", "100"), s("BOVA11", f"{month}-10", "10", sell_price)]
+
+
+def test_unit_gain_is_never_exempt_and_doesnt_count_for_the_limit():
+    # A unit (ticker "11" of a company, ISIN "CDA") is a certificate of deposit,
+    # not a share: read conservatively, the R$ 20.000 exemption (IN 1.585/2015
+    # art. 60 I, "ações") doesn't cover it, as with ETFs (Cosit 145/2021).
+    # Stock: 100 x (150 - 100) = 5000 gain on 15000 of sales: exempt.
+    # Unit: 100 x (60 - 40) = 2000 gain on 6000 of sales. Counted with the stock
+    # sales it would make 21000 and end the exemption; it doesn't count.
+    # Tax 15% x 2000 = 300. IRRF per day: 0.75 and 0.30, both <= R$ 1,00: zero.
+    months = calc(
+        [
+            b("PETR4", "2026-01-02", "100", "100"),
+            b("TAEE11", "2026-01-02", "100", "40"),
+            s("PETR4", "2026-01-10", "100", "150"),
+            s("TAEE11", "2026-01-12", "100", "60"),
+        ]
+    )
+    jan = m(months, "2026-01")
+    assert jan.stock_sales == 15000
+    assert jan.stock_exempt
+    assert jan.comum.result == 2000
+    assert jan.comum.tax == 300
+    assert jan.fii.tax == 0  # a unit is Comum (15%), not FII (20%)
+    assert jan.irrf == 0
+    assert jan.darf == 300
+
+
+def test_unit_loss_offsets_stock_gains():
+    # Units share the Comum group's losses: a 1000 unit loss in January
+    # offsets February's 4000 stock gain. Tax 15% x 3000 = 450;
+    # IRRF 0.005% x 24000 = 1.20; DARF 448.80.
+    months = calc(
+        [
+            b("TAEE11", "2026-01-02", "100", "50"),
+            s("TAEE11", "2026-01-10", "100", "40"),
+            b("PETR4", "2026-02-02", "200", "100"),
+            s("PETR4", "2026-02-10", "200", "120"),
+        ]
+    )
+    assert m(months, "2026-01").comum.loss_after == 1000
+    feb = m(months, "2026-02")
+    assert feb.comum.tax == 450
+    assert feb.darf == Decimal("448.80")
 
 
 def test_darf_under_10_is_carried_to_the_next_month():

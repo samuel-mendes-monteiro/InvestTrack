@@ -82,6 +82,11 @@ export function TaxMonthDetail({ year, month, onClose }: { year: number; month: 
               </tbody>
             </table>
           </div>
+          {detail.data.sales.some((s) => s.ticker.endsWith('11')) && (
+            <p className="muted">
+              Ativos com final 11 podem ser FII, ETF ou unit (como TAEE11 e SANB11), e cada um paga imposto de um jeito. Confira o tipo de cada um.
+            </p>
+          )}
           <div className="table-wrap">
             <table className="data" aria-label="Cálculo do mês">
               <thead>

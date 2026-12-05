@@ -8,11 +8,12 @@ variável") and IN RFB 1.585/2015. Each rule below carries its
 source next to the code that applies it.
 
 Rules, per calendar month:
-- Two groups, each with its own losses: Comum (stocks, ETFs, BDRs) at 15%
+- Two groups, each with its own losses: Comum (stocks, units, ETFs, BDRs) at 15%
   and FII at 20%. Fixed-income ETFs are left out (taxed at source by the
   fund, not by the investor).
 - Stock gains are exempt when the month's stock sales total at most
-  R$ 20,000; an exempt month's stock losses still accumulate.
+  R$ 20,000; an exempt month's stock losses still accumulate. Units are
+  not stocks here: no exemption, and their sales don't count for the limit.
 - Result minus accumulated loss: positive is taxed, negative becomes the new
   accumulated loss. Losses never expire.
 - The withheld tax (IRRF, 0.005% of sale value) is estimated, because the B3
@@ -65,6 +66,10 @@ class TaxClass(StrEnum):
     BDR = "BDR"
     FII = "FII"
     FIXED_INCOME_ETF = "FIXED_INCOME_ETF"
+    # A company's "11" ticker (TAEE11, SANB11): a certificate of deposit of
+    # shares (CDA). The ticker guess makes every "11" an FII, so the user
+    # corrects it per ticker, as with fixed-income ETFs.
+    UNIT = "UNIT"
 
 
 def tax_class(asset_type: AssetType) -> TaxClass:
@@ -81,11 +86,12 @@ class TaxGroup(StrEnum):
     FII = "FII"
 
 
-# Perguntas e Respostas IRPF: stocks, ETFs and BDRs share the common market's
-# losses; FII losses only offset FII gains (IN RFB 1.585/2015).
+# Perguntas e Respostas IRPF: stocks, units, ETFs and BDRs share the common
+# market's losses; FII losses only offset FII gains (IN RFB 1.585/2015).
 # Fixed-income ETFs (Lei 13.043/2014) are taxed at source: no group.
 _GROUP = {
     TaxClass.STOCK: TaxGroup.COMUM,
+    TaxClass.UNIT: TaxGroup.COMUM,
     TaxClass.ETF: TaxGroup.COMUM,
     TaxClass.BDR: TaxGroup.COMUM,
     TaxClass.FII: TaxGroup.FII,
@@ -217,8 +223,12 @@ def monthly_tax(
         stock_sales = sum((x.sale_value for x in stocks), ZERO)
         stock_result = sum((x.result for x in stocks), ZERO)
         # IN RFB 1.585/2015 / Perguntas e Respostas IRPF: the limit counts stock sales only (not
-        # ETF, BDR or FII). Perguntas e Respostas IRPF: an exempt month's
-        # stock losses can still offset later gains, so only a gain is dropped.
+        # ETF, BDR or FII). Units are left out too: the exemption is for
+        # "ações", and a unit is a certificate of deposit of shares. This is
+        # the conservative reading (the Receita has no explicit answer for
+        # units): if wrong, the user pays more, never less.
+        # Perguntas e Respostas IRPF: an exempt month's stock losses can
+        # still offset later gains, so only a gain is dropped.
         stock_exempt = stock_sales <= STOCK_EXEMPTION_LIMIT
         comum_result = sum(
             (x.result for x in taxed if _GROUP[classes[x.ticker]] is TaxGroup.COMUM), ZERO

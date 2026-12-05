@@ -242,6 +242,21 @@ test('corrects an asset type from the detail', async () => {
   expect(await api.sent('PUT /tax/classes/PETR4')).toEqual([{ tax_class: 'ETF' }])
 })
 
+test('offers Unit as a type and explains the 11 tickers', async () => {
+  const unit = { ...taxDetail().sales[0], ticker: 'TAEE11', tax_class: 'FII' as const, group: 'FII' as const }
+  const api = routes({
+    'GET /tax/2026/2': { body: taxDetail({ sales: [unit] }) },
+    'PUT /tax/classes/TAEE11': { body: { ticker: 'TAEE11', tax_class: 'UNIT' } },
+  })
+  renderWithApp(<TaxPage />)
+  await openYear2026()
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Fev' }))
+  expect(await screen.findByText(/podem ser FII, ETF ou unit/)).toBeInTheDocument()
+  await userEvent.selectOptions(screen.getByLabelText('Tipo de TAEE11'), 'Unit')
+  expect(await api.sent('PUT /tax/classes/TAEE11')).toEqual([{ tax_class: 'UNIT' }])
+})
+
 test('shows an empty state without sales', async () => {
   routes({ 'GET /tax/2026': { body: taxYear([MAR]) } })
   renderWithApp(<TaxPage />)

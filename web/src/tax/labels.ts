@@ -8,6 +8,7 @@ export const MONTH_NAMES = [
 
 export const TAX_CLASSES: Record<Schemas['TaxClass'], string> = {
   STOCK: 'Ação',
+  UNIT: 'Unit',
   ETF: 'ETF',
   BDR: 'BDR',
   FII: 'FII',

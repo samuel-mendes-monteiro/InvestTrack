@@ -68,8 +68,13 @@ as a test with the source in a comment.
 - An exempt month's STOCK losses still accumulate as Comum losses.
 - Each month, per group: result − accumulated loss → if positive, × rate =
   tax; if negative, it is the new accumulated loss. Losses never expire.
-- A unit ("…11" share certificate) is a STOCK. The builder checks whether
-  unit sales count for the R$ 20,000 exemption; if not, a UNIT type is added.
+- A unit ("…11" share certificate, ISIN "CDA") gets its own tax class UNIT
+  (added 2026-12-05): Comum at 15%, no exemption, and its sales don't count
+  for the R$ 20,000 limit. The Receita has no explicit answer for units;
+  this is the conservative reading (the exemption is for "ações", and
+  Cosit 145/2021 limits it to shares), so an error costs the user money,
+  never a fine. The ticker guess makes every "…11" an FII, so the user
+  corrects a unit per ticker in the month's detail.
 
 ### Withheld tax (IRRF, "dedo-duro")
 

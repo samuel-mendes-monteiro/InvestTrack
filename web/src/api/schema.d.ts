@@ -1464,7 +1464,7 @@ export interface components {
          * TaxClass
          * @enum {string}
          */
-        TaxClass: "STOCK" | "ETF" | "BDR" | "FII" | "FIXED_INCOME_ETF";
+        TaxClass: "STOCK" | "ETF" | "BDR" | "FII" | "FIXED_INCOME_ETF" | "UNIT";
         /** TaxClassIn */
         TaxClassIn: {
             tax_class: components["schemas"]["TaxClass"];

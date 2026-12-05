@@ -39,7 +39,7 @@ export function OpeningBalanceDialog({ initial, onClose }: { initial: Initial | 
     <Modal title="Prejuízos iniciais" onClose={onClose}>
       <form onSubmit={submit} className="stack">
         <p className="muted">
-          Comum: ações, ETFs e BDRs. O imposto é calculado a partir do mês de início. Se você já tinha prejuízo acumulado a compensar, informe aqui
+          Comum: ações, units, ETFs e BDRs. O imposto é calculado a partir do mês de início. Se você já tinha prejuízo acumulado a compensar, informe aqui
           (veja na sua última declaração ou no controle da corretora).
         </p>
         <div className="grid2">

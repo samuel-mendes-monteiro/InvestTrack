@@ -374,6 +374,14 @@ def test_tax_classes_default_to_the_asset_type_and_apply_overrides(session):
     assert session.scalar(select(Asset.asset_type).where(Asset.ticker == "HGLG11")) is AssetType.FII
 
 
+def test_a_unit_correction_is_stored(session):
+    # UNIT came after migration 0006, whose column has no CHECK on the values.
+    add_operation(session, USER, buy(2, "10", "100", ticker="TAEE11"), AssetType.FII)
+    set_tax_class(session, USER, "TAEE11", TaxClass.UNIT)
+    session.expire_all()
+    assert tax_classes(session, USER)["TAEE11"] is TaxClass.UNIT
+
+
 def test_override_equal_to_default_is_removed(session):
     add_operation(session, USER, buy(2, "10", "100", ticker="HGLG11"), AssetType.FII)
     set_tax_class(session, USER, "HGLG11", TaxClass.ETF)

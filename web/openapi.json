@@ -1983,7 +1983,8 @@
           "ETF",
           "BDR",
           "FII",
-          "FIXED_INCOME_ETF"
+          "FIXED_INCOME_ETF",
+          "UNIT"
         ],
         "title": "TaxClass",
         "type": "string"
