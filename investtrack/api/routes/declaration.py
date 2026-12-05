@@ -48,7 +48,10 @@ router = APIRouter(prefix="/tax", tags=["tax"])
 MAX_TICKER = 12
 
 
-@router.get("/{year}/declaration")
+@router.get(
+    "/{year}/declaration",
+    responses={422: {"model": ErrorOut, "description": "The year has not started yet"}},
+)
 def declaration(
     year: Year,
     session: SessionDep,
@@ -61,8 +64,11 @@ def declaration(
 ) -> DeclarationOut:
     """Bens e Direitos, the income sheets and Renda Variável of `year`.
 
-    The current year is a preview: everything up to today.
+    The current year is a preview: everything up to today. A year not
+    started yet has nothing to declare (its "31/12" values would be today's).
     """
+    if year > today.year:
+        raise api_error(422, "YEAR_NOT_STARTED", ValueError(f"{year} has not started yet"))
     last_day = date(year, 12, 31)
     end = min(last_day, today)
     classes = repository.tax_classes(session, user.id)

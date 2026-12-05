@@ -679,7 +679,8 @@ export interface paths {
          * Declaration
          * @description Bens e Direitos, the income sheets and Renda Variável of `year`.
          *
-         *     The current year is a preview: everything up to today.
+         *     The current year is a preview: everything up to today. A year not
+         *     started yet has nothing to declare (its "31/12" values would be today's).
          */
         get: operations["declaration_api_tax__year__declaration_get"];
         put?: never;
@@ -3544,13 +3545,13 @@ export interface operations {
                     "application/json": components["schemas"]["DeclarationOut"];
                 };
             };
-            /** @description Validation Error */
+            /** @description The year has not started yet */
             422: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
+                    "application/json": components["schemas"]["ErrorOut"];
                 };
             };
         };

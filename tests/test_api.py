@@ -2047,3 +2047,11 @@ def test_declaration_warns_of_large_dividends_and_income_to_review():
     )
     assert warnings["INCOME_TO_REVIEW"]["tickers"] == ["AAPL34"]
     assert warnings["MISSING_CNPJ"]["tickers"] == ["AAPL34", "PETR4"]  # BDRs too
+
+
+def test_declaration_of_a_year_not_started_is_refused(client):
+    fix_today(client, date(2026, 12, 5))
+    for year in (2027, 2028):
+        r = client.get(f"/tax/{year}/declaration")
+        assert (r.status_code, r.json()["detail"]["code"]) == (422, "YEAR_NOT_STARTED")
+    assert client.get("/tax/2026/declaration").status_code == 200

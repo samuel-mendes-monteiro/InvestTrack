@@ -5129,7 +5129,7 @@
     },
     "/api/tax/{year}/declaration": {
       "get": {
-        "description": "Bens e Direitos, the income sheets and Renda Variável of `year`.\n\nThe current year is a preview: everything up to today.",
+        "description": "Bens e Direitos, the income sheets and Renda Variável of `year`.\n\nThe current year is a preview: everything up to today. A year not\nstarted yet has nothing to declare (its \"31/12\" values would be today's).",
         "operationId": "declaration_api_tax__year__declaration_get",
         "parameters": [
           {
@@ -5159,11 +5159,11 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
+                  "$ref": "#/components/schemas/ErrorOut"
                 }
               }
             },
-            "description": "Validation Error"
+            "description": "The year has not started yet"
           }
         },
         "summary": "Declaration",
