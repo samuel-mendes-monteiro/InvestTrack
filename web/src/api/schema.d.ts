@@ -689,6 +689,8 @@ export interface components {
             asset_type_overrides: components["schemas"]["ExportAssetTypeOverride"][];
             /** Bonus Costs */
             bonus_costs: components["schemas"]["ExportBonusCost"][];
+            /** Cnpj Overrides */
+            cnpj_overrides: components["schemas"]["ExportCnpjOverride"][];
             /** Darf Payments */
             darf_payments: components["schemas"]["ExportDarfPayment"][];
             /**
@@ -763,6 +765,13 @@ export interface components {
             /** Unit Cost */
             unit_cost: string;
         };
+        /** ExportCnpjOverride */
+        ExportCnpjOverride: {
+            /** Cnpj */
+            cnpj: string;
+            /** Ticker */
+            ticker: string;
+        };
         /** ExportDarfPayment */
         ExportDarfPayment: {
             /** Amount */
@@ -783,6 +792,8 @@ export interface components {
             /** Amount */
             amount: string;
             indexer: components["schemas"]["Indexer"];
+            /** Issuer Cnpj */
+            issuer_cnpj: string | null;
             /**
              * Maturity
              * Format: date

@@ -1252,6 +1252,7 @@ def test_export_has_everything_the_account_entered(fi_client):
     assert body["tax_settings"] is None
     assert body["darf_payments"] == []
     assert body["asset_type_overrides"] == []
+    assert body["cnpj_overrides"] == []
     assert "password" not in r.text  # not even the hash
 
 
@@ -1277,6 +1278,22 @@ def test_export_and_deletion_cover_the_income_tax_tables(fi_client):
     with Session(fi_client.app.state.engine) as s:
         for table in ("tax_settings", "darf_payments", "asset_type_overrides"):
             assert s.execute(text(f"SELECT count(*) FROM {table}")).scalar() == 0
+
+
+def test_export_and_deletion_cover_the_cnpj_corrections(fi_client):
+    created = fi_client.post("/fixed-income", json=fixed()).json()
+    with Session(fi_client.app.state.engine) as s:
+        repository.set_cnpj_override(s, 1, "HGLG11", "33.000.167/0001-01")
+        repository.set_issuer_cnpj(s, 1, created["id"], "33592510000154")
+    body = fi_client.get("/auth/export").json()
+    assert body["cnpj_overrides"] == [{"ticker": "HGLG11", "cnpj": "33000167000101"}]
+    assert [i["issuer_cnpj"] for i in body["fixed_income"]] == ["33592510000154"]
+
+    assert (
+        fi_client.post("/auth/delete-account", json={"password": "long enough"}).status_code == 204
+    )
+    with Session(fi_client.app.state.engine) as s:
+        assert s.execute(text("SELECT count(*) FROM cnpj_overrides")).scalar() == 0
 
 
 def test_export_has_only_your_own_data(fi_client):

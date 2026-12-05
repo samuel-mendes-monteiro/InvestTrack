@@ -71,7 +71,7 @@ def test_v04_database_keeps_its_data_and_gets_owners(v04):
     engine = v04
     init_db(engine)
     with engine.connect() as c:
-        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0006"
+        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0007"
         quantity, owner = c.execute(text("SELECT quantity, user_id FROM operations")).one()
         assert (Decimal(quantity), owner) == (Decimal("100"), None)
         ticker, unit_cost = c.execute(text("SELECT ticker, unit_cost FROM bonus_costs")).one()
@@ -112,3 +112,28 @@ def test_income_tax_tables_come_and_go_with_0006(engine):
     assert {"user_id", "month", "paid_on", "amount"} <= columns(engine, "darf_payments")
     alembic(engine, "downgrade", "0005")
     assert not TAX_TABLES & set(inspect(engine).get_table_names())
+
+
+def test_irpf_columns_and_table_come_and_go_with_0007(engine):
+    alembic(engine, "upgrade", "0006")
+    with engine.begin() as c:
+        c.execute(
+            text(
+                "INSERT INTO event_sync (ticker, synced_at) VALUES ('PETR4', '2026-11-20 10:00:00')"
+            )
+        )
+    alembic(engine, "upgrade", "0007")
+
+    assert {"cnpj", "cnpj_checked_on"} <= columns(engine, "assets")
+    assert "issuer_cnpj" in columns(engine, "fixed_income")
+    assert {"user_id", "ticker", "cnpj"} <= columns(engine, "cnpj_overrides")
+    with engine.connect() as c:
+        # the first sync of a row that already existed is the only one we know of
+        synced, first = c.execute(text("SELECT synced_at, first_synced_at FROM event_sync")).one()
+        assert first == synced
+
+    alembic(engine, "downgrade", "0006")
+    assert not {"cnpj", "cnpj_checked_on"} & columns(engine, "assets")
+    assert "issuer_cnpj" not in columns(engine, "fixed_income")
+    assert "first_synced_at" not in columns(engine, "event_sync")
+    assert "cnpj_overrides" not in inspect(engine).get_table_names()

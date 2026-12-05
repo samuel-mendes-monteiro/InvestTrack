@@ -15,6 +15,7 @@ from investtrack.api.schemas import (
     ErrorOut,
     ExportAssetTypeOverride,
     ExportBonusCost,
+    ExportCnpjOverride,
     ExportDarfPayment,
     ExportFixedIncome,
     ExportIncome,
@@ -151,6 +152,7 @@ def export(session: SessionDep, user: UserDep, response: Response) -> DataExport
                 maturity=r.maturity,
                 amount=r.amount,
                 redeemed_on=r.redeemed_on,
+                issuer_cnpj=r.issuer_cnpj,
                 partial_redemptions=[
                     ExportPartialRedemption(date=w.date, gross=w.gross)
                     for w in r.partial_redemptions
@@ -178,6 +180,10 @@ def export(session: SessionDep, user: UserDep, response: Response) -> DataExport
         asset_type_overrides=[
             ExportAssetTypeOverride(ticker=ticker, tax_class=cls.value)
             for ticker, cls in sorted(repository.tax_overrides(session, user.id).items())
+        ],
+        cnpj_overrides=[
+            ExportCnpjOverride(ticker=ticker, cnpj=cnpj)
+            for ticker, cnpj in sorted(repository.cnpj_overrides(session, user.id).items())
         ],
     )
 

@@ -5,12 +5,14 @@ from decimal import Decimal
 from unittest.mock import Mock
 
 import pytest
+from sqlalchemy.orm import Session
 
 from investtrack.core.income import IncomeEvent, IncomeType, TickerEvents
 from investtrack.core.portfolio import AssetType, StockEvent, StockEventType
 from investtrack.sources.b3 import EventsUnavailableError, SourceDownError
 from investtrack.storage.db import init_db
 from investtrack.storage.events import StaticEvents, StoredEvents
+from investtrack.storage.models import EventSync
 from tests.conftest import fresh_engine
 
 T0 = datetime(2026, 11, 14, 13, 0, tzinfo=UTC)
@@ -90,6 +92,18 @@ def test_synced_once_per_day(engine, clock):
     clock.advance(hours=1)
     s.events_for("BBAS3", AssetType.STOCK)
     assert fetch.call_count == 2
+
+
+def test_first_synced_at_is_set_once(engine, clock):
+    s = store(engine, clock, Mock(return_value=events(ev(1))))
+    s.events_for("BBAS3", AssetType.STOCK)
+    clock.advance(days=1)
+    s.events_for("BBAS3", AssetType.STOCK)  # synced again
+
+    with Session(engine) as session:
+        row = session.get(EventSync, "BBAS3")
+        assert row.first_synced_at.replace(tzinfo=UTC) == T0
+        assert row.synced_at.replace(tzinfo=UTC) == T0 + timedelta(days=1)
 
 
 def test_sync_survives_restart(engine, clock):

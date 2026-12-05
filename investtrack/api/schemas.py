@@ -384,6 +384,7 @@ class ExportFixedIncome(BaseModel):
     maturity: date
     amount: Decimal
     redeemed_on: date | None
+    issuer_cnpj: str | None
     partial_redemptions: list[ExportPartialRedemption]
 
 
@@ -410,6 +411,11 @@ class ExportAssetTypeOverride(BaseModel):
     tax_class: str
 
 
+class ExportCnpjOverride(BaseModel):
+    ticker: str
+    cnpj: str
+
+
 class DataExport(BaseModel):
     exported_at: datetime
     account: UserOut
@@ -420,6 +426,7 @@ class DataExport(BaseModel):
     tax_settings: ExportTaxSettings | None
     darf_payments: list[ExportDarfPayment]
     asset_type_overrides: list[ExportAssetTypeOverride]
+    cnpj_overrides: list[ExportCnpjOverride]
 
 
 TaxStatus = Literal["NO_TAX", "CARRIED", "PAID", "OVERDUE", "DUE"]

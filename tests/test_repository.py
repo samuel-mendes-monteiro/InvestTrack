@@ -6,6 +6,7 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from investtrack.core.fixed_income import FixedIncome, Indexer, Product
 from investtrack.core.income import (
     Income,
     IncomeEvent,
@@ -24,18 +25,23 @@ from investtrack.core.portfolio import (
 from investtrack.core.tax import OpeningBalance, TaxClass
 from investtrack.storage.db import init_db
 from investtrack.storage.events import NO_EVENTS, StaticEvents
-from investtrack.storage.models import Asset, OperationRecord, User
+from investtrack.storage.models import Asset, EventSync, OperationRecord, User
 from investtrack.storage.repository import (
+    FixedIncomeNotFoundError,
     IncomeNotFoundError,
     OperationNotFoundError,
+    add_fixed_income,
     add_income,
     add_operation,
     bonus_costs,
+    cnpjs,
     computed_incomes,
     darf_payments,
     delete_bonus_cost,
+    delete_cnpj_override,
     delete_income,
     delete_operation,
+    first_synced,
     get_monthly_tax,
     get_opening_balance,
     get_portfolio,
@@ -43,6 +49,8 @@ from investtrack.storage.repository import (
     list_operations,
     mark_darf_paid,
     set_bonus_cost,
+    set_cnpj_override,
+    set_issuer_cnpj,
     set_opening_balance,
     set_tax_class,
     tax_classes,
@@ -442,3 +450,64 @@ def test_get_monthly_tax_uses_overrides(session):
     set_tax_class(session, USER, "HGLG11", TaxClass.ETF)
     [jan] = get_monthly_tax(session, USER, NO_EVENTS, until)
     assert (jan.fii.tax, jan.comum.tax) == (Decimal("0"), Decimal("75"))  # 500 x 15%
+
+
+PETROBRAS = "33000167000101"
+VALE = "33592510000154"
+
+
+def test_override_wins_and_is_per_user(session):
+    other = second_user(session)
+    add_operation(session, USER, buy(2, "10", "100", ticker="PETR4"))
+    add_operation(session, other, buy(2, "10", "100", ticker="PETR4"))
+    add_operation(session, USER, buy(2, "10", "100", ticker="HGLG11"), AssetType.FII)
+    session.scalar(select(Asset).where(Asset.ticker == "PETR4")).cnpj = PETROBRAS
+    session.commit()
+    assert cnpjs(session, USER) == {"PETR4": PETROBRAS, "HGLG11": None}  # B3's, or unknown
+
+    set_cnpj_override(session, USER, "petr4", "33.592.510/0001-54")  # punctuation is stripped
+    set_cnpj_override(session, USER, "PETR4", VALE)  # again: updates, no duplicate
+    assert cnpjs(session, USER)["PETR4"] == VALE
+    assert cnpjs(session, other)["PETR4"] == PETROBRAS  # one person's typo, only theirs
+    assert session.scalar(text("SELECT count(*) FROM cnpj_overrides")) == 1
+
+    delete_cnpj_override(session, USER, "PETR4")
+    delete_cnpj_override(session, USER, "PETR4")  # nothing left to delete: fine
+    assert cnpjs(session, USER)["PETR4"] == PETROBRAS
+
+
+def test_set_cnpj_override_rejects_invalid(session):
+    with pytest.raises(ValueError):
+        set_cnpj_override(session, USER, "PETR4", "33000167000102")  # wrong check digit
+    assert session.scalar(text("SELECT count(*) FROM cnpj_overrides")) == 0
+
+
+def test_issuer_cnpj_of_a_fixed_income_is_set_and_cleared(session):
+    record = add_fixed_income(
+        session,
+        USER,
+        FixedIncome(
+            "CDB Banco X",
+            Product.CDB,
+            Indexer.CDI,
+            Decimal("100"),
+            date(2026, 1, 5),
+            date(2027, 1, 5),
+            Decimal("1000"),
+        ),
+    )
+    set_issuer_cnpj(session, USER, record.id, "33.000.167/0001-01")
+    assert record.issuer_cnpj == PETROBRAS
+    with pytest.raises(ValueError):
+        set_issuer_cnpj(session, USER, record.id, "123")
+    set_issuer_cnpj(session, USER, record.id, None)
+    assert record.issuer_cnpj is None
+    with pytest.raises(FixedIncomeNotFoundError):
+        set_issuer_cnpj(session, second_user(session), record.id, PETROBRAS)
+
+
+def test_first_synced_returns_only_known_tickers(session):
+    first = datetime(2026, 11, 1, tzinfo=UTC)
+    session.add(EventSync(ticker="PETR4", synced_at=first, first_synced_at=first))
+    session.commit()
+    assert first_synced(session, ["PETR4", "VALE3"]) == {"PETR4": first}

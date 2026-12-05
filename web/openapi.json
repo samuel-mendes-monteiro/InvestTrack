@@ -106,6 +106,13 @@
             "title": "Bonus Costs",
             "type": "array"
           },
+          "cnpj_overrides": {
+            "items": {
+              "$ref": "#/components/schemas/ExportCnpjOverride"
+            },
+            "title": "Cnpj Overrides",
+            "type": "array"
+          },
           "darf_payments": {
             "items": {
               "$ref": "#/components/schemas/ExportDarfPayment"
@@ -160,7 +167,8 @@
           "bonus_costs",
           "tax_settings",
           "darf_payments",
-          "asset_type_overrides"
+          "asset_type_overrides",
+          "cnpj_overrides"
         ],
         "title": "DataExport",
         "type": "object"
@@ -323,6 +331,24 @@
         "title": "ExportBonusCost",
         "type": "object"
       },
+      "ExportCnpjOverride": {
+        "properties": {
+          "cnpj": {
+            "title": "Cnpj",
+            "type": "string"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker",
+          "cnpj"
+        ],
+        "title": "ExportCnpjOverride",
+        "type": "object"
+      },
       "ExportDarfPayment": {
         "properties": {
           "amount": {
@@ -356,6 +382,17 @@
           },
           "indexer": {
             "$ref": "#/components/schemas/Indexer"
+          },
+          "issuer_cnpj": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issuer Cnpj"
           },
           "maturity": {
             "format": "date",
@@ -407,6 +444,7 @@
           "maturity",
           "amount",
           "redeemed_on",
+          "issuer_cnpj",
           "partial_redemptions"
         ],
         "title": "ExportFixedIncome",

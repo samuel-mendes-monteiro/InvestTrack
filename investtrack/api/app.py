@@ -31,6 +31,7 @@ from investtrack.sources.brapi import BrapiClient
 from investtrack.sources.email import ConsoleMailer, Mailer, ResendMailer
 from investtrack.storage.db import create_db_engine, init_db
 from investtrack.storage.events import EventSource, StoredEvents
+from investtrack.storage.issuers import IssuerSource, StoredIssuers
 from investtrack.storage.market_data import MarketData, MarketDataSource
 from investtrack.storage.prices import CachedPriceProvider, PriceProvider
 
@@ -79,6 +80,7 @@ def create_app(
     engine: Engine | None = None,
     price_provider: PriceProvider | None = None,
     events: EventSource | None = None,
+    issuers: IssuerSource | None = None,
     market_data: MarketDataSource | None = None,
     password_hasher: PasswordHasher | None = None,
     web_dir: Path | None = None,
@@ -107,6 +109,7 @@ def create_app(
         app.state.engine = engine or create_db_engine()
         app.state.price_provider = price_provider or default_price_provider(app.state.engine)
         app.state.events = events or StoredEvents(app.state.engine, B3Client().fetch_events)
+        app.state.issuers = issuers or StoredIssuers(app.state.engine, B3Client().fetch_issuer)
         app.state.market_data = market_data or MarketData(app.state.engine)
         app.state.auth = Auth(hasher=password_hasher)
         app.state.mailer = mailer or default_mailer()

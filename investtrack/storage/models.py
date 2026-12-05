@@ -69,6 +69,12 @@ class Asset(Base):
     ticker: Mapped[str] = mapped_column(String(12), unique=True)
     asset_type: Mapped[AssetType] = mapped_column(Enum(AssetType, native_enum=False, length=10))
     name: Mapped[str | None] = mapped_column(String(100))
+    # The issuer's CNPJ, from B3. Shared like the rest of the asset: the
+    # user's own correction lives in cnpj_overrides. cnpj_checked_on is the
+    # day B3 was last asked, so a ticker B3 can't answer is retried once a
+    # day instead of on every opening of the report.
+    cnpj: Mapped[str | None] = mapped_column(String(14))
+    cnpj_checked_on: Mapped[date | None] = mapped_column(Date)
 
     operations: Mapped[list["OperationRecord"]] = relationship(back_populates="asset")
     incomes: Mapped[list["IncomeRecord"]] = relationship(back_populates="asset")
@@ -192,6 +198,9 @@ class EventSync(Base):
 
     ticker: Mapped[str] = mapped_column(String(12), primary_key=True)
     synced_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    # Set once and never changed: since when we have known this ticker's
+    # events. Before that, B3's 12-month window may have hidden some.
+    first_synced_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
 class BonusCost(Base):
@@ -269,6 +278,7 @@ class FixedIncomeRecord(Base):
     maturity: Mapped[date] = mapped_column(Date)
     amount: Mapped[Decimal] = mapped_column(SafeDecimal)
     redeemed_on: Mapped[date | None] = mapped_column(Date)
+    issuer_cnpj: Mapped[str | None] = mapped_column(String(14))  # typed in the IRPF report only
 
     # Loaded with the investment (selectin: one query for all of them) and
     # deleted with it: a withdrawal means nothing without its investment.
@@ -350,3 +360,20 @@ class AssetTypeOverride(Base):
     )
     ticker: Mapped[str] = mapped_column(String(12), primary_key=True)
     tax_class: Mapped[TaxClass] = mapped_column(Enum(TaxClass, native_enum=False, length=20))
+
+
+class CnpjOverride(Base):
+    """The user's CNPJ for a ticker: a fund B3 doesn't answer for, or a
+    correction of what B3 gave.
+
+    Per user and apart from `assets`, which is shared: one person's typo
+    must never change another's declaration.
+    """
+
+    __tablename__ = "cnpj_overrides"
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True
+    )
+    ticker: Mapped[str] = mapped_column(String(12), primary_key=True)
+    cnpj: Mapped[str] = mapped_column(String(14))

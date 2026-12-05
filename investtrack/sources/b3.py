@@ -204,7 +204,7 @@ class B3Client:
         except (ValueError, AttributeError) as e:
             raise EventsUnavailableError(f"{ticker}: unexpected response format") from e
         for company in results:
-            if company.get("issuingCompany") != code:
+            if not isinstance(company, dict) or company.get("issuingCompany") != code:
                 continue
             try:
                 cnpj = normalize_cnpj(str(company["cnpj"]).strip().zfill(14))

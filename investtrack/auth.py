@@ -32,6 +32,7 @@ from investtrack.storage.models import (
     AssetTypeOverride,
     AuthSession,
     BonusCost,
+    CnpjOverride,
     DarfPaymentRecord,
     FixedIncomeRecord,
     IncomeRecord,
@@ -344,6 +345,7 @@ class Auth:
             TaxSettings,
             DarfPaymentRecord,
             AssetTypeOverride,
+            CnpjOverride,
         ):
             session.execute(delete(model).where(model.user_id == user.id))
         session.delete(user)

@@ -157,7 +157,11 @@ class StoredEvents:
                 for e in fresh.stock
             ],
         )
-        session.merge(EventSync(ticker=ticker, synced_at=now))
+        sync = session.get(EventSync, ticker)
+        if sync is None:
+            session.add(EventSync(ticker=ticker, synced_at=now, first_synced_at=now))
+        else:
+            sync.synced_at = now  # first_synced_at stays: it dates our knowledge of the ticker
         session.commit()
 
 

@@ -11,13 +11,15 @@ behaves exactly like a missing row (NotFound), so ids reveal nothing.
 Market data (assets, quotes, B3 events) is shared by everyone.
 """
 
+from collections.abc import Iterable
 from dataclasses import replace
-from datetime import date
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, contains_eager
 
+from investtrack.core.cnpj import normalize_cnpj
 from investtrack.core.fixed_income import FixedIncome, PartialRedemption, gross_values
 from investtrack.core.income import Income, check_incomes, incomes_from_events
 from investtrack.core.portfolio import (
@@ -39,7 +41,9 @@ from investtrack.storage.models import (
     AssetType,
     AssetTypeOverride,
     BonusCost,
+    CnpjOverride,
     DarfPaymentRecord,
+    EventSync,
     FixedIncomeRecord,
     IncomeRecord,
     OperationRecord,
@@ -642,6 +646,66 @@ def set_tax_class(session: Session, user_id: int, ticker: str, new_class: TaxCla
     else:
         row.tax_class = new_class
     session.commit()
+
+
+def cnpj_overrides(session: Session, user_id: int) -> dict[str, str]:
+    rows = session.scalars(select(CnpjOverride).where(CnpjOverride.user_id == user_id))
+    return {r.ticker: r.cnpj for r in rows}
+
+
+def cnpjs(session: Session, user_id: int) -> dict[str, str | None]:
+    """The CNPJ of each ticker the user traded: their own, else B3's, else None.
+
+    Has every traded ticker, so the report can list the ones still missing.
+    """
+    overrides = cnpj_overrides(session, user_id)
+    return {
+        ticker: overrides.get(ticker) or _asset_cnpj(session, ticker)
+        for ticker in _operations_by_ticker(session, user_id)
+    }
+
+
+def _asset_cnpj(session: Session, ticker: str) -> str | None:
+    return session.scalar(select(Asset.cnpj).where(Asset.ticker == ticker))
+
+
+def set_cnpj_override(session: Session, user_id: int, ticker: str, cnpj: str) -> None:
+    """Save the user's CNPJ for a ticker (ValueError if it isn't valid)."""
+    cnpj = normalize_cnpj(cnpj)
+    ticker = ticker.upper()
+    row = session.get(CnpjOverride, (user_id, ticker))
+    if row is None:
+        session.add(CnpjOverride(user_id=user_id, ticker=ticker, cnpj=cnpj))
+    else:
+        row.cnpj = cnpj
+    session.commit()
+
+
+def delete_cnpj_override(session: Session, user_id: int, ticker: str) -> None:
+    session.execute(
+        delete(CnpjOverride).where(
+            CnpjOverride.user_id == user_id, CnpjOverride.ticker == ticker.upper()
+        )
+    )
+    session.commit()
+
+
+def set_issuer_cnpj(session: Session, user_id: int, investment_id: int, cnpj: str | None) -> None:
+    """Save (or clear, with None) the issuing bank's CNPJ of a fixed income investment."""
+    record = get_fixed_income(session, user_id, investment_id)
+    record.issuer_cnpj = None if cnpj is None else normalize_cnpj(cnpj)
+    session.commit()
+
+
+def first_synced(session: Session, tickers: Iterable[str]) -> dict[str, datetime]:
+    """Since when each ticker's events are known (only those ever synced), in UTC."""
+    rows = session.execute(
+        select(EventSync.ticker, EventSync.first_synced_at).where(
+            EventSync.ticker.in_([t.upper() for t in tickers])
+        )
+    )
+    # SQLite drops the timezone when storing datetimes; put UTC back.
+    return {t: at if at.tzinfo else at.replace(tzinfo=UTC) for t, at in rows}
 
 
 def get_monthly_tax(

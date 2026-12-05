@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from investtrack.sources.b3_statement import MAX_FILE_SIZE
 from investtrack.storage.events import EventSource
+from investtrack.storage.issuers import IssuerSource
 from investtrack.storage.market_data import MarketDataSource
 from investtrack.storage.models import User
 from investtrack.storage.prices import PriceProvider
@@ -40,6 +41,10 @@ def get_price_provider(request: Request) -> PriceProvider:
 
 def get_events(request: Request) -> EventSource:
     return request.app.state.events
+
+
+def get_issuers(request: Request) -> IssuerSource:
+    return request.app.state.issuers
 
 
 def get_market_data(request: Request) -> MarketDataSource:
@@ -98,4 +103,5 @@ UserDep = Annotated[User, Depends(get_current_user)]
 MarketDep = Annotated[MarketDataSource, Depends(get_market_data)]
 PricesDep = Annotated[PriceProvider, Depends(get_price_provider)]
 EventsDep = Annotated[EventSource, Depends(get_events)]
+IssuersDep = Annotated[IssuerSource, Depends(get_issuers)]
 TodayDep = Annotated[date, Depends(get_today)]
