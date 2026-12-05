@@ -4,7 +4,7 @@ import { usePrivateFormat } from '../privacy'
 import { INCOME_TYPES, MONTHS } from '../labels'
 
 const SERIES = [
-  { key: 'dividend', label: INCOME_TYPES.DIVIDEND, color: 'var(--accent)' },
+  { key: 'dividend', label: INCOME_TYPES.DIVIDEND, color: 'var(--chart-1)' },
   { key: 'jcp', label: INCOME_TYPES.JCP, color: '#f28e2b' },
   { key: 'distribution', label: INCOME_TYPES.DISTRIBUTION, color: '#59a14f' },
 ] as const

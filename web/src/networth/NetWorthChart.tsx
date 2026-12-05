@@ -123,8 +123,8 @@ function NetWorthBody({
           <AreaChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: 0 }}>
             <defs>
               <linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.35} />
-                <stop offset="100%" stopColor="var(--accent)" stopOpacity={0} />
+                <stop offset="0%" stopColor="var(--chart-1)" stopOpacity={0.35} />
+                <stop offset="100%" stopColor="var(--chart-1)" stopOpacity={0} />
               </linearGradient>
             </defs>
             <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 3" />
@@ -156,7 +156,7 @@ function NetWorthBody({
             <Area
               type="monotone"
               dataKey="size"
-              stroke="var(--accent)"
+              stroke="var(--chart-1)"
               strokeWidth={2}
               fill={`url(#${gradient})`}
               isAnimationActive={false}

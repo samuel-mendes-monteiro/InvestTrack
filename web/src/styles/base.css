@@ -53,23 +53,41 @@ input,
 select {
   padding: 8px 10px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: var(--bg);
 }
 
-input:focus-visible,
-select:focus-visible,
-button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
+/* One focus ring everywhere, visible on black and on white. */
+:focus-visible {
+  outline: 2px solid var(--text);
+  outline-offset: 2px;
+}
+
+/* Money and percentages: every digit the same width, so columns line up. */
+.num,
+.metric-value,
+.metric-detail,
+td,
+.goal,
+.wallet-row {
+  font-variant-numeric: tabular-nums;
+}
+
+a {
+  color: var(--text);
+  text-underline-offset: 3px;
 }
 
 button {
   padding: 6px 14px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius);
   background: transparent;
   cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+  background: var(--raised);
 }
 
 button:disabled {
@@ -79,10 +97,15 @@ button:disabled {
 
 button.primary {
   padding: 9px 14px;
-  border-color: var(--accent);
-  background: var(--accent);
-  color: #fff;
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
   font-weight: 600;
+}
+
+button.primary:hover:not(:disabled) {
+  background: var(--primary);
+  opacity: 0.88;
 }
 
 .tabs {
@@ -101,7 +124,7 @@ button.primary {
 }
 
 .tabs [role='tab'][aria-selected='true'] {
-  border-bottom-color: var(--accent);
+  border-bottom-color: var(--text);
   color: var(--text);
   font-weight: 600;
 }
@@ -123,14 +146,8 @@ button.primary {
 }
 
 .alert.warning {
-  border-color: #bf8700;
-  color: #9a6700;
-}
-
-@media (prefers-color-scheme: dark) {
-  .alert.warning {
-    color: #d29922;
-  }
+  border-color: var(--warning);
+  color: var(--warning);
 }
 
 .topbar {

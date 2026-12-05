@@ -6,7 +6,7 @@ import { brDate, pct } from '../format'
 // The portfolio is the accent-colored area, as on the Carteira's net worth
 // chart; the benchmarks are thin lines to compare it with.
 const SERIES = [
-  { key: 'twr', label: 'Carteira', color: 'var(--accent)' },
+  { key: 'twr', label: 'Carteira', color: 'var(--chart-1)' },
   { key: 'cdi', label: 'CDI', color: '#f28e2b' },
   { key: 'ibovespa', label: 'Ibovespa', color: '#59a14f' },
 ] as const
@@ -57,8 +57,8 @@ export function PerformanceChart({
           <ComposedChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: 0 }}>
             <defs>
               <linearGradient id={gradient} x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="var(--accent)" stopOpacity={0.3} />
-                <stop offset="100%" stopColor="var(--accent)" stopOpacity={0} />
+                <stop offset="0%" stopColor="var(--chart-1)" stopOpacity={0.3} />
+                <stop offset="100%" stopColor="var(--chart-1)" stopOpacity={0} />
               </linearGradient>
             </defs>
             <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 3" />
@@ -93,7 +93,7 @@ export function PerformanceChart({
               type="monotone"
               dataKey="twr"
               name="Carteira"
-              stroke="var(--accent)"
+              stroke="var(--chart-1)"
               strokeWidth={2}
               fill={`url(#${gradient})`}
               isAnimationActive={false}

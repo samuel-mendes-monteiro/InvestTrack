@@ -172,7 +172,7 @@
 }
 
 .switch input:checked + .switch-track {
-  background: var(--accent);
+  background: var(--chart-1); /* part of the chart's controls, which keep their blue */
 }
 
 .switch input:checked + .switch-track::after {
@@ -180,6 +180,6 @@
 }
 
 .switch input:focus-visible + .switch-track {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--text);
   outline-offset: 2px;
 }
