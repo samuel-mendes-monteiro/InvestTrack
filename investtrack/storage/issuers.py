@@ -35,10 +35,15 @@ class IssuerSource(Protocol):
         ...
 
 
+# The size of `assets.name`: B3's legal names can be longer, and Postgres
+# refuses a value that doesn't fit.
+MAX_NAME = Asset.__table__.c.name.type.length
+
+
 def _fill(asset: Asset, issuer: Issuer) -> None:
     asset.cnpj = issuer.cnpj
     if not asset.name and issuer.name:
-        asset.name = issuer.name
+        asset.name = issuer.name[:MAX_NAME]
 
 
 class StaticIssuers:
@@ -92,17 +97,35 @@ class StoredIssuers:
                     continue
                 if timedelta(seconds=self._monotonic() - started) >= self._budget:
                     break
-                self._look_up(asset, today)
-                session.commit()
+                if not self._look_up(session, asset, today):
+                    break
 
-    def _look_up(self, asset: Asset, today: date) -> None:
+    def _look_up(self, session: Session, asset: Asset, today: date) -> bool:
+        """Ask B3 and store the answer; False when B3 is down.
+
+        Whatever goes wrong, the ticker is marked as checked, so it is
+        retried tomorrow, not on every request, and the report still opens.
+        B3 down stops the round: each further lookup would likely wait for
+        its own timeout, and the next opening continues from here.
+        """
+        ticker = asset.ticker
         try:
-            issuer = self._fetch_issuer(asset.ticker, asset.asset_type in FUND_TYPES)
-        except (SourceDownError, EventsUnavailableError) as e:
-            # Down or unreadable: marked as checked all the same, so it is
-            # retried tomorrow, not on every request.
-            log.warning("Could not look up the CNPJ of %s: %s", asset.ticker, e)
-            issuer = None
-        if issuer is not None:
-            _fill(asset, issuer)
+            issuer = self._fetch_issuer(ticker, asset.asset_type in FUND_TYPES)
+            if issuer is not None:
+                _fill(asset, issuer)
+            asset.cnpj_checked_on = today
+            session.commit()
+            return True
+        except SourceDownError as e:
+            log.warning("B3 is down, CNPJ lookups stop at %s: %s", ticker, e)
+            up = False
+        except EventsUnavailableError as e:
+            log.warning("Could not look up the CNPJ of %s: %s", ticker, e)
+            up = True
+        except Exception:  # a bug or a value the database refuses: never the report's failure
+            log.exception("Unexpected error looking up the CNPJ of %s", ticker)
+            up = True
+        session.rollback()  # drops a half-written answer; `asset` is reloaded on next access
         asset.cnpj_checked_on = today
+        session.commit()
+        return up

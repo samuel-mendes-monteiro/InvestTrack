@@ -154,7 +154,16 @@ def test_unknown_everywhere_returns_no_events():
     assert client.fetch_events("XPTO3", is_fund=False) == TickerEvents([], [])
 
 
-@pytest.mark.parametrize("error", [requests.ConnectionError("refused"), requests.Timeout("slow")])
+@pytest.mark.parametrize(
+    "error",
+    [
+        requests.ConnectionError("refused"),
+        requests.Timeout("slow"),
+        requests.exceptions.ChunkedEncodingError("cut short"),
+        requests.TooManyRedirects("loop"),
+        requests.exceptions.ContentDecodingError("bad gzip"),
+    ],
+)
 def test_network_errors_mean_source_down(error):
     client, _ = client_returning(error=error)
     with pytest.raises(SourceDownError):
@@ -279,6 +288,12 @@ def test_invalid_cnpj_from_b3_is_treated_as_not_found():
 
 def test_issuer_network_error_means_source_down():
     client, _ = client_returning(error=requests.ConnectionError("down"))
+    with pytest.raises(SourceDownError):
+        client.fetch_issuer("PETR4", is_fund=False)
+
+
+def test_issuer_cut_short_means_source_down():
+    client, _ = client_returning(error=requests.exceptions.ChunkedEncodingError("cut short"))
     with pytest.raises(SourceDownError):
         client.fetch_issuer("PETR4", is_fund=False)
 

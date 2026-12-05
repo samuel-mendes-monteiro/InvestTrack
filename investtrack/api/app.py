@@ -111,7 +111,10 @@ def create_app(
         app.state.engine = engine or create_db_engine()
         app.state.price_provider = price_provider or default_price_provider(app.state.engine)
         app.state.events = events or StoredEvents(app.state.engine, B3Client().fetch_events)
-        app.state.issuers = issuers or StoredIssuers(app.state.engine, B3Client().fetch_issuer)
+        # The report waits for the CNPJ lookups: a short timeout keeps a slow B3 from holding it.
+        app.state.issuers = issuers or StoredIssuers(
+            app.state.engine, B3Client(timeout=3).fetch_issuer
+        )
         app.state.market_data = market_data or MarketData(app.state.engine)
         app.state.auth = Auth(hasher=password_hasher)
         app.state.mailer = mailer or default_mailer()

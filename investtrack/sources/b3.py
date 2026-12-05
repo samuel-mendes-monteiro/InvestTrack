@@ -220,12 +220,14 @@ class B3Client:
         try:
             response = self.session.get(self.base_url + path + encoded, timeout=self.timeout)
             response.raise_for_status()
-        except (requests.ConnectionError, requests.Timeout) as e:
-            raise SourceDownError(f"{ticker}: {e}") from e
         except requests.HTTPError as e:
             if e.response is not None and e.response.status_code >= 500:
                 raise SourceDownError(f"{ticker}: {e}") from e
             raise EventsUnavailableError(f"{ticker}: {e}") from e
+        except requests.RequestException as e:
+            # Network, timeout, and the rarer ones (a body cut short, too
+            # many redirects, a bad encoding): all mean B3 can't be read now.
+            raise SourceDownError(f"{ticker}: {e}") from e
         return response
 
     def _get_issuer(self, ticker: str, fund: bool) -> dict | None:

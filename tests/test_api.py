@@ -1529,6 +1529,12 @@ def test_every_page_of_the_app_gets_index_html(web_client, path):
     assert r.headers["cache-control"] == "no-cache"  # always the newest build
 
 
+def test_cnpj_lookups_wait_little_for_b3(web_client):
+    """The report waits for them: a slow B3 must not hold it for long."""
+    fetch_issuer = web_client.app.state.issuers._fetch_issuer
+    assert fetch_issuer.__self__.timeout == 3
+
+
 def test_built_assets_are_cached_forever(web_client):
     r = web_client.get("/assets/index-abc123.js")
     assert r.text == "console.log(1)"
