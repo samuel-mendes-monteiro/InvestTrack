@@ -81,6 +81,15 @@
   background: color-mix(in srgb, var(--text) 6%, transparent);
 }
 
+/* Leaving the account is the one destructive item: red, like the delete buttons. */
+.account-panel button.logout {
+  color: var(--negative);
+}
+
+.account-panel button.logout:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--negative) 10%, transparent);
+}
+
 .account-panel a.active {
   font-weight: 600;
 }

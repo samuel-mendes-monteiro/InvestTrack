@@ -64,7 +64,7 @@ export function AccountMenu({ email, onLogout, leaving }: Props) {
           <NavLink to="/perfil" onClick={() => setOpen(false)}>
             Perfil
           </NavLink>
-          <button type="button" onClick={onLogout} disabled={leaving}>
+          <button type="button" className="logout" onClick={onLogout} disabled={leaving}>
             Sair
           </button>
         </div>
