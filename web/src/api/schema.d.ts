@@ -215,6 +215,8 @@ export interface paths {
         /**
          * Update Fixed Income
          * @description Edit an investment. Its redemption and withdrawals stay, and must still fit.
+         *
+         *     Its wallet stays too: `PUT /fixed-income/{id}/wallet` moves it.
          */
         put: operations["update_fixed_income_api_fixed_income__investment_id__put"];
         post?: never;
@@ -302,6 +304,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-income/{investment_id}/wallet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Move Fixed Income
+         * @description Move an investment to another wallet (or Geral). Always allowed.
+         */
+        put: operations["move_fixed_income_api_fixed_income__investment_id__wallet_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health": {
         parameters: {
             query?: never;
@@ -330,9 +352,10 @@ export interface paths {
         put?: never;
         /**
          * Import B3
-         * @description Add the statement's new trades, all in one transaction.
+         * @description Add the statement's new trades to `wallet` (or Geral), all in one transaction.
          *
-         *     Duplicates are left out and rejected tickers are not imported. The
+         *     Duplicates (looked for in every wallet) and conflicts are left out, and
+         *     rejected tickers are not imported. The
          *     file is sent again instead of reusing the preview: the server keeps
          *     no state between the two calls.
          */
@@ -354,7 +377,7 @@ export interface paths {
         put?: never;
         /**
          * Preview B3 Import
-         * @description What importing the statement would add. Nothing is saved.
+         * @description What importing the statement into `wallet` (or Geral) would add. Nothing is saved.
          */
         post: operations["preview_b3_import_api_imports_b3_preview_post"];
         delete?: never;
@@ -421,6 +444,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/income/{income_id}/wallet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Move Income
+         * @description Move a manual entry to another wallet (or Geral).
+         */
+        put: operations["move_income_api_income__income_id__wallet_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/operations": {
         parameters: {
             query?: never;
@@ -439,6 +482,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/operations/move": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move Operations
+         * @description Move operations to a wallet (or Geral), all or none.
+         *
+         *     A ticker's manual income goes along when all its operations in the
+         *     wallet they leave are moved.
+         */
+        post: operations["move_operations_api_operations_move_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/operations/{operation_id}": {
         parameters: {
             query?: never;
@@ -451,6 +517,9 @@ export interface paths {
          * Update Operation
          * @description Replace every field of an operation, e.g. to add the fees of an
          *     imported trade. Same body as creating one; the id stays the same.
+         *
+         *     `wallet_id` moves it only when sent (null moves it to Geral); left
+         *     out, the operation stays in its wallet.
          */
         put: operations["update_operation_api_operations__operation_id__put"];
         post?: never;
@@ -475,6 +544,7 @@ export interface paths {
          *     Answers right away with the history already stored. If something is
          *     missing, it is downloaded in the background and `syncing` is true.
          *     With a period, every series starts at 0% on the close before it.
+         *     With `wallet`, only that wallet's operations, income and fixed income.
          */
         get: operations["performance_api_performance_get"];
         put?: never;
@@ -492,7 +562,13 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Get Portfolio */
+        /**
+         * Get Portfolio
+         * @description Positions valued at the current quote, and the totals; one wallet's with `wallet`.
+         *
+         *     Average price and realized profit in a wallet come from its own
+         *     operations: a management view, not the tax's average.
+         */
         get: operations["get_portfolio_api_portfolio_get"];
         put?: never;
         post?: never;
@@ -537,6 +613,8 @@ export interface paths {
         /**
          * List Stock Events
          * @description Splits, reverse splits and bonus shares that changed one of your positions.
+         *
+         *     With `wallet`, the quantities are that wallet's share of the event.
          */
         get: operations["list_stock_events_api_stock_events_get"];
         put?: never;
@@ -708,6 +786,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/wallets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List Wallets
+         * @description Every wallet in creation order, each with what it is worth today.
+         */
+        get: operations["list_wallets_api_wallets_get"];
+        put?: never;
+        /**
+         * Create Wallet
+         * @description A new, empty wallet. A goal has both an amount and a month, or neither.
+         */
+        post: operations["create_wallet_api_wallets_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/wallets/{wallet_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Wallet
+         * @description Replace the name and the goal; a goal left out is cleared.
+         */
+        put: operations["update_wallet_api_wallets__wallet_id__put"];
+        post?: never;
+        /**
+         * Delete Wallet
+         * @description Delete a wallet; everything in it moves to Geral.
+         */
+        delete: operations["delete_wallet_api_wallets__wallet_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -831,6 +957,8 @@ export interface components {
             /** Operations */
             operations: components["schemas"]["OperationOut"][];
             tax_settings: components["schemas"]["ExportTaxSettings"] | null;
+            /** Wallets */
+            wallets: components["schemas"]["ExportWallet"][];
         };
         /** DeclarationOut */
         DeclarationOut: {
@@ -894,6 +1022,19 @@ export interface components {
              */
             tickers: string[];
         };
+        /** ElsewhereOut */
+        ElsewhereOut: {
+            /**
+             * Quantity
+             * @description Shares that bucket held at the end of the sale's day
+             */
+            quantity: string;
+            /**
+             * Wallet Id
+             * @description Null for Geral
+             */
+            wallet_id: number | null;
+        };
         /** ErrorDetail */
         ErrorDetail: {
             /** Available */
@@ -908,6 +1049,11 @@ export interface components {
              * @description REDEMPTION_TOO_LARGE: the day asked for
              */
             date?: string | null;
+            /**
+             * Elsewhere
+             * @description INSUFFICIENT_POSITION: what the other buckets of the ticker hold
+             */
+            elsewhere?: components["schemas"]["ElsewhereOut"][] | null;
             /** First Buy */
             first_buy?: string | null;
             /** Income Date */
@@ -998,6 +1144,8 @@ export interface components {
              * Format: date
              */
             start: string;
+            /** Wallet Id */
+            wallet_id: number | null;
         };
         /** ExportIncome */
         ExportIncome: {
@@ -1013,6 +1161,8 @@ export interface components {
             tax: string;
             /** Ticker */
             ticker: string;
+            /** Wallet Id */
+            wallet_id: number | null;
         };
         /** ExportPartialRedemption */
         ExportPartialRedemption: {
@@ -1035,6 +1185,17 @@ export interface components {
              * Format: date
              */
             start_month: string;
+        };
+        /** ExportWallet */
+        ExportWallet: {
+            /** Goal Amount */
+            goal_amount: string | null;
+            /** Goal Month */
+            goal_month: string | null;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
         };
         /** FixedIncomeCreate */
         FixedIncomeCreate: {
@@ -1066,6 +1227,11 @@ export interface components {
              * Format: date
              */
             start: string;
+            /**
+             * Wallet Id
+             * @description Goal wallet; null for Geral. Ignored when editing
+             */
+            wallet_id?: number | null;
         };
         /** FixedIncomeItemOut */
         FixedIncomeItemOut: {
@@ -1160,6 +1326,11 @@ export interface components {
              * @enum {string}
              */
             status: "ACTIVE" | "REDEEMED" | "MATURED";
+            /**
+             * Wallet Id
+             * @description Goal wallet; null for Geral
+             */
+            wallet_id: number | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1207,10 +1378,10 @@ export interface components {
             quantity: string;
             /**
              * Status
-             * @description IMPORTED replaces NEW once the import is saved
+             * @description IMPORTED replaces NEW once the import is saved. CONFLICT: part of the trade is already entered; never imported, the user fixes it by hand
              * @enum {string}
              */
-            status: "NEW" | "DUPLICATE" | "REJECTED" | "IMPORTED";
+            status: "NEW" | "DUPLICATE" | "CONFLICT" | "REJECTED" | "IMPORTED";
             /** Ticker */
             ticker: string;
         };
@@ -1241,6 +1412,11 @@ export interface components {
              * @example ITSA4
              */
             ticker: string;
+            /**
+             * Wallet Id
+             * @description Goal wallet; null for Geral
+             */
+            wallet_id?: number | null;
         };
         /** IncomeLineOut */
         IncomeLineOut: {
@@ -1313,6 +1489,11 @@ export interface components {
             tax: string;
             /** Ticker */
             ticker: string;
+            /**
+             * Wallet Id
+             * @description Goal wallet of a manual entry; null for Geral
+             */
+            wallet_id: number | null;
         };
         /**
          * IncomeSource
@@ -1354,6 +1535,19 @@ export interface components {
             /** Year */
             year: number;
         };
+        /** MoveIn */
+        MoveIn: {
+            /**
+             * Ids
+             * @description Operations to move, all or none
+             */
+            ids: number[];
+            /**
+             * Wallet Id
+             * @description Where to; null for Geral
+             */
+            wallet_id: number | null;
+        };
         /**
          * OpType
          * @enum {string}
@@ -1393,6 +1587,11 @@ export interface components {
              * @example PETR4
              */
             ticker: string;
+            /**
+             * Wallet Id
+             * @description Goal wallet; null for Geral. When editing, leaving it out keeps the wallet
+             */
+            wallet_id?: number | null;
         };
         /** OperationOut */
         OperationOut: {
@@ -1412,6 +1611,11 @@ export interface components {
             quantity: string;
             /** Ticker */
             ticker: string;
+            /**
+             * Wallet Id
+             * @description Goal wallet; null for Geral
+             */
+            wallet_id: number | null;
         };
         /** PartialRedemptionIn */
         PartialRedemptionIn: {
@@ -2012,6 +2216,74 @@ export interface components {
              */
             month: string;
         };
+        /** WalletIn */
+        WalletIn: {
+            /**
+             * Goal Amount
+             * @description With goal_month, or both null for no goal
+             * @example 100000
+             */
+            goal_amount?: number | string | null;
+            /**
+             * Goal Month
+             * @description Any day of the goal's month; stored as the 1st
+             */
+            goal_month?: string | null;
+            /**
+             * Name
+             * @example Aposentadoria
+             */
+            name: string;
+        };
+        /** WalletOut */
+        WalletOut: {
+            /**
+             * Current
+             * @description Open positions at the quote plus active fixed income, net; null while a quote or a fixed income value is unknown
+             */
+            current: string | null;
+            /** Goal Amount */
+            goal_amount: string | null;
+            /**
+             * Goal Month
+             * @description First day of the goal's month
+             */
+            goal_month: string | null;
+            /** Id */
+            id: number;
+            /**
+             * Left
+             * @description What is missing to the goal, never below 0
+             */
+            left: string | null;
+            /**
+             * Months Left
+             * @description Months until the goal month, both counted; 0 once it has passed
+             */
+            months_left: number | null;
+            /** Name */
+            name: string;
+            /**
+             * Past Deadline
+             * @description The goal month has passed, not reached
+             */
+            past_deadline: boolean | null;
+            /**
+             * Progress
+             * @description current / goal, %; may pass 100
+             */
+            progress: string | null;
+            /** Reached */
+            reached: boolean | null;
+        };
+        /** WalletTargetIn */
+        WalletTargetIn: {
+            /**
+             * Wallet Id
+             * @description Where to; null for Geral
+             */
+            wallet_id: number | null;
+        };
     };
     responses: never;
     parameters: never;
@@ -2361,7 +2633,10 @@ export interface operations {
     };
     get_fixed_income_api_fixed_income_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Only this goal wallet; absent for everything */
+                wallet?: number | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2375,6 +2650,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FixedIncomeOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -2399,6 +2683,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["FixedIncomeOut"];
+                };
+            };
+            /** @description Wallet not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
                 };
             };
             /** @description Invalid data */
@@ -2667,6 +2960,50 @@ export interface operations {
             };
         };
     };
+    move_fixed_income_api_fixed_income__investment_id__wallet_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                investment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WalletTargetIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixedIncomeOut"];
+                };
+            };
+            /** @description Investment or wallet not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     health_api_health_get: {
         parameters: {
             query?: never;
@@ -2691,7 +3028,10 @@ export interface operations {
     };
     import_b3_api_imports_b3_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Goal wallet the rows go to; absent for Geral */
+                wallet?: number | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2710,6 +3050,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportOut"];
+                };
+            };
+            /** @description Wallet not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
                 };
             };
             /** @description File larger than 5 MB */
@@ -2734,7 +3083,10 @@ export interface operations {
     };
     preview_b3_import_api_imports_b3_preview_post: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Goal wallet the rows go to; absent for Geral */
+                wallet?: number | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -2753,6 +3105,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ImportOut"];
+                };
+            };
+            /** @description Wallet not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
                 };
             };
             /** @description File larger than 5 MB */
@@ -2782,6 +3143,8 @@ export interface operations {
                 ticker?: string | null;
                 /** @description Filter by payment year */
                 year?: number | null;
+                /** @description Only this goal wallet; absent for everything */
+                wallet?: number | null;
             };
             header?: never;
             path?: never;
@@ -2831,7 +3194,16 @@ export interface operations {
                     "application/json": components["schemas"]["IncomeOut"];
                 };
             };
-            /** @description Invalid data, or ticker not bought by then */
+            /** @description Wallet not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Invalid data, or ticker not bought by then in that wallet */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -2847,6 +3219,8 @@ export interface operations {
             query?: {
                 /** @description Only this year */
                 year?: number | null;
+                /** @description Only this goal wallet; absent for everything */
+                wallet?: number | null;
             };
             header?: never;
             path?: never;
@@ -2912,11 +3286,55 @@ export interface operations {
             };
         };
     };
+    move_income_api_income__income_id__wallet_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                income_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WalletTargetIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Income or wallet not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description That wallet hadn't bought the ticker by then */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
     list_operations_api_operations_get: {
         parameters: {
             query?: {
                 /** @description Filter by ticker */
                 ticker?: string | null;
+                /** @description Only this goal wallet; absent for everything */
+                wallet?: number | null;
             };
             header?: never;
             path?: never;
@@ -2966,7 +3384,56 @@ export interface operations {
                     "application/json": components["schemas"]["OperationOut"];
                 };
             };
-            /** @description Invalid data, or selling more than owned */
+            /** @description Wallet not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Invalid data, or selling more than the wallet (or Geral) owns */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    move_operations_api_operations_move_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MoveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Operation or wallet not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Would leave a sale, or income, without shares in some wallet */
             422: {
                 headers: {
                     [name: string]: unknown;
@@ -3001,7 +3468,7 @@ export interface operations {
                     "application/json": components["schemas"]["OperationOut"];
                 };
             };
-            /** @description Operation not found */
+            /** @description Operation or wallet not found */
             404: {
                 headers: {
                     [name: string]: unknown;
@@ -3082,6 +3549,8 @@ export interface operations {
             query?: {
                 /** @description Only the last month, 6 months, year, or everything */
                 period?: components["schemas"]["Period"];
+                /** @description Only this goal wallet; absent for everything */
+                wallet?: number | null;
             };
             header?: never;
             path?: never;
@@ -3111,7 +3580,10 @@ export interface operations {
     };
     get_portfolio_api_portfolio_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Only this goal wallet; absent for everything */
+                wallet?: number | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -3125,6 +3597,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PortfolioOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -3173,7 +3654,10 @@ export interface operations {
     };
     list_stock_events_api_stock_events_get: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Only this goal wallet; absent for everything */
+                wallet?: number | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -3187,6 +3671,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["StockEventOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -3608,6 +4101,159 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_wallets_api_wallets_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WalletOut"][];
+                };
+            };
+        };
+    };
+    create_wallet_api_wallets_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WalletIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WalletOut"];
+                };
+            };
+            /** @description Another wallet (or Geral) has that name */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Invalid name, or a goal missing its amount or month */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    update_wallet_api_wallets__wallet_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                wallet_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WalletIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WalletOut"];
+                };
+            };
+            /** @description Wallet not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Another wallet (or Geral) has that name */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Invalid name, or a goal missing its amount or month */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    delete_wallet_api_wallets__wallet_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                wallet_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Wallet not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Merging into Geral would break a position */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
                 };
             };
         };

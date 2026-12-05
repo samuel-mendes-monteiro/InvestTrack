@@ -6,11 +6,12 @@ from typing import Annotated
 
 from fastapi import APIRouter, Query, status
 
-from investtrack.api.deps import EventsDep, SessionDep, UserDep
+from investtrack.api.deps import EventsDep, SessionDep, UserDep, WalletDep, check_wallet
 from investtrack.api.errors import api_error
 from investtrack.api.schemas import (
     BonusCostIn,
     ErrorOut,
+    MoveIn,
     OperationCreate,
     OperationOut,
     StockEventOut,
@@ -37,14 +38,21 @@ def to_domain(payload: OperationCreate) -> Operation:
 @router.post(
     "/operations",
     status_code=status.HTTP_201_CREATED,
-    responses={422: {"model": ErrorOut, "description": "Invalid data, or selling more than owned"}},
+    responses={
+        404: {"model": ErrorOut, "description": "Wallet not found"},
+        422: {
+            "model": ErrorOut,
+            "description": "Invalid data, or selling more than the wallet (or Geral) owns",
+        },
+    },
 )
 def create_operation(
     payload: OperationCreate, session: SessionDep, user: UserDep, events: EventsDep
 ) -> OperationOut:
+    bucket = check_wallet(session, user.id, payload.wallet_id)
     try:
         record = repository.add_operation(
-            session, user.id, to_domain(payload), payload.asset_type, events
+            session, user.id, to_domain(payload), payload.asset_type, events, bucket=bucket
         )
     except InsufficientPositionError as e:
         raise api_error(422, "INSUFFICIENT_POSITION", e) from e
@@ -57,9 +65,41 @@ def create_operation(
 def list_operations(
     session: SessionDep,
     user: UserDep,
+    wallet: WalletDep,
     ticker: Annotated[str | None, Query(description="Filter by ticker")] = None,
 ) -> list[OperationOut]:
-    return [operation_out(r) for r in repository.list_operations(session, user.id, ticker)]
+    return [
+        operation_out(r)
+        for r in repository.list_operations(session, user.id, ticker, wallet_id=wallet)
+    ]
+
+
+@router.post(
+    "/operations/move",
+    status_code=status.HTTP_204_NO_CONTENT,
+    responses={
+        404: {"model": ErrorOut, "description": "Operation or wallet not found"},
+        422: {
+            "model": ErrorOut,
+            "description": "Would leave a sale, or income, without shares in some wallet",
+        },
+    },
+)
+def move_operations(payload: MoveIn, session: SessionDep, user: UserDep, events: EventsDep) -> None:
+    """Move operations to a wallet (or Geral), all or none.
+
+    A ticker's manual income goes along when all its operations in the
+    wallet they leave are moved.
+    """
+    bucket = check_wallet(session, user.id, payload.wallet_id)
+    try:
+        repository.move_operations(session, user.id, payload.ids, bucket, events)
+    except repository.OperationNotFoundError as e:
+        raise api_error(404, "OPERATION_NOT_FOUND", e) from e
+    except InsufficientPositionError as e:
+        raise api_error(422, "INSUFFICIENT_POSITION", e) from e
+    except IncomeWithoutPositionError as e:
+        raise api_error(422, "INCOME_WITHOUT_POSITION", e) from e
 
 
 @router.delete(
@@ -89,7 +129,7 @@ def delete_operation(
 @router.put(
     "/operations/{operation_id}",
     responses={
-        404: {"model": ErrorOut, "description": "Operation not found"},
+        404: {"model": ErrorOut, "description": "Operation or wallet not found"},
         409: {"model": ErrorOut, "description": "Would leave a sale, or income, without shares"},
         422: {"model": ErrorOut, "description": "Invalid data"},
     },
@@ -102,10 +142,25 @@ def update_operation(
     events: EventsDep,
 ) -> OperationOut:
     """Replace every field of an operation, e.g. to add the fees of an
-    imported trade. Same body as creating one; the id stays the same."""
+    imported trade. Same body as creating one; the id stays the same.
+
+    `wallet_id` moves it only when sent (null moves it to Geral); left
+    out, the operation stays in its wallet.
+    """
+    bucket = (
+        check_wallet(session, user.id, payload.wallet_id)
+        if "wallet_id" in payload.model_fields_set
+        else repository.KEEP
+    )
     try:
         record = repository.update_operation(
-            session, user.id, operation_id, to_domain(payload), payload.asset_type, events
+            session,
+            user.id,
+            operation_id,
+            to_domain(payload),
+            payload.asset_type,
+            events,
+            bucket=bucket,
         )
     except repository.OperationNotFoundError as e:
         raise api_error(404, "OPERATION_NOT_FOUND", e) from e
@@ -120,8 +175,13 @@ def update_operation(
 
 
 @router.get("/stock-events")
-def list_stock_events(session: SessionDep, user: UserDep, events: EventsDep) -> list[StockEventOut]:
-    """Splits, reverse splits and bonus shares that changed one of your positions."""
+def list_stock_events(
+    session: SessionDep, user: UserDep, events: EventsDep, wallet: WalletDep
+) -> list[StockEventOut]:
+    """Splits, reverse splits and bonus shares that changed one of your positions.
+
+    With `wallet`, the quantities are that wallet's share of the event.
+    """
     costs = repository.bonus_costs(session, user.id)
     return [
         StockEventOut(
@@ -133,7 +193,7 @@ def list_stock_events(session: SessionDep, user: UserDep, events: EventsDep) -> 
             quantity_after=a.quantity_after,
             unit_cost=costs.get((a.event.ticker, a.event.record_date)),
         )
-        for a in repository.get_applied_stock_events(session, user.id, events)
+        for a in repository.get_applied_stock_events(session, user.id, events, wallet_id=wallet)
     ]
 
 

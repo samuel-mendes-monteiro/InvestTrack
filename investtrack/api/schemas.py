@@ -55,6 +55,10 @@ class OperationCreate(BaseModel):
     asset_type: AssetType = Field(
         default=AssetType.STOCK, description="Only used the first time a ticker appears"
     )
+    wallet_id: int | None = Field(
+        default=None,
+        description="Goal wallet; null for Geral. When editing, leaving it out keeps the wallet",
+    )
 
 
 class IncomeCreate(BaseModel):
@@ -65,6 +69,7 @@ class IncomeCreate(BaseModel):
     tax: Decimal = Field(
         default=Decimal("0"), ge=0, description="Withheld at source", examples=["18.08"]
     )
+    wallet_id: int | None = Field(default=None, description="Goal wallet; null for Geral")
 
     @field_validator("tax")
     @classmethod
@@ -90,6 +95,7 @@ class IncomeOut(BaseModel):
     record_date: date | None = Field(description="Data com (computed income only)")
     quantity: Decimal | None = Field(description="Shares held on the record date")
     rate: Decimal | None = Field(description="Gross value per share")
+    wallet_id: int | None = Field(description="Goal wallet of a manual entry; null for Geral")
 
 
 class MonthlyIncomeOut(BaseModel):
@@ -161,6 +167,7 @@ class OperationOut(BaseModel):
     quantity: Decimal
     price: Decimal
     fees: Decimal
+    wallet_id: int | None = Field(description="Goal wallet; null for Geral")
 
 
 class PositionOut(BaseModel):
@@ -222,6 +229,9 @@ class FixedIncomeCreate(BaseModel):
     start: PastDate
     maturity: date
     amount: Decimal = Field(gt=0, examples=["5000"])
+    wallet_id: int | None = Field(
+        default=None, description="Goal wallet; null for Geral. Ignored when editing"
+    )
 
 
 class RedeemIn(BaseModel):
@@ -265,6 +275,7 @@ class FixedIncomeOut(BaseModel):
     net: Money | None
     gross_return: Money | None = Field(description="Gross return since the start, %")
     issuer_cnpj: str | None = Field(description="The bank's CNPJ, for the IRPF report")
+    wallet_id: int | None = Field(description="Goal wallet; null for Geral")
 
 
 class PerformancePoint(BaseModel):
@@ -313,6 +324,11 @@ class PerformanceOut(BaseModel):
     )
 
 
+class ElsewhereOut(BaseModel):
+    wallet_id: int | None = Field(description="Null for Geral")
+    quantity: Decimal = Field(description="Shares that bucket held at the end of the sale's day")
+
+
 class ErrorDetail(BaseModel):
     code: str = Field(examples=["INSUFFICIENT_POSITION"])
     message: str = Field(description="English fallback text")
@@ -323,6 +339,9 @@ class ErrorDetail(BaseModel):
     first_buy: Day | None = None
     date: Day | None = Field(None, description="REDEMPTION_TOO_LARGE: the day asked for")
     retry_after: int | None = Field(None, description="TOO_MANY_ATTEMPTS: seconds to wait")
+    elsewhere: list[ElsewhereOut] | None = Field(
+        None, description="INSUFFICIENT_POSITION: what the other buckets of the ticker hold"
+    )
 
 
 class ErrorOut(BaseModel):
@@ -331,8 +350,9 @@ class ErrorOut(BaseModel):
 
 class ImportRowOut(BaseModel):
     line: int = Field(description="Row in the spreadsheet")
-    status: Literal["NEW", "DUPLICATE", "REJECTED", "IMPORTED"] = Field(
-        description="IMPORTED replaces NEW once the import is saved"
+    status: Literal["NEW", "DUPLICATE", "CONFLICT", "REJECTED", "IMPORTED"] = Field(
+        description="IMPORTED replaces NEW once the import is saved. CONFLICT: part of the "
+        "trade is already entered; never imported, the user fixes it by hand"
     )
     date: date
     op_type: OpType
@@ -358,9 +378,56 @@ class ImportOut(BaseModel):
     skipped_rows: list[SkippedRowOut]
 
 
+# --- goal wallets ---------------------------------------------------------------
+
+
+class WalletIn(BaseModel):
+    name: str = Field(min_length=1, max_length=40, examples=["Aposentadoria"])
+    goal_amount: Decimal | None = Field(
+        default=None, description="With goal_month, or both null for no goal", examples=["100000"]
+    )
+    goal_month: date | None = Field(
+        default=None, description="Any day of the goal's month; stored as the 1st"
+    )
+
+
+class WalletOut(BaseModel):
+    id: int
+    name: str
+    goal_amount: Money | None
+    goal_month: date | None = Field(description="First day of the goal's month")
+    current: Money | None = Field(
+        description="Open positions at the quote plus active fixed income, net; "
+        "null while a quote or a fixed income value is unknown"
+    )
+    left: Money | None = Field(description="What is missing to the goal, never below 0")
+    progress: Money | None = Field(description="current / goal, %; may pass 100")
+    months_left: int | None = Field(
+        description="Months until the goal month, both counted; 0 once it has passed"
+    )
+    reached: bool | None
+    past_deadline: bool | None = Field(description="The goal month has passed, not reached")
+
+
+class MoveIn(BaseModel):
+    ids: list[int] = Field(min_length=1, description="Operations to move, all or none")
+    wallet_id: int | None = Field(description="Where to; null for Geral")
+
+
+class WalletTargetIn(BaseModel):
+    wallet_id: int | None = Field(description="Where to; null for Geral")
+
+
 # --- data export (LGPD art. 18) -----------------------------------------------
 # What the account typed or imported, as stored: no computed values (positions,
 # returns, B3's income), which change with prices and can be recalculated.
+
+
+class ExportWallet(BaseModel):
+    id: int
+    name: str
+    goal_amount: Decimal | None
+    goal_month: date | None
 
 
 class ExportIncome(BaseModel):
@@ -369,6 +436,7 @@ class ExportIncome(BaseModel):
     date: date
     amount: Decimal
     tax: Decimal
+    wallet_id: int | None
 
 
 class ExportPartialRedemption(BaseModel):
@@ -387,6 +455,7 @@ class ExportFixedIncome(BaseModel):
     redeemed_on: date | None
     issuer_cnpj: str | None
     partial_redemptions: list[ExportPartialRedemption]
+    wallet_id: int | None
 
 
 class ExportBonusCost(BaseModel):
@@ -420,6 +489,7 @@ class ExportCnpjOverride(BaseModel):
 class DataExport(BaseModel):
     exported_at: datetime
     account: UserOut
+    wallets: list[ExportWallet]
     operations: list[OperationOut]
     incomes: list[ExportIncome] = Field(description="Manual entries only")
     fixed_income: list[ExportFixedIncome]

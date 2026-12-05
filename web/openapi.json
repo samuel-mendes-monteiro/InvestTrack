@@ -277,11 +277,19 @@
                 "type": "null"
               }
             ]
+          },
+          "wallets": {
+            "items": {
+              "$ref": "#/components/schemas/ExportWallet"
+            },
+            "title": "Wallets",
+            "type": "array"
           }
         },
         "required": [
           "exported_at",
           "account",
+          "wallets",
           "operations",
           "incomes",
           "fixed_income",
@@ -440,6 +448,33 @@
         "title": "DeclarationWarningOut",
         "type": "object"
       },
+      "ElsewhereOut": {
+        "properties": {
+          "quantity": {
+            "description": "Shares that bucket held at the end of the sale's day",
+            "title": "Quantity",
+            "type": "string"
+          },
+          "wallet_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null for Geral",
+            "title": "Wallet Id"
+          }
+        },
+        "required": [
+          "wallet_id",
+          "quantity"
+        ],
+        "title": "ElsewhereOut",
+        "type": "object"
+      },
       "ErrorDetail": {
         "properties": {
           "available": {
@@ -472,6 +507,21 @@
             ],
             "description": "REDEMPTION_TOO_LARGE: the day asked for",
             "title": "Date"
+          },
+          "elsewhere": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/ElsewhereOut"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "INSUFFICIENT_POSITION: what the other buckets of the ticker hold",
+            "title": "Elsewhere"
           },
           "first_buy": {
             "anyOf": [
@@ -700,6 +750,17 @@
             "format": "date",
             "title": "Start",
             "type": "string"
+          },
+          "wallet_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wallet Id"
           }
         },
         "required": [
@@ -712,7 +773,8 @@
           "amount",
           "redeemed_on",
           "issuer_cnpj",
-          "partial_redemptions"
+          "partial_redemptions",
+          "wallet_id"
         ],
         "title": "ExportFixedIncome",
         "type": "object"
@@ -738,6 +800,17 @@
           "ticker": {
             "title": "Ticker",
             "type": "string"
+          },
+          "wallet_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wallet Id"
           }
         },
         "required": [
@@ -745,7 +818,8 @@
           "income_type",
           "date",
           "amount",
-          "tax"
+          "tax",
+          "wallet_id"
         ],
         "title": "ExportIncome",
         "type": "object"
@@ -791,6 +865,49 @@
           "fii_loss"
         ],
         "title": "ExportTaxSettings",
+        "type": "object"
+      },
+      "ExportWallet": {
+        "properties": {
+          "goal_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goal Amount"
+          },
+          "goal_month": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goal Month"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "goal_amount",
+          "goal_month"
+        ],
+        "title": "ExportWallet",
         "type": "object"
       },
       "FixedIncomeCreate": {
@@ -850,6 +967,18 @@
             "format": "date",
             "title": "Start",
             "type": "string"
+          },
+          "wallet_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Goal wallet; null for Geral. Ignored when editing",
+            "title": "Wallet Id"
           }
         },
         "required": [
@@ -1078,6 +1207,18 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "wallet_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Goal wallet; null for Geral",
+            "title": "Wallet Id"
           }
         },
         "required": [
@@ -1100,7 +1241,8 @@
           "ir",
           "net",
           "gross_return",
-          "issuer_cnpj"
+          "issuer_cnpj",
+          "wallet_id"
         ],
         "title": "FixedIncomeOut",
         "type": "object"
@@ -1203,10 +1345,11 @@
             "type": "string"
           },
           "status": {
-            "description": "IMPORTED replaces NEW once the import is saved",
+            "description": "IMPORTED replaces NEW once the import is saved. CONFLICT: part of the trade is already entered; never imported, the user fixes it by hand",
             "enum": [
               "NEW",
               "DUPLICATE",
+              "CONFLICT",
               "REJECTED",
               "IMPORTED"
             ],
@@ -1283,6 +1426,18 @@
             "minLength": 1,
             "title": "Ticker",
             "type": "string"
+          },
+          "wallet_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Goal wallet; null for Geral",
+            "title": "Wallet Id"
           }
         },
         "required": [
@@ -1443,6 +1598,18 @@
           "ticker": {
             "title": "Ticker",
             "type": "string"
+          },
+          "wallet_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Goal wallet of a manual entry; null for Geral",
+            "title": "Wallet Id"
           }
         },
         "required": [
@@ -1457,7 +1624,8 @@
           "net",
           "record_date",
           "quantity",
-          "rate"
+          "rate",
+          "wallet_id"
         ],
         "title": "IncomeOut",
         "type": "object"
@@ -1553,6 +1721,37 @@
         "title": "MonthlyIncomeOut",
         "type": "object"
       },
+      "MoveIn": {
+        "properties": {
+          "ids": {
+            "description": "Operations to move, all or none",
+            "items": {
+              "type": "integer"
+            },
+            "minItems": 1,
+            "title": "Ids",
+            "type": "array"
+          },
+          "wallet_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where to; null for Geral",
+            "title": "Wallet Id"
+          }
+        },
+        "required": [
+          "ids",
+          "wallet_id"
+        ],
+        "title": "MoveIn",
+        "type": "object"
+      },
       "OpType": {
         "enum": [
           "BUY",
@@ -1630,6 +1829,18 @@
             "minLength": 1,
             "title": "Ticker",
             "type": "string"
+          },
+          "wallet_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Goal wallet; null for Geral. When editing, leaving it out keeps the wallet",
+            "title": "Wallet Id"
           }
         },
         "required": [
@@ -1671,6 +1882,18 @@
           "ticker": {
             "title": "Ticker",
             "type": "string"
+          },
+          "wallet_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Goal wallet; null for Geral",
+            "title": "Wallet Id"
           }
         },
         "required": [
@@ -1680,7 +1903,8 @@
           "date",
           "quantity",
           "price",
-          "fees"
+          "fees",
+          "wallet_id"
         ],
         "title": "OperationOut",
         "type": "object"
@@ -3115,6 +3339,197 @@
         ],
         "title": "VariableIncomeMonthOut",
         "type": "object"
+      },
+      "WalletIn": {
+        "properties": {
+          "goal_amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "With goal_month, or both null for no goal",
+            "examples": [
+              "100000"
+            ],
+            "title": "Goal Amount"
+          },
+          "goal_month": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Any day of the goal's month; stored as the 1st",
+            "title": "Goal Month"
+          },
+          "name": {
+            "examples": [
+              "Aposentadoria"
+            ],
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "WalletIn",
+        "type": "object"
+      },
+      "WalletOut": {
+        "properties": {
+          "current": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Open positions at the quote plus active fixed income, net; null while a quote or a fixed income value is unknown",
+            "title": "Current"
+          },
+          "goal_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Goal Amount"
+          },
+          "goal_month": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "First day of the goal's month",
+            "title": "Goal Month"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "left": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What is missing to the goal, never below 0",
+            "title": "Left"
+          },
+          "months_left": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Months until the goal month, both counted; 0 once it has passed",
+            "title": "Months Left"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "past_deadline": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The goal month has passed, not reached",
+            "title": "Past Deadline"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "current / goal, %; may pass 100",
+            "title": "Progress"
+          },
+          "reached": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reached"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "goal_amount",
+          "goal_month",
+          "current",
+          "left",
+          "progress",
+          "months_left",
+          "reached",
+          "past_deadline"
+        ],
+        "title": "WalletOut",
+        "type": "object"
+      },
+      "WalletTargetIn": {
+        "properties": {
+          "wallet_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Where to; null for Geral",
+            "title": "Wallet Id"
+          }
+        },
+        "required": [
+          "wallet_id"
+        ],
+        "title": "WalletTargetIn",
+        "type": "object"
       }
     }
   },
@@ -3509,6 +3924,26 @@
       "get": {
         "description": "Each investment valued at its last day (today, redemption or maturity).",
         "operationId": "get_fixed_income_api_fixed_income_get",
+        "parameters": [
+          {
+            "description": "Only this goal wallet; absent for everything",
+            "in": "query",
+            "name": "wallet",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this goal wallet; absent for everything",
+              "title": "Wallet"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -3523,6 +3958,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Get Fixed Income",
@@ -3552,6 +3997,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Wallet not found"
           },
           "422": {
             "content": {
@@ -3615,7 +4070,7 @@
         ]
       },
       "put": {
-        "description": "Edit an investment. Its redemption and withdrawals stay, and must still fit.",
+        "description": "Edit an investment. Its redemption and withdrawals stay, and must still fit.\n\nIts wallet stays too: `PUT /fixed-income/{id}/wallet` moves it.",
         "operationId": "update_fixed_income_api_fixed_income__investment_id__put",
         "parameters": [
           {
@@ -3926,6 +4381,69 @@
         ]
       }
     },
+    "/api/fixed-income/{investment_id}/wallet": {
+      "put": {
+        "description": "Move an investment to another wallet (or Geral). Always allowed.",
+        "operationId": "move_fixed_income_api_fixed_income__investment_id__wallet_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "investment_id",
+            "required": true,
+            "schema": {
+              "title": "Investment Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WalletTargetIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FixedIncomeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Investment or wallet not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Move Fixed Income",
+        "tags": [
+          "fixed income"
+        ]
+      }
+    },
     "/api/health": {
       "get": {
         "operationId": "health_api_health_get",
@@ -3953,8 +4471,28 @@
     },
     "/api/imports/b3": {
       "post": {
-        "description": "Add the statement's new trades, all in one transaction.\n\nDuplicates are left out and rejected tickers are not imported. The\nfile is sent again instead of reusing the preview: the server keeps\nno state between the two calls.",
+        "description": "Add the statement's new trades to `wallet` (or Geral), all in one transaction.\n\nDuplicates (looked for in every wallet) and conflicts are left out, and\nrejected tickers are not imported. The\nfile is sent again instead of reusing the preview: the server keeps\nno state between the two calls.",
         "operationId": "import_b3_api_imports_b3_post",
+        "parameters": [
+          {
+            "description": "Goal wallet the rows go to; absent for Geral",
+            "in": "query",
+            "name": "wallet",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Goal wallet the rows go to; absent for Geral",
+              "title": "Wallet"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
@@ -3976,6 +4514,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Wallet not found"
           },
           "413": {
             "content": {
@@ -4006,8 +4554,28 @@
     },
     "/api/imports/b3/preview": {
       "post": {
-        "description": "What importing the statement would add. Nothing is saved.",
+        "description": "What importing the statement into `wallet` (or Geral) would add. Nothing is saved.",
         "operationId": "preview_b3_import_api_imports_b3_preview_post",
+        "parameters": [
+          {
+            "description": "Goal wallet the rows go to; absent for Geral",
+            "in": "query",
+            "name": "wallet",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Goal wallet the rows go to; absent for Geral",
+              "title": "Wallet"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": {
@@ -4029,6 +4597,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Wallet not found"
           },
           "413": {
             "content": {
@@ -4097,6 +4675,24 @@
               "description": "Filter by payment year",
               "title": "Year"
             }
+          },
+          {
+            "description": "Only this goal wallet; absent for everything",
+            "in": "query",
+            "name": "wallet",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this goal wallet; absent for everything",
+              "title": "Wallet"
+            }
           }
         ],
         "responses": {
@@ -4153,6 +4749,16 @@
             },
             "description": "Successful Response"
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Wallet not found"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -4161,7 +4767,7 @@
                 }
               }
             },
-            "description": "Invalid data, or ticker not bought by then"
+            "description": "Invalid data, or ticker not bought by then in that wallet"
           }
         },
         "summary": "Create Income",
@@ -4191,6 +4797,24 @@
               ],
               "description": "Only this year",
               "title": "Year"
+            }
+          },
+          {
+            "description": "Only this goal wallet; absent for everything",
+            "in": "query",
+            "name": "wallet",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this goal wallet; absent for everything",
+              "title": "Wallet"
             }
           }
         ],
@@ -4271,6 +4895,62 @@
         ]
       }
     },
+    "/api/income/{income_id}/wallet": {
+      "put": {
+        "description": "Move a manual entry to another wallet (or Geral).",
+        "operationId": "move_income_api_income__income_id__wallet_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "income_id",
+            "required": true,
+            "schema": {
+              "title": "Income Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WalletTargetIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Income or wallet not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "That wallet hadn't bought the ticker by then"
+          }
+        },
+        "summary": "Move Income",
+        "tags": [
+          "income"
+        ]
+      }
+    },
     "/api/operations": {
       "get": {
         "operationId": "list_operations_api_operations_get",
@@ -4291,6 +4971,24 @@
               ],
               "description": "Filter by ticker",
               "title": "Ticker"
+            }
+          },
+          {
+            "description": "Only this goal wallet; absent for everything",
+            "in": "query",
+            "name": "wallet",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this goal wallet; absent for everything",
+              "title": "Wallet"
             }
           }
         ],
@@ -4348,6 +5046,16 @@
             },
             "description": "Successful Response"
           },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Wallet not found"
+          },
           "422": {
             "content": {
               "application/json": {
@@ -4356,10 +5064,55 @@
                 }
               }
             },
-            "description": "Invalid data, or selling more than owned"
+            "description": "Invalid data, or selling more than the wallet (or Geral) owns"
           }
         },
         "summary": "Create Operation",
+        "tags": [
+          "operations"
+        ]
+      }
+    },
+    "/api/operations/move": {
+      "post": {
+        "description": "Move operations to a wallet (or Geral), all or none.\n\nA ticker's manual income goes along when all its operations in the\nwallet they leave are moved.",
+        "operationId": "move_operations_api_operations_move_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Operation or wallet not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Would leave a sale, or income, without shares in some wallet"
+          }
+        },
+        "summary": "Move Operations",
         "tags": [
           "operations"
         ]
@@ -4420,7 +5173,7 @@
         ]
       },
       "put": {
-        "description": "Replace every field of an operation, e.g. to add the fees of an\nimported trade. Same body as creating one; the id stays the same.",
+        "description": "Replace every field of an operation, e.g. to add the fees of an\nimported trade. Same body as creating one; the id stays the same.\n\n`wallet_id` moves it only when sent (null moves it to Geral); left\nout, the operation stays in its wallet.",
         "operationId": "update_operation_api_operations__operation_id__put",
         "parameters": [
           {
@@ -4462,7 +5215,7 @@
                 }
               }
             },
-            "description": "Operation not found"
+            "description": "Operation or wallet not found"
           },
           "409": {
             "content": {
@@ -4493,7 +5246,7 @@
     },
     "/api/performance": {
       "get": {
-        "description": "Time-weighted return since the first trade, against CDI and Ibovespa.\n\nAnswers right away with the history already stored. If something is\nmissing, it is downloaded in the background and `syncing` is true.\nWith a period, every series starts at 0% on the close before it.",
+        "description": "Time-weighted return since the first trade, against CDI and Ibovespa.\n\nAnswers right away with the history already stored. If something is\nmissing, it is downloaded in the background and `syncing` is true.\nWith a period, every series starts at 0% on the close before it.\nWith `wallet`, only that wallet's operations, income and fixed income.",
         "operationId": "performance_api_performance_get",
         "parameters": [
           {
@@ -4505,6 +5258,24 @@
               "$ref": "#/components/schemas/Period",
               "default": "ALL",
               "description": "Only the last month, 6 months, year, or everything"
+            }
+          },
+          {
+            "description": "Only this goal wallet; absent for everything",
+            "in": "query",
+            "name": "wallet",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this goal wallet; absent for everything",
+              "title": "Wallet"
             }
           }
         ],
@@ -4538,7 +5309,28 @@
     },
     "/api/portfolio": {
       "get": {
+        "description": "Positions valued at the current quote, and the totals; one wallet's with `wallet`.\n\nAverage price and realized profit in a wallet come from its own\noperations: a management view, not the tax's average.",
         "operationId": "get_portfolio_api_portfolio_get",
+        "parameters": [
+          {
+            "description": "Only this goal wallet; absent for everything",
+            "in": "query",
+            "name": "wallet",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this goal wallet; absent for everything",
+              "title": "Wallet"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -4549,6 +5341,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Get Portfolio",
@@ -4630,8 +5432,28 @@
     },
     "/api/stock-events": {
       "get": {
-        "description": "Splits, reverse splits and bonus shares that changed one of your positions.",
+        "description": "Splits, reverse splits and bonus shares that changed one of your positions.\n\nWith `wallet`, the quantities are that wallet's share of the event.",
         "operationId": "list_stock_events_api_stock_events_get",
+        "parameters": [
+          {
+            "description": "Only this goal wallet; absent for everything",
+            "in": "query",
+            "name": "wallet",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this goal wallet; absent for everything",
+              "title": "Wallet"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -4646,6 +5468,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "List Stock Events",
@@ -5256,6 +6088,199 @@
         "summary": "Tax Month Detail",
         "tags": [
           "tax"
+        ]
+      }
+    },
+    "/api/wallets": {
+      "get": {
+        "description": "Every wallet in creation order, each with what it is worth today.",
+        "operationId": "list_wallets_api_wallets_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/WalletOut"
+                  },
+                  "title": "Response List Wallets Api Wallets Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Wallets",
+        "tags": [
+          "wallets"
+        ]
+      },
+      "post": {
+        "description": "A new, empty wallet. A goal has both an amount and a month, or neither.",
+        "operationId": "create_wallet_api_wallets_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WalletIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WalletOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Another wallet (or Geral) has that name"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid name, or a goal missing its amount or month"
+          }
+        },
+        "summary": "Create Wallet",
+        "tags": [
+          "wallets"
+        ]
+      }
+    },
+    "/api/wallets/{wallet_id}": {
+      "delete": {
+        "description": "Delete a wallet; everything in it moves to Geral.",
+        "operationId": "delete_wallet_api_wallets__wallet_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "wallet_id",
+            "required": true,
+            "schema": {
+              "title": "Wallet Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Wallet not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Merging into Geral would break a position"
+          }
+        },
+        "summary": "Delete Wallet",
+        "tags": [
+          "wallets"
+        ]
+      },
+      "put": {
+        "description": "Replace the name and the goal; a goal left out is cleared.",
+        "operationId": "update_wallet_api_wallets__wallet_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "wallet_id",
+            "required": true,
+            "schema": {
+              "title": "Wallet Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WalletIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WalletOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Wallet not found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Another wallet (or Geral) has that name"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid name, or a goal missing its amount or month"
+          }
+        },
+        "summary": "Update Wallet",
+        "tags": [
+          "wallets"
         ]
       }
     }

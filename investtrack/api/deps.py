@@ -1,5 +1,5 @@
 """FastAPI dependencies: the database session, the logged-in user, the
-data sources and the uploaded statement.
+data sources, the selected wallet and the uploaded statement.
 
 The sources live on `app.state` (set up in `create_app`), so tests can hand
 the app fakes and every route still asks for them the same way.
@@ -9,15 +9,17 @@ from collections.abc import Iterator
 from datetime import date
 from typing import Annotated
 
-from fastapi import Depends, HTTPException, Request, status
+from fastapi import Depends, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
 
+from investtrack.api.errors import api_error
 from investtrack.sources.b3_statement import MAX_FILE_SIZE
 from investtrack.storage.events import EventSource
 from investtrack.storage.issuers import IssuerSource
 from investtrack.storage.market_data import MarketDataSource
 from investtrack.storage.models import User
 from investtrack.storage.prices import PriceProvider
+from investtrack.storage.wallets import WalletNotFoundError, get_wallet
 
 # The session travels in a cookie the page's JavaScript can't read
 # (HttpOnly), so an injected script can't steal it. SameSite=Strict keeps the
@@ -105,3 +107,43 @@ PricesDep = Annotated[PriceProvider, Depends(get_price_provider)]
 EventsDep = Annotated[EventSource, Depends(get_events)]
 IssuersDep = Annotated[IssuerSource, Depends(get_issuers)]
 TodayDep = Annotated[date, Depends(get_today)]
+
+
+def check_wallet(session: Session, user_id: int, wallet_id: int | None) -> int | None:
+    """`wallet_id` if it is one of the user's wallets (None, Geral, always is).
+
+    Another user's wallet is 404 like a missing one: ids reveal nothing.
+    """
+    if wallet_id is not None:
+        try:
+            get_wallet(session, user_id, wallet_id)
+        except WalletNotFoundError as e:
+            raise api_error(404, "WALLET_NOT_FOUND", e) from e
+    return wallet_id
+
+
+def selected_wallet(
+    session: SessionDep,
+    user: UserDep,
+    wallet: Annotated[
+        int | None, Query(description="Only this goal wallet; absent for everything")
+    ] = None,
+) -> int | None:
+    return check_wallet(session, user.id, wallet)
+
+
+WalletDep = Annotated[int | None, Depends(selected_wallet)]
+
+
+def target_wallet(
+    session: SessionDep,
+    user: UserDep,
+    wallet: Annotated[
+        int | None, Query(description="Goal wallet the rows go to; absent for Geral")
+    ] = None,
+) -> int | None:
+    """The same parameter as WalletDep, where it names where rows are written."""
+    return check_wallet(session, user.id, wallet)
+
+
+TargetWalletDep = Annotated[int | None, Depends(target_wallet)]

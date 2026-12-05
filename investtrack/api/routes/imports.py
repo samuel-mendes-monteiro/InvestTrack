@@ -3,7 +3,14 @@
 from fastapi import APIRouter
 from sqlalchemy.orm import Session
 
-from investtrack.api.deps import XLSX, EventsDep, SessionDep, StatementDep, UserDep
+from investtrack.api.deps import (
+    XLSX,
+    EventsDep,
+    SessionDep,
+    StatementDep,
+    TargetWalletDep,
+    UserDep,
+)
 from investtrack.api.errors import api_error
 from investtrack.api.schemas import ErrorOut, ImportOut, ImportRowOut, SkippedRowOut
 from investtrack.sources.b3_statement import StatementError, read_statement
@@ -20,13 +27,19 @@ STATEMENT_BODY = {
     }
 }
 IMPORT_ERRORS = {
+    404: {"model": ErrorOut, "description": "Wallet not found"},
     413: {"model": ErrorOut, "description": "File larger than 5 MB"},
     422: {"model": ErrorOut, "description": "Not a B3 trade statement"},
 }
 
 
 def statement_result(
-    session: Session, user: User, events: EventSource, data: bytes, save: bool
+    session: Session,
+    user: User,
+    events: EventSource,
+    data: bytes,
+    bucket: int | None,
+    save: bool,
 ) -> ImportOut:
     # (user comes first in the endpoints: FastAPI resolves dependencies in
     # parameter order, so an anonymous upload is refused before being read)
@@ -35,7 +48,7 @@ def statement_result(
     except StatementError as e:
         raise api_error(422, "INVALID_STATEMENT", e) from e
     action = repository.import_statement if save else repository.plan_statement_import
-    plan = action(session, user.id, rows, events)
+    plan = action(session, user.id, rows, events, bucket=bucket)
 
     def out(p) -> ImportRowOut:
         status = "IMPORTED" if save and p.status == "NEW" else str(p.status)
@@ -69,20 +82,29 @@ def statement_result(
 
 @router.post("/b3/preview", openapi_extra=STATEMENT_BODY, responses=IMPORT_ERRORS)
 def preview_b3_import(
-    user: UserDep, data: StatementDep, session: SessionDep, events: EventsDep
+    user: UserDep,
+    data: StatementDep,
+    session: SessionDep,
+    events: EventsDep,
+    wallet: TargetWalletDep,
 ) -> ImportOut:
-    """What importing the statement would add. Nothing is saved."""
-    return statement_result(session, user, events, data, save=False)
+    """What importing the statement into `wallet` (or Geral) would add. Nothing is saved."""
+    return statement_result(session, user, events, data, wallet, save=False)
 
 
 @router.post("/b3", openapi_extra=STATEMENT_BODY, responses=IMPORT_ERRORS)
 def import_b3(
-    user: UserDep, data: StatementDep, session: SessionDep, events: EventsDep
+    user: UserDep,
+    data: StatementDep,
+    session: SessionDep,
+    events: EventsDep,
+    wallet: TargetWalletDep,
 ) -> ImportOut:
-    """Add the statement's new trades, all in one transaction.
+    """Add the statement's new trades to `wallet` (or Geral), all in one transaction.
 
-    Duplicates are left out and rejected tickers are not imported. The
+    Duplicates (looked for in every wallet) and conflicts are left out, and
+    rejected tickers are not imported. The
     file is sent again instead of reusing the preview: the server keeps
     no state between the two calls.
     """
-    return statement_result(session, user, events, data, save=True)
+    return statement_result(session, user, events, data, wallet, save=True)

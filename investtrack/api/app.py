@@ -24,6 +24,7 @@ from investtrack.api.routes import (
     performance,
     portfolio,
     tax,
+    wallets,
 )
 from investtrack.api.web import serve_web
 from investtrack.auth import Auth
@@ -39,6 +40,7 @@ from investtrack.storage.prices import CachedPriceProvider, PriceProvider
 # In the order they appear in the OpenAPI schema (and the generated types).
 ROUTERS = [
     auth.router,
+    wallets.router,
     operations.router,
     income.router,
     declaration.router,  # before tax: /tax/{year}/{month} would take its path

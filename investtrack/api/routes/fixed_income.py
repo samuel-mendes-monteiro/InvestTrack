@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, BackgroundTasks, status
 
-from investtrack.api.deps import MarketDep, SessionDep, UserDep
+from investtrack.api.deps import MarketDep, SessionDep, UserDep, WalletDep, check_wallet
 from investtrack.api.errors import api_error
 from investtrack.api.schemas import (
     ErrorOut,
@@ -11,6 +11,7 @@ from investtrack.api.schemas import (
     IssuerCnpjIn,
     PartialRedemptionIn,
     RedeemIn,
+    WalletTargetIn,
 )
 from investtrack.api.views import (
     business_days,
@@ -28,6 +29,10 @@ router = APIRouter(prefix="/fixed-income", tags=["fixed income"])
 NOT_FOUND = {404: {"model": ErrorOut, "description": "Not found"}}
 
 
+def to_domain(payload: FixedIncomeCreate) -> FixedIncome:
+    return FixedIncome(**payload.model_dump(exclude={"wallet_id"}))
+
+
 def valued(record: FixedIncomeRecord, market: MarketDataSource) -> FixedIncomeOut:
     """A stored investment, valued with the market data from its start."""
     days, cdi, ipca = business_days(market, record.start)
@@ -37,7 +42,10 @@ def valued(record: FixedIncomeRecord, market: MarketDataSource) -> FixedIncomeOu
 @router.post(
     "",
     status_code=status.HTTP_201_CREATED,
-    responses={422: {"model": ErrorOut, "description": "Invalid data"}},
+    responses={
+        404: {"model": ErrorOut, "description": "Wallet not found"},
+        422: {"model": ErrorOut, "description": "Invalid data"},
+    },
 )
 def create_fixed_income(
     payload: FixedIncomeCreate,
@@ -46,11 +54,12 @@ def create_fixed_income(
     market: MarketDep,
     background: BackgroundTasks,
 ) -> FixedIncomeOut:
+    bucket = check_wallet(session, user.id, payload.wallet_id)
     try:
-        investment = FixedIncome(**payload.model_dump())
+        investment = to_domain(payload)
     except ValueError as e:
         raise api_error(422, "INVALID_FIXED_INCOME", e) from e
-    record = repository.add_fixed_income(session, user.id, investment)
+    record = repository.add_fixed_income(session, user.id, investment, bucket=bucket)
     sync_market_data(market, investment.start, background)
     days, cdi, ipca = business_days(market, investment.start)
     return fixed_income_out(record, investment, days, cdi, ipca)
@@ -74,9 +83,12 @@ def update_fixed_income(
     market: MarketDep,
     background: BackgroundTasks,
 ) -> FixedIncomeOut:
-    """Edit an investment. Its redemption and withdrawals stay, and must still fit."""
+    """Edit an investment. Its redemption and withdrawals stay, and must still fit.
+
+    Its wallet stays too: `PUT /fixed-income/{id}/wallet` moves it.
+    """
     try:
-        edited = FixedIncome(**payload.model_dump())
+        edited = to_domain(payload)
         days, cdi, ipca = business_days(market, edited.start)
         record = repository.update_fixed_income(
             session, user.id, investment_id, edited, days, cdi, ipca
@@ -93,10 +105,14 @@ def update_fixed_income(
 
 @router.get("")
 def get_fixed_income(
-    session: SessionDep, user: UserDep, market: MarketDep, background: BackgroundTasks
+    session: SessionDep,
+    user: UserDep,
+    market: MarketDep,
+    background: BackgroundTasks,
+    wallet: WalletDep,
 ) -> list[FixedIncomeOut]:
     """Each investment valued at its last day (today, redemption or maturity)."""
-    return list_fixed_income(session, user.id, market, background)
+    return list_fixed_income(session, user.id, market, background, wallet_id=wallet)
 
 
 @router.put(
@@ -135,6 +151,26 @@ def set_issuer_cnpj(
         raise api_error(404, "FIXED_INCOME_NOT_FOUND", e) from e
     except ValueError as e:
         raise api_error(422, "INVALID_CNPJ", e) from e
+    return valued(repository.get_fixed_income(session, user.id, investment_id), market)
+
+
+@router.put(
+    "/{investment_id}/wallet",
+    responses={404: {"model": ErrorOut, "description": "Investment or wallet not found"}},
+)
+def move_fixed_income(
+    investment_id: int,
+    payload: WalletTargetIn,
+    session: SessionDep,
+    user: UserDep,
+    market: MarketDep,
+) -> FixedIncomeOut:
+    """Move an investment to another wallet (or Geral). Always allowed."""
+    bucket = check_wallet(session, user.id, payload.wallet_id)
+    try:
+        repository.move_fixed_income(session, user.id, investment_id, bucket)
+    except repository.FixedIncomeNotFoundError as e:
+        raise api_error(404, "FIXED_INCOME_NOT_FOUND", e) from e
     return valued(repository.get_fixed_income(session, user.id, investment_id), market)
 
 

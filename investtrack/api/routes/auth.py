@@ -21,6 +21,7 @@ from investtrack.api.schemas import (
     ExportIncome,
     ExportPartialRedemption,
     ExportTaxSettings,
+    ExportWallet,
     PasswordChange,
     PasswordReset,
     PasswordResetRequest,
@@ -38,6 +39,7 @@ from investtrack.auth import (
 )
 from investtrack.sources.email import Email, EmailUnavailableError, Mailer
 from investtrack.storage import repository
+from investtrack.storage.wallets import list_wallets
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 logger = logging.getLogger(__name__)
@@ -131,6 +133,10 @@ def export(session: SessionDep, user: UserDep, response: Response) -> DataExport
     return DataExport(
         exported_at=now,
         account=user_out(user),
+        wallets=[
+            ExportWallet(id=w.id, name=w.name, goal_amount=w.goal_amount, goal_month=w.goal_date)
+            for w in list_wallets(session, user.id)
+        ],
         operations=[operation_out(r) for r in repository.list_operations(session, user.id)],
         incomes=[
             ExportIncome(
@@ -139,6 +145,7 @@ def export(session: SessionDep, user: UserDep, response: Response) -> DataExport
                 date=r.date,
                 amount=r.amount,
                 tax=r.tax,
+                wallet_id=r.wallet_id,
             )
             for r in repository.list_incomes(session, user.id)
         ],
@@ -157,6 +164,7 @@ def export(session: SessionDep, user: UserDep, response: Response) -> DataExport
                     ExportPartialRedemption(date=w.date, gross=w.gross)
                     for w in r.partial_redemptions
                 ],
+                wallet_id=r.wallet_id,
             )
             for r in repository.list_fixed_income(session, user.id)
         ],

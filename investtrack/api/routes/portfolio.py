@@ -8,10 +8,17 @@ from typing import Annotated
 from fastapi import APIRouter, BackgroundTasks, Query
 from fastapi import Path as PathParam
 
-from investtrack.api.deps import EventsDep, MarketDep, PricesDep, SessionDep, UserDep
+from investtrack.api.deps import (
+    EventsDep,
+    MarketDep,
+    PricesDep,
+    SessionDep,
+    UserDep,
+    WalletDep,
+)
 from investtrack.api.errors import api_error
 from investtrack.api.schemas import ErrorOut, PortfolioOut, PortfolioTotals, PositionOut, PriceOut
-from investtrack.api.views import all_incomes, list_fixed_income, received
+from investtrack.api.views import active_net, all_incomes, list_fixed_income, received
 from investtrack.core.income import net_income_by_ticker
 from investtrack.core.portfolio import value_position
 from investtrack.storage import repository
@@ -63,16 +70,22 @@ def get_portfolio(
     events: EventsDep,
     market: MarketDep,
     background: BackgroundTasks,
+    wallet: WalletDep,
 ) -> PortfolioOut:
+    """Positions valued at the current quote, and the totals; one wallet's with `wallet`.
+
+    Average price and realized profit in a wallet come from its own
+    operations: a management view, not the tax's average.
+    """
     positions: list[PositionOut] = []
     total_invested = Decimal("0")
     total_value: Decimal | None = Decimal("0")
     total_realized = Decimal("0")
-    incomes = all_incomes(session, user.id, events)
+    incomes = all_incomes(session, user.id, events, wallet_id=wallet)
     income = net_income_by_ticker(received(incomes))
     pending = sum((i.net for _, i in incomes if i.date > date.today()), Decimal("0"))
 
-    for pos in repository.get_portfolio(session, user.id, events).values():
+    for pos in repository.get_portfolio(session, user.id, events, wallet_id=wallet).values():
         total_realized += pos.realized_profit
         invested = pos.quantity * pos.avg_price
         total_invested += invested
@@ -106,16 +119,12 @@ def get_portfolio(
             )
         )
 
-    # Fixed income from the CDI history. While a value is unknown (the history
-    # is still downloading), the total is unknown too: leaving that investment
-    # out would show a smaller net worth as if it were right.
-    investments = list_fixed_income(session, user.id, market, background)
-    active = [f for f in investments if f.status == "ACTIVE"]
-    unknown = any(f.net is None for f in active)
-    fixed_income = None if unknown else sum((f.net for f in active), Decimal("0"))
+    # Fixed income from the CDI history; unknown while some value is.
+    investments = list_fixed_income(session, user.id, market, background, wallet_id=wallet)
+    fixed_income = active_net(investments)
     # The screen asks again while this is true, instead of keeping old numbers until a reload.
     start = min((f.start for f in investments), default=None)
-    syncing = unknown or (
+    syncing = fixed_income is None or (
         start is not None and (market.syncing or not market.is_synced(start, prices=False))
     )
 

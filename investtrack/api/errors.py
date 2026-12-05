@@ -3,6 +3,7 @@
 from fastapi import HTTPException
 
 from investtrack.auth import TooManyAttemptsError
+from investtrack.core.buckets import BucketPositionError
 from investtrack.core.fixed_income import RedemptionTooLargeError
 from investtrack.core.income import IncomeWithoutPositionError
 from investtrack.core.portfolio import InsufficientPositionError
@@ -22,6 +23,12 @@ def api_error(status_code: int, code: str, error: Exception) -> HTTPException:
             "available": str(error.available),
             "requested": str(error.requested),
         }
+        if isinstance(error, BucketPositionError):
+            # Where the shares are, so the message can say "60 are in Aposentadoria".
+            detail["elsewhere"] = [
+                {"wallet_id": bucket, "quantity": str(quantity)}
+                for bucket, quantity in error.elsewhere.items()
+            ]
     elif isinstance(error, IncomeWithoutPositionError):
         detail |= {
             "ticker": error.ticker,

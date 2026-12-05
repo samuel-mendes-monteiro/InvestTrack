@@ -7,7 +7,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Query
 
-from investtrack.api.deps import EventsDep, MarketDep, SessionDep, UserDep
+from investtrack.api.deps import EventsDep, MarketDep, SessionDep, UserDep, WalletDep
 from investtrack.api.schemas import PerformanceOut, PerformancePoint
 from investtrack.api.views import all_incomes, business_days, received
 from investtrack.core.fixed_income import daily_net_values, daily_series, money_in
@@ -47,6 +47,7 @@ def performance(
     events: EventsDep,
     market: MarketDep,
     background: BackgroundTasks,
+    wallet: WalletDep,
     period: Annotated[
         Period, Query(description="Only the last month, 6 months, year, or everything")
     ] = Period.ALL,
@@ -56,10 +57,14 @@ def performance(
     Answers right away with the history already stored. If something is
     missing, it is downloaded in the background and `syncing` is true.
     With a period, every series starts at 0% on the close before it.
+    With `wallet`, only that wallet's operations, income and fixed income.
     """
-    operations, stock = repository.operations_and_stock_events(session, user.id, events)
+    operations, stock = repository.operations_and_stock_events(
+        session, user.id, events, wallet_id=wallet
+    )
     investments = [
-        repository.fixed_income_to_domain(r) for r in repository.list_fixed_income(session, user.id)
+        repository.fixed_income_to_domain(r)
+        for r in repository.list_fixed_income(session, user.id, wallet_id=wallet)
     ]
     if not operations and not investments:
         return empty(syncing=False)
@@ -78,7 +83,11 @@ def performance(
         for d in set(ibov) | {d for by_day in closes.values() for d in by_day}
         if start <= d <= last_day
     )
-    incomes = [i for i in received(all_incomes(session, user.id, events)) if i.date <= last_day]
+    incomes = [
+        i
+        for i in received(all_incomes(session, user.id, events, wallet_id=wallet))
+        if i.date <= last_day
+    ]
     fi_days = business_days(market, start)
     fi_values, fi_flows = daily_series(investments, *fi_days)
     fi_net = daily_net_values(investments, *fi_days)

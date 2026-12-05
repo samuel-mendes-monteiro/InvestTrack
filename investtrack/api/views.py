@@ -1,8 +1,12 @@
 """What more than one route needs: domain objects turned into response
-schemas, and the reads shared by several pages (income, fixed income).
+schemas, and the reads shared by several pages (income, fixed income,
+what a portfolio is worth now).
+
+`wallet_id` scopes a read to one goal wallet; None is everything.
 """
 
 from datetime import date, timedelta
+from decimal import Decimal
 
 from fastapi import BackgroundTasks
 from sqlalchemy.orm import Session
@@ -17,10 +21,12 @@ from investtrack.api.schemas import (
 from investtrack.auth import as_utc
 from investtrack.core.fixed_income import FixedIncome, is_estimated, partial_valuations, value_on
 from investtrack.core.income import Income
+from investtrack.core.portfolio import value_position
 from investtrack.storage import repository
 from investtrack.storage.events import EventSource
 from investtrack.storage.market_data import CDI, IBOV, IPCA, IPCA_SINCE, MarketDataSource
-from investtrack.storage.models import OperationRecord, User
+from investtrack.storage.models import IncomeRecord, OperationRecord, User
+from investtrack.storage.prices import PriceProvider
 
 # --- conversions -------------------------------------------------------------
 
@@ -39,12 +45,14 @@ def operation_out(record: OperationRecord) -> OperationOut:
         quantity=record.quantity,
         price=record.price,
         fees=record.fees,
+        wallet_id=record.wallet_id,
     )
 
 
-def income_out(income_id: int | None, income: Income) -> IncomeOut:
+def income_out(record: IncomeRecord | None, income: Income) -> IncomeOut:
+    """`record` is the manual entry; None for income computed from B3's events."""
     return IncomeOut(
-        id=income_id,
+        id=record.id if record else None,
         source=income.source,
         ticker=income.ticker,
         income_type=income.income_type,
@@ -56,6 +64,7 @@ def income_out(income_id: int | None, income: Income) -> IncomeOut:
         record_date=income.record_date,
         quantity=income.quantity,
         rate=income.rate,
+        wallet_id=record.wallet_id if record else None,
     )
 
 
@@ -106,6 +115,7 @@ def fixed_income_out(
         net=valuation.net if valuation else None,
         gross_return=valuation.gross_return if valuation else None,
         issuer_cnpj=record.issuer_cnpj,
+        wallet_id=record.wallet_id,
     )
 
 
@@ -113,17 +123,21 @@ def fixed_income_out(
 
 
 def all_incomes(
-    session: Session, user_id: int, events: EventSource
-) -> list[tuple[int | None, Income]]:
-    """Manual entries (with their id) and computed income, by payment date."""
+    session: Session, user_id: int, events: EventSource, *, wallet_id: int | None = None
+) -> list[tuple[IncomeRecord | None, Income]]:
+    """Manual entries (with their record) and computed income, by payment date."""
     manual = [
-        (r.id, repository.income_to_domain(r)) for r in repository.list_incomes(session, user_id)
+        (r, repository.income_to_domain(r))
+        for r in repository.list_incomes(session, user_id, wallet_id=wallet_id)
     ]
-    computed = [(None, i) for i in repository.computed_incomes(session, user_id, events)]
+    computed = [
+        (None, i)
+        for i in repository.computed_incomes(session, user_id, events, wallet_id=wallet_id)
+    ]
     return sorted(manual + computed, key=lambda pair: (pair[1].date, pair[1].ticker))
 
 
-def received(incomes: list[tuple[int | None, Income]]) -> list[Income]:
+def received(incomes: list[tuple[IncomeRecord | None, Income]]) -> list[Income]:
     today = date.today()
     return [i for _, i in incomes if i.date <= today]
 
@@ -159,9 +173,14 @@ def sync_market_data(market: MarketDataSource, start: date, background: Backgrou
 
 
 def list_fixed_income(
-    session: Session, user_id: int, market: MarketDataSource, background: BackgroundTasks
+    session: Session,
+    user_id: int,
+    market: MarketDataSource,
+    background: BackgroundTasks,
+    *,
+    wallet_id: int | None = None,
 ) -> list[FixedIncomeOut]:
-    records = repository.list_fixed_income(session, user_id)
+    records = repository.list_fixed_income(session, user_id, wallet_id=wallet_id)
     if not records:
         return []
     start = min(r.start for r in records)
@@ -170,3 +189,38 @@ def list_fixed_income(
     return [
         fixed_income_out(r, repository.fixed_income_to_domain(r), days, cdi, ipca) for r in records
     ]
+
+
+def active_net(investments: list[FixedIncomeOut]) -> Decimal | None:
+    """Net value of the fixed income still invested.
+
+    None while a value is unknown (the history is still downloading):
+    leaving that investment out would show a smaller net worth as if it
+    were right.
+    """
+    active = [f for f in investments if f.status == "ACTIVE"]
+    if any(f.net is None for f in active):
+        return None
+    return sum((f.net for f in active), Decimal("0"))
+
+
+def current_value(
+    session: Session,
+    user_id: int,
+    prices: PriceProvider,
+    events: EventSource,
+    market: MarketDataSource,
+    background: BackgroundTasks,
+    wallet_id: int | None,
+) -> Decimal | None:
+    """Open positions at the current quote plus active fixed income, net:
+    the net worth the Carteira shows. None if any of it is unknown."""
+    total = Decimal("0")
+    for pos in repository.get_portfolio(session, user_id, events, wallet_id=wallet_id).values():
+        if pos.quantity > 0:
+            quote = prices.get_quote(pos.ticker)
+            if quote is None:
+                return None
+            total += value_position(pos, quote.price).current_value
+    fixed = active_net(list_fixed_income(session, user_id, market, background, wallet_id=wallet_id))
+    return None if fixed is None else total + fixed

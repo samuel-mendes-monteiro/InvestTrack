@@ -164,6 +164,7 @@ def test_selling_more_than_owned_is_rejected(client):
         "ticker": "PETR4",
         "available": "100",
         "requested": "101",
+        "elsewhere": [],  # no other wallet holds any either
     }
     assert len(client.get("/operations").json()) == 1
 
