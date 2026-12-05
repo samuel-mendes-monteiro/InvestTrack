@@ -13,7 +13,15 @@ from datetime import date, timedelta
 
 # (month, day) holidays that fall on the same date every year.
 _FIXED_HOLIDAYS = {
-    (1, 1), (4, 21), (5, 1), (9, 7), (10, 12), (11, 2), (11, 15), (11, 20), (12, 25),
+    (1, 1),
+    (4, 21),
+    (5, 1),
+    (9, 7),
+    (10, 12),
+    (11, 2),
+    (11, 15),
+    (11, 20),
+    (12, 25),
 }
 
 

@@ -65,19 +65,37 @@
 def test_realized_sale_has_cost_at_average_price():
     [s] = realized_sales([buy(1, "100", "30"), buy(2, "100", "40"), sell(3, "50", "50", fees="5")])
     assert (s.quantity, s.sale_value, s.cost, s.fees, s.result) == (
-        Decimal("50"), Decimal("2500"), Decimal("1750"), Decimal("5"), Decimal("745"))
+        Decimal("50"),
+        Decimal("2500"),
+        Decimal("1750"),
+        Decimal("5"),
+        Decimal("745"),
+    )
+
 
 def test_realized_sales_add_up_to_realized_profit():
-    ops = [buy(1, "100", "30"), sell(2, "40", "35", fees="2"), buy(3, "10", "20"), sell(4, "70", "25")]
+    ops = [
+        buy(1, "100", "30"),
+        sell(2, "40", "35", fees="2"),
+        buy(3, "10", "20"),
+        sell(4, "70", "25"),
+    ]
     assert sum(s.result for s in realized_sales(ops)) == calculate_position(ops).realized_profit
+
 
 def test_realized_sale_after_split_uses_adjusted_cost():
     split = StockEvent("PETR4", StockEventType.SPLIT, date(2026, 1, 2), Decimal("2"))
     [s] = realized_sales([buy(1, "100", "30"), sell(3, "100", "20")], [split])
     assert (s.cost, s.result) == (Decimal("1500"), Decimal("500"))
 
+
 def test_realized_sales_of_several_tickers_are_in_date_order():
-    ops = [buy(1, "10", "10", ticker="VALE3"), buy(1, "10", "10"), sell(5, "10", "11"), sell(3, "10", "12", ticker="VALE3")]
+    ops = [
+        buy(1, "10", "10", ticker="VALE3"),
+        buy(1, "10", "10"),
+        sell(5, "10", "11"),
+        sell(3, "10", "12", ticker="VALE3"),
+    ]
     assert [(s.ticker, s.date.day) for s in realized_sales(ops)] == [("VALE3", 3), ("PETR4", 5)]
 ```
 
@@ -105,17 +123,36 @@ def test_realized_sales_of_several_tickers_are_in_date_order():
 - [ ] **Step 1: Write the failing tests**
 
 ```python
-@pytest.mark.parametrize("day", ["2026-01-01", "2026-02-16", "2026-02-17", "2026-04-03", "2026-04-21",
-                                 "2026-05-01", "2026-06-04", "2026-09-07", "2026-10-12", "2026-11-02",
-                                 "2026-11-15", "2026-11-20", "2026-12-25"])
+@pytest.mark.parametrize(
+    "day",
+    [
+        "2026-01-01",
+        "2026-02-16",
+        "2026-02-17",
+        "2026-04-03",
+        "2026-04-21",
+        "2026-05-01",
+        "2026-06-04",
+        "2026-09-07",
+        "2026-10-12",
+        "2026-11-02",
+        "2026-11-15",
+        "2026-11-20",
+        "2026-12-25",
+    ],
+)
 def test_national_bank_holidays_are_not_business_days(day):
     assert not is_business_day(date.fromisoformat(day))
+
 
 def test_weekend_is_not_a_business_day():
     assert not is_business_day(date(2026, 2, 28)) and is_business_day(date(2026, 2, 27))
 
-@pytest.mark.parametrize("month, due", [("2026-01-01", "2026-02-27"), ("2026-02-01", "2026-03-31"),
-                                       ("2026-12-01", "2027-01-29")])
+
+@pytest.mark.parametrize(
+    "month, due",
+    [("2026-01-01", "2026-02-27"), ("2026-02-01", "2026-03-31"), ("2026-12-01", "2027-01-29")],
+)
 def test_darf_is_due_on_the_last_business_day_of_the_next_month(month, due):
     assert darf_due_date(date.fromisoformat(month)) == date.fromisoformat(due)
 ```
