@@ -58,11 +58,9 @@ const STEPS = [
   { title: 'Acompanhe', text: 'Cotações, proventos e rentabilidade se atualizam sozinhos.' },
 ]
 
-// Only what the code guarantees: each line can be checked in the repository.
+// Only what the code guarantees.
 const TRUST = [
-  'Código aberto, licença MIT: qualquer pessoa pode ler como cada número é calculado.',
   'Cada conta vê só os próprios dados.',
-  'Senhas guardadas com Argon2, nunca em texto.',
   'Não vendemos seus dados nem recomendamos investimentos.',
 ]
 
@@ -160,7 +158,7 @@ export function LandingPage() {
       </main>
 
       <footer className="landing-footer muted">
-        InvestTrack · projeto de código aberto, licença MIT · <Link to="/privacidade">Privacidade e termos</Link>
+        InvestTrack · <Link to="/privacidade">Privacidade e termos</Link>
       </footer>
     </div>
   )

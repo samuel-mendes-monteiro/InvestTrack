@@ -22,3 +22,8 @@ test('shows no price and never promises day trade', () => {
   expect(screen.queryByText(/\/ano|por ano|por mês|\bplano\b|R\$\s?99/i)).not.toBeInTheDocument()
   expect(screen.queryByText(/day trade/i)).not.toBeInTheDocument()
 })
+
+test('does not talk about open source or how passwords are stored', () => {
+  renderWithApp(<LandingPage />)
+  expect(screen.queryByText(/código aberto|licença MIT|Argon2/i)).not.toBeInTheDocument()
+})
