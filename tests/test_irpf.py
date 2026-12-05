@@ -15,10 +15,13 @@ from investtrack.core.irpf import (
     IncomeLine,
     Line,
     asset_items,
+    exempt_stock_gains,
     fixed_income_items,
     income_lines,
     large_dividend_payers,
+    possibly_missing_income,
     redemptions,
+    variable_income,
 )
 from investtrack.core.portfolio import (
     AppliedStockEvent,
@@ -27,7 +30,7 @@ from investtrack.core.portfolio import (
     StockEvent,
     StockEventType,
 )
-from investtrack.core.tax import TaxClass
+from investtrack.core.tax import OpeningBalance, TaxClass, TaxMonth, monthly_tax
 
 YEAR = 2026
 END = date(2026, 12, 31)
@@ -357,6 +360,219 @@ def test_large_dividend_month_is_flagged():
         inc("PETR3", IncomeType.DIVIDEND, "2026-03-10", "30000"),
         inc("PETR4", IncomeType.DIVIDEND, "2026-03-20", "20000"),
     ]
-    assert large_dividend_payers(exactly, payer_of, YEAR) == []
+    assert large_dividend_payers(exactly, STOCKS, payer_of, YEAR) == []
     over = [*exactly, inc("PETR4", IncomeType.DIVIDEND, "2026-03-25", "0.01")]
-    assert large_dividend_payers(over, payer_of, YEAR) == [("33000167000101", d("2026-03-01"))]
+    assert large_dividend_payers(over, STOCKS, payer_of, YEAR) == [
+        ("33000167000101", d("2026-03-01"))
+    ]
+
+
+def test_large_dividend_ignores_non_share_tickers():
+    # Lei 15.270/2025 is about dividends from companies: a BDR's or ETF's
+    # "dividend" is a review item, not part of the R$ 50.000 sum.
+    classes = {**STOCKS, "AAPL34": TaxClass.BDR}
+    payer_of = {"PETR4": "33000167000101", "AAPL34": "33000167000101"}
+    incomes = [
+        inc("PETR4", IncomeType.DIVIDEND, "2026-03-10", "30000"),
+        inc("AAPL34", IncomeType.DIVIDEND, "2026-03-20", "30000"),
+    ]
+    assert large_dividend_payers(incomes, classes, payer_of, YEAR) == []
+
+
+def test_bonus_of_a_non_share_ticker_has_no_line():
+    fii = TaxClass.FII
+    event = StockEvent(
+        "HGLG11", StockEventType.BONUS, d("2026-04-30"), Decimal("1.1"), Decimal("10")
+    )
+    applied = AppliedStockEvent(event, Decimal("100"), Decimal("110"))
+    lines, review = lines_of([], {"HGLG11": fii}, bonuses=[applied])
+    assert lines == []
+    assert review == ["HGLG11"]
+
+
+def test_estimated_only_when_a_nonzero_value_is_an_estimate():
+    # IPCA CDB held on 31/12/2025 and redeemed on 05/01/2026. The IPCA of
+    # December 2025 is published, so the value before is exact; on 31/12/2026
+    # it is not, but the value there is zero, so nothing is estimated.
+    days = [d("2025-12-29"), d("2025-12-30"), d("2026-01-02"), d("2026-01-05")]
+    inv = FixedIncome(
+        "CDB IPCA",
+        Product.CDB,
+        Indexer.IPCA,
+        Decimal("5"),
+        d("2025-12-29"),
+        d("2027-12-29"),
+        Decimal("10000"),
+        redeemed_on=d("2026-01-05"),
+    )
+    ipca = {d("2025-12-01"): Decimal("0.5")}
+    [item] = fixed_income_items({1: inv}, YEAR, END, days, {}, ipca)
+    assert item.value_before > 0
+    assert item.value == 0
+    assert item.estimated is False
+    # Without the December IPCA the value before is an estimate.
+    [item] = fixed_income_items({1: inv}, YEAR, END, days, {}, {})
+    assert item.estimated is True
+
+
+# ---------------------------------------------------------------------------
+# Renda Variável rows: the program asks Comum and FII on separate screens.
+# Sources: IN RFB 1.585/2015 (arts. 59-60, IRRF 0.005%), Perguntas e Respostas
+# IRPF 2026 (Renda Variável; isenção de R$ 20.000 em ações).
+# ---------------------------------------------------------------------------
+
+VCLASSES = {
+    "PETR4": TaxClass.STOCK,
+    "VALE3": TaxClass.STOCK,
+    "HGLG11": TaxClass.FII,
+    "TAEE11": TaxClass.UNIT,
+    "IMAB11": TaxClass.FIXED_INCOME_ETF,
+}
+
+
+def tax_months(ops, opening=None, until=END) -> list[TaxMonth]:
+    return monthly_tax(ops, (), VCLASSES, opening, until)
+
+
+def row(rows, month: int):
+    return next(r for r in rows if r.month == date(YEAR, month, 1))
+
+
+def test_rows_take_results_from_monthly_tax():
+    # March: PETR4 200 x 100 -> 200 x 105 = +1,000 (sales 21,000: over the
+    # R$ 20,000 limit, so taxed); HGLG11 100 x 100 -> 100 x 98 = -200.
+    ops = [
+        b("PETR4", "2026-03-02", "200", "100"),
+        s("PETR4", "2026-03-10", "200", "105"),
+        b("HGLG11", "2026-03-02", "100", "100"),
+        s("HGLG11", "2026-03-10", "100", "98"),
+    ]
+    rows = variable_income(tax_months(ops), VCLASSES, {}, YEAR)
+    assert len(rows) == 12
+    mar = row(rows, 3)
+    assert mar.calculated
+    assert mar.comum_result == Decimal("1000")
+    assert mar.fii_result == Decimal("-200")
+
+
+def test_exempt_stock_gain_is_not_in_the_comum_result():
+    # Sales 2,000 (exempt): the gain of 1,000 goes to the exempt sheet instead.
+    ops = [b("PETR4", "2026-03-02", "100", "10"), s("PETR4", "2026-03-10", "100", "20")]
+    mar = row(variable_income(tax_months(ops), VCLASSES, {}, YEAR), 3)
+    assert mar.comum_result == Decimal("0")
+
+
+def test_irrf_split_by_sale_value():
+    # Same day: PETR4 sale 30,000 and HGLG11 sale 10,000 -> day total 40,000,
+    # IRRF 0.005% = 2.00. Comum 2.00 x 30,000 / 40,000 = 1.50; FII 0.50.
+    ops = [
+        b("PETR4", "2026-03-02", "300", "100"),
+        b("HGLG11", "2026-03-02", "100", "100"),
+        s("PETR4", "2026-03-10", "300", "100"),
+        s("HGLG11", "2026-03-10", "100", "100"),
+    ]
+    mar = row(variable_income(tax_months(ops), VCLASSES, {}, YEAR), 3)
+    assert (mar.comum_irrf, mar.fii_irrf) == (Decimal("1.50"), Decimal("0.50"))
+
+
+def test_irrf_split_ignores_fixed_income_etf_sales():
+    # The IMAB11 sale (20,000) is out of IRRF; only PETR4 30,000 is taxed:
+    # IRRF 1.50 goes entirely to Comum.
+    ops = [
+        b("PETR4", "2026-03-02", "300", "100"),
+        b("IMAB11", "2026-03-02", "200", "100"),
+        s("PETR4", "2026-03-10", "300", "100"),
+        s("IMAB11", "2026-03-10", "200", "100"),
+    ]
+    mar = row(variable_income(tax_months(ops), VCLASSES, {}, YEAR), 3)
+    assert (mar.comum_irrf, mar.fii_irrf) == (Decimal("1.50"), Decimal("0"))
+
+
+def test_paid_split_by_tax():
+    # March: Comum gain 3,000 on 30,000 sold -> tax 450 (15%);
+    # FII gain 500 -> tax 100 (20%). Paid 550 = 450 / 100 (the DARF is the
+    # sum of both taxes, less IRRF; the user types what was paid).
+    ops = [
+        b("PETR4", "2026-03-02", "300", "90"),
+        s("PETR4", "2026-03-10", "300", "100"),
+        b("HGLG11", "2026-03-02", "100", "100"),
+        s("HGLG11", "2026-03-10", "100", "105"),
+    ]
+    paid = {date(YEAR, 3, 1): Decimal("550")}
+    mar = row(variable_income(tax_months(ops), VCLASSES, paid, YEAR), 3)
+    assert (mar.comum_paid, mar.fii_paid) == (Decimal("450"), Decimal("100"))
+
+
+def test_paid_with_no_tax_goes_to_comum():
+    ops = [b("PETR4", "2026-03-02", "100", "10"), s("PETR4", "2026-03-10", "100", "20")]
+    paid = {date(YEAR, 3, 1): Decimal("12.34")}
+    rows = variable_income(tax_months(ops), VCLASSES, paid, YEAR)
+    mar = row(rows, 3)
+    assert (mar.comum_paid, mar.fii_paid) == (Decimal("12.34"), Decimal("0"))
+    apr = row(rows, 4)
+    assert (apr.comum_paid, apr.fii_paid) == (None, None)
+
+
+def test_months_before_the_start_are_not_calculated():
+    ops = [b("PETR4", "2026-07-02", "100", "10"), s("PETR4", "2026-07-10", "100", "9")]
+    opening = OpeningBalance(date(2026, 7, 1), comum_loss=Decimal("700"), fii_loss=Decimal("50"))
+    rows = variable_income(tax_months(ops, opening), VCLASSES, {}, YEAR)
+    for n in range(1, 7):
+        r = row(rows, n)
+        assert not r.calculated
+        assert (r.comum_result, r.fii_result, r.comum_irrf, r.fii_irrf) == (0, 0, 0, 0)
+        assert (r.comum_paid, r.fii_paid) == (None, None)
+        assert (r.comum_loss_before, r.fii_loss_before) == (0, 0)
+    jul = row(rows, 7)
+    assert jul.calculated
+    assert jul.comum_loss_before == Decimal("700")
+    assert jul.fii_loss_before == Decimal("50")
+    assert jul.comum_result == Decimal("-100")
+    assert row(rows, 8).comum_loss_before == Decimal("800")
+
+
+def test_other_years_months_are_ignored():
+    ops = [b("PETR4", "2025-12-02", "100", "10"), s("PETR4", "2025-12-10", "100", "9")]
+    rows = variable_income(tax_months(ops, until=END), VCLASSES, {}, YEAR)
+    assert row(rows, 1).calculated
+    assert row(rows, 1).comum_loss_before == Decimal("100")
+
+
+def test_exempt_gains_sum_only_exempt_months_with_gain():
+    # IN RFB 1.585/2015 art. 59; Perguntas e Respostas IRPF.
+    # Feb: sales 15,000, gain 2,000 -> exempt, counts.
+    # Mar: sales 15,000, loss -500 -> exempt but no gain: not counted.
+    # Apr: sales 25,000, gain 3,000 -> over R$ 20,000, taxed: not counted.
+    ops = [
+        b("PETR4", "2026-02-02", "100", "130"),
+        s("PETR4", "2026-02-10", "100", "150"),
+        b("VALE3", "2026-03-02", "100", "155"),
+        s("VALE3", "2026-03-10", "100", "150"),
+        b("PETR4", "2026-04-02", "100", "220"),
+        s("PETR4", "2026-04-10", "100", "250"),
+    ]
+    # Mar: cost 15,500, sale 15,000 -> -500. Apr: cost 22,000, sale 25,000 -> +3,000
+    # (PETR4 was sold out in February, so April starts a new average price).
+    assert exempt_stock_gains(tax_months(ops), VCLASSES, YEAR) == Decimal("2000")
+
+
+def test_units_and_etfs_are_not_exempt_stock_gains():
+    ops = [b("TAEE11", "2026-02-02", "100", "100"), s("TAEE11", "2026-02-10", "100", "120")]
+    assert exempt_stock_gains(tax_months(ops), VCLASSES, YEAR) == Decimal("0")
+
+
+def test_possibly_missing_income():
+    first_held = {
+        "PETR4": d("2024-01-10"),  # held 2 years before the first sync: flagged
+        "VALE3": d("2025-06-01"),  # synced 364 days later: not flagged
+        "ITSA4": d("2025-06-01"),  # exactly 365 days: not flagged
+        "WEGE3": d("2026-01-10"),  # bought after the sync: not flagged
+        "BBAS3": d("2020-01-01"),  # never synced: not flagged
+    }
+    first_synced = {
+        "PETR4": d("2026-06-01"),
+        "VALE3": d("2026-05-31"),
+        "ITSA4": d("2026-06-01"),
+        "WEGE3": d("2026-06-01"),
+    }
+    assert possibly_missing_income(first_held, first_synced) == ["PETR4"]

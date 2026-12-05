@@ -17,7 +17,7 @@ No rounding happens here; values are rounded only for display.
 from collections import defaultdict
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from enum import StrEnum
 
@@ -40,7 +40,7 @@ from investtrack.core.portfolio import (
     StockEventType,
     calculate_position,
 )
-from investtrack.core.tax import TaxClass
+from investtrack.core.tax import TaxClass, TaxGroup, TaxMonth, tax_group
 
 CODES_YEAR = 2026
 
@@ -146,6 +146,10 @@ class Line(StrEnum):
 ISENTOS = {Line.DIVIDENDS, Line.FII_INCOME, Line.LCI_LCA, Line.BONUS, Line.EXEMPT_STOCK_GAINS}
 EXCLUSIVA = {Line.JCP, Line.FIXED_INCOME}
 
+# Dividends and bonus shares of companies (not BDR, ETF or FII) have the
+# Isentos lines; units are certificates of shares, so they follow stocks.
+_SHARE_CLASSES = (TaxClass.STOCK, TaxClass.UNIT)
+
 # Lei 15.270/2025: dividends above this from one payer in a month are taxed
 # at source ("superior a R$ 50.000,00"). Only a warning here.
 LARGE_DIVIDEND_LIMIT = Decimal("50000")
@@ -197,6 +201,11 @@ def fixed_income_items(
         if before == ZERO and now == ZERO:
             continue
         group, code = FIXED_INCOME_CODES[inv.product]
+        # An estimate matters only for a value that is reported: a zero value
+        # (not yet bought, or redeemed) has nothing to estimate.
+        estimated = (now != ZERO and is_estimated(inv, end, ipca)) or (
+            before != ZERO and is_estimated(inv, before_day, ipca)
+        )
         items.append(
             FixedIncomeItem(
                 key=key,
@@ -206,7 +215,7 @@ def fixed_income_items(
                 code=code,
                 value_before=before,
                 value=now,
-                estimated=is_estimated(inv, end, ipca),
+                estimated=estimated,
             )
         )
     return sorted(items, key=lambda i: (i.group, i.code, i.name, i.key))
@@ -305,7 +314,7 @@ def income_lines(
             raise ValueError(f"{inc.ticker} has no tax class")
         tax_class = classes[inc.ticker]
         payer = payer_of.get(inc.ticker, inc.ticker)
-        shares = tax_class in (TaxClass.STOCK, TaxClass.UNIT)
+        shares = tax_class in _SHARE_CLASSES
         if shares and inc.income_type is IncomeType.DIVIDEND:
             add(Line.DIVIDENDS, payer, inc.amount, inc.ticker)
         elif shares and inc.income_type is IncomeType.JCP:
@@ -317,14 +326,20 @@ def income_lines(
 
     for applied in bonuses:
         event = applied.event
-        if (
+        if not (
             event.event_type is StockEventType.BONUS
             and event.record_date.year == year
             and event.unit_cost > 0
         ):
-            new_shares = applied.quantity_after - applied.quantity_before
-            payer = payer_of.get(event.ticker, event.ticker)
-            add(Line.BONUS, payer, new_shares * event.unit_cost, event.ticker)
+            continue
+        if event.ticker not in classes:
+            raise ValueError(f"{event.ticker} has no tax class")
+        if classes[event.ticker] not in _SHARE_CLASSES:
+            review.add(event.ticker)  # a bonus outside shares has no line
+            continue
+        new_shares = applied.quantity_after - applied.quantity_before
+        payer = payer_of.get(event.ticker, event.ticker)
+        add(Line.BONUS, payer, new_shares * event.unit_cost, event.ticker)
 
     for red in redemptions:
         if red.day.year != year:
@@ -344,12 +359,138 @@ def income_lines(
 
 
 def large_dividend_payers(
-    incomes: list[Income], payer_of: Mapping[str, str], year: int
+    incomes: list[Income],
+    classes: Mapping[str, TaxClass],
+    payer_of: Mapping[str, str],
+    year: int,
 ) -> list[tuple[str, date]]:
-    """(payer, first day of month) where one payer paid more than R$ 50.000."""
+    """(payer, first day of month) where one payer paid more than R$ 50.000.
+
+    Only stocks and units count, the same incomes that reach line 09.
+    """
     totals: dict[tuple[str, date], Decimal] = defaultdict(lambda: ZERO)
     for inc in incomes:
-        if inc.income_type is IncomeType.DIVIDEND and inc.date.year == year:
+        if (
+            inc.income_type is IncomeType.DIVIDEND
+            and inc.date.year == year
+            and classes.get(inc.ticker) in _SHARE_CLASSES
+        ):
             payer = payer_of.get(inc.ticker, inc.ticker)
             totals[(payer, inc.date.replace(day=1))] += inc.amount
     return sorted(k for k, v in totals.items() if v > LARGE_DIVIDEND_LIMIT)
+
+
+@dataclass(frozen=True)
+class VariableIncomeMonth:
+    month: date
+    calculated: bool  # False before the start of the calculation
+    comum_result: Decimal
+    fii_result: Decimal
+    comum_irrf: Decimal
+    fii_irrf: Decimal
+    comum_paid: Decimal | None  # None: no DARF payment recorded for the month
+    fii_paid: Decimal | None
+    comum_loss_before: Decimal
+    fii_loss_before: Decimal
+
+
+def variable_income(
+    months: list[TaxMonth],
+    classes: Mapping[str, TaxClass],
+    paid: Mapping[date, Decimal],
+    year: int,
+) -> list[VariableIncomeMonth]:
+    """The 12 Renda Variável rows of `year`, Comum and FII apart.
+
+    The program asks each group on its own screen with its own IRRF and tax
+    paid, while the app has one of each per month. The split is this app's
+    choice and always adds up to the month: Comum is computed, FII is the
+    rest. IRRF follows each group's share of the taxed sale value; what was
+    paid follows each group's share of the month's tax (all to Comum when
+    there is no tax).
+    """
+    by_month = {m.month: m for m in months if m.month.year == year}
+    rows: list[VariableIncomeMonth] = []
+    for number in range(1, 13):
+        first = date(year, number, 1)
+        tm = by_month.get(first)
+        if tm is None:
+            rows.append(
+                VariableIncomeMonth(first, False, ZERO, ZERO, ZERO, ZERO, None, None, ZERO, ZERO)
+            )
+            continue
+        comum_irrf = _comum_irrf_share(tm, classes)
+        total_paid = paid.get(first)
+        if total_paid is None:
+            comum_paid = fii_paid = None
+        else:
+            tax = tm.comum.tax + tm.fii.tax
+            comum_paid = total_paid * tm.comum.tax / tax if tax > 0 else total_paid
+            fii_paid = total_paid - comum_paid
+        rows.append(
+            VariableIncomeMonth(
+                month=first,
+                calculated=True,
+                comum_result=tm.comum.result,
+                fii_result=tm.fii.result,
+                comum_irrf=comum_irrf,
+                fii_irrf=tm.irrf - comum_irrf,
+                comum_paid=comum_paid,
+                fii_paid=fii_paid,
+                comum_loss_before=tm.comum.loss_before,
+                fii_loss_before=tm.fii.loss_before,
+            )
+        )
+    return rows
+
+
+def _comum_irrf_share(tm: TaxMonth, classes: Mapping[str, TaxClass]) -> Decimal:
+    """Comum's part of the month's IRRF, by sale value.
+
+    Only sales with a group count, as in `monthly_tax`: fixed-income ETFs are
+    taxed at source and have no IRRF here.
+    """
+    taxed = ZERO
+    comum = ZERO
+    for sale in tm.sales:
+        group = tax_group(classes[sale.ticker])
+        if group is None:
+            continue
+        taxed += sale.sale_value
+        if group is TaxGroup.COMUM:
+            comum += sale.sale_value
+    return tm.irrf * comum / taxed if taxed > 0 else ZERO
+
+
+def exempt_stock_gains(
+    months: list[TaxMonth], classes: Mapping[str, TaxClass], year: int
+) -> Decimal:
+    """Line 20: stock gains of months whose stock sales stayed up to R$ 20.000.
+
+    IN RFB 1.585/2015 art. 59 and Perguntas e Respostas IRPF. It is the same
+    STOCK result `monthly_tax` takes out of the taxable result (units are not
+    stocks there); a month with a loss has nothing to report.
+    """
+    total = ZERO
+    for tm in months:
+        if tm.month.year != year or not tm.stock_exempt:
+            continue
+        result = sum((x.result for x in tm.sales if classes[x.ticker] is TaxClass.STOCK), ZERO)
+        if result > 0:
+            total += result
+    return total
+
+
+def possibly_missing_income(
+    first_held: Mapping[str, date], first_synced: Mapping[str, date]
+) -> list[str]:
+    """Tickers held for over a year before income was first synced.
+
+    The income source only covers about the last year, so older payments may
+    be missing from the report. A ticker never synced is not flagged.
+    """
+    return sorted(
+        ticker
+        for ticker, held in first_held.items()
+        if ticker in first_synced and first_synced[ticker] - timedelta(days=365) > held
+    )
