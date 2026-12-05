@@ -4,9 +4,10 @@ import { usePrivateFormat } from '../privacy'
 import { INCOME_TYPES, MONTHS } from '../labels'
 
 const SERIES = [
-  { key: 'dividend', label: INCOME_TYPES.DIVIDEND, color: 'var(--chart-1)' },
-  { key: 'jcp', label: INCOME_TYPES.JCP, color: '#f28e2b' },
-  { key: 'distribution', label: INCOME_TYPES.DISTRIBUTION, color: '#59a14f' },
+  // The donut's palette (tokens.css), in its order: blue, amber, teal.
+  { key: 'dividend', label: INCOME_TYPES.DIVIDEND, color: 'var(--cat-1)' },
+  { key: 'jcp', label: INCOME_TYPES.JCP, color: 'var(--cat-2)' },
+  { key: 'distribution', label: INCOME_TYPES.DISTRIBUTION, color: 'var(--cat-3)' },
 ] as const
 
 // Axis labels only ("R$ 1,2 mil"): rounded on purpose, the tooltip has the exact value.
@@ -42,12 +43,13 @@ export function MonthlyChart({ months }: { months: Schemas['MonthlyIncomeOut'][]
       <div className="chart" aria-hidden="true">
         <ResponsiveContainer width="100%" height={240}>
           <BarChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: 0 }}>
-            <CartesianGrid vertical={false} stroke="var(--border)" strokeDasharray="3 3" />
-            <XAxis dataKey="month" tickLine={false} axisLine={false} stroke="var(--muted)" />
+            <CartesianGrid vertical={false} stroke="var(--border)" />
+            <XAxis dataKey="month" tickLine={false} axisLine={false} stroke="var(--muted)" fontSize={12} />
             <YAxis
               tickLine={false}
               axisLine={false}
               stroke="var(--muted)"
+              fontSize={12}
               width={76}
               // Hidden: no scale at all. The shape of the line alone tells no amount.
               tickFormatter={(v: number) => (hidden ? '' : axisMoney.format(v))}
@@ -68,7 +70,10 @@ export function MonthlyChart({ months }: { months: Schemas['MonthlyIncomeOut'][]
                 name={s.label}
                 stackId="income"
                 fill={s.color}
-                maxBarSize={44}
+                // A hairline in the page colour between the stacked types.
+                stroke="var(--bg)"
+                strokeWidth={1}
+                maxBarSize={28}
                 isAnimationActive={false}
               />
             ))}

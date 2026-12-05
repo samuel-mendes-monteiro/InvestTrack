@@ -1,5 +1,12 @@
 import { useState } from 'react'
-import { useDeleteIncome, useMoveIncome, useIncomes, useMonthlyIncome, useOperations, type Income } from '../api/queries'
+import {
+  useDeleteIncome,
+  useMoveIncome,
+  useIncomes,
+  useMonthlyIncome,
+  useOperations,
+  type Income,
+} from '../api/queries'
 import { useConfirm } from '../components/useConfirm'
 import { Metric } from '../components/Metric'
 import { brDate, divideDecimal, sumDecimals } from '../format'
@@ -41,17 +48,21 @@ export function IncomePage() {
     const what = `${INCOME_TYPES[i.income_type]} de ${i.ticker} em ${brDate(i.date)}, ${brl(i.net)} líquido`
     if (i.id == null) return
     const id = i.id
-    if (await confirm({ title: 'Apagar provento?', message: `${what}. Isso não pode ser desfeito.` })) remove.mutate(id)
+    if (
+      await confirm({
+        title: 'Apagar provento?',
+        message: `${what}. Isso não pode ser desfeito.`,
+      })
+    )
+      remove.mutate(id)
   }
 
-  const addButton = (
-    <button onClick={() => setAdding(true)} disabled={!tickers.length}>
-      Registrar provento manual
-    </button>
-  )
+  // Newest first: the list is read from the latest payment back.
+  const shownNewestFirst = [...shown].sort((a, b) => b.date.localeCompare(a.date))
+  const pendingCount = `${pending.length} ${pending.length === 1 ? 'pagamento' : 'pagamentos'}`
 
   return (
-    <div className="page">
+    <div className="page income">
       {move.isError && (
         <p className="alert error" role="alert">
           Não foi possível mover: {move.error.message}
@@ -63,10 +74,19 @@ export function IncomePage() {
         </p>
       )}
 
-      {/* The same frame as the Carteira and Rentabilidade charts: the year's total big, the chart under it. */}
-      <section className="card chart-card" aria-labelledby="income-title">
-        <div className="card-head">
-          <h2 id="income-title">Proventos recebidos</h2>
+      {/* The year's figures in one band, like the Carteira's: the total big, the rest under it. */}
+      <div className="portfolio-figures">
+        <div className="income-hero">
+          {received.length ? (
+            <Metric
+              hero
+              label={`Recebido em ${year}`}
+              value={brl(total)}
+              detail="Líquido, já descontado o IR retido na fonte."
+            />
+          ) : (
+            <p className="muted">Nenhum provento recebido ainda.</p>
+          )}
           {years.length > 0 && (
             <label className="inline year-select">
               Ano
@@ -78,43 +98,37 @@ export function IncomePage() {
             </label>
           )}
         </div>
-        {!received.length ? (
-          <p className="muted">Nenhum provento recebido ainda.</p>
-        ) : (
-          <>
-            <p className="chart-caption">
-              <span className="chart-figure positive">{brl(total)}</span>
-              <span className="muted">líquidos em {year}</span>
-            </p>
-            {months.data && months.data.length > 0 && <MonthlyChart months={months.data} />}
-          </>
+        {received.length > 0 && (
+          <div className="metrics">
+            <Metric label="IR retido no ano" value={brl(sumDecimals(shown.map((i) => i.tax)))} />
+            <Metric
+              label="Média por mês com provento"
+              value={monthCount ? brl(divideDecimal(total, monthCount)) : '—'}
+            />
+            <Metric
+              label="A receber"
+              value={brl(pendingTotal)}
+              detail={pending.length > 0 && pendingCount}
+              help="Proventos já anunciados pela B3 que ainda não foram pagos."
+            />
+          </div>
         )}
-        <p className="chart-note">
-          Proventos de ações, FIIs e ETFs são calculados sozinhos: eventos publicados pela B3 × ações que você tinha no fim
-          da data com. No JCP, desconta 15% de IR retido.
-        </p>
-      </section>
+      </div>
 
-      {received.length > 0 && (
-        <div className="metrics">
-          <Metric label="IR retido no ano" value={brl(sumDecimals(shown.map((i) => i.tax)))} />
-          <Metric
-            label="Média por mês com provento"
-            value={monthCount ? brl(divideDecimal(total, monthCount)) : '—'}
-          />
-          <Metric
-            label="A receber"
-            value={brl(pendingTotal)}
-            help="Proventos já anunciados pela B3 que ainda não foram pagos."
-          />
-        </div>
+      {months.data && months.data.length > 0 && (
+        <section className="card chart-card" aria-labelledby="monthly-title">
+          <h2 id="monthly-title">Por mês</h2>
+          <MonthlyChart months={months.data} />
+        </section>
       )}
 
       {pending.length > 0 && (
         <section className="card" aria-labelledby="pending-title">
           <div className="card-head">
             <h2 id="pending-title">A receber</h2>
-            <span className="muted">{brl(pendingTotal)}</span>
+            <span className="muted">
+              {brl(pendingTotal)} · {pendingCount}
+            </span>
           </div>
           <IncomeTable label="A receber" items={pending} />
         </section>
@@ -123,14 +137,28 @@ export function IncomePage() {
       <section className="card" aria-labelledby="received-title">
         <div className="card-head">
           <h2 id="received-title">{year == null ? 'Recebidos' : `Recebidos em ${year}`}</h2>
-          {addButton}
+          <button className="link" onClick={() => setAdding(true)} disabled={!tickers.length}>
+            Registrar provento manual
+          </button>
         </div>
         {shown.length > 0 ? (
-          <IncomeTable label="Recebidos" items={shown} onDelete={confirmDelete} onMove={(i, walletId) => move.mutate({ id: i.id!, walletId })} deleting={remove.isPending || move.isPending} />
+          <IncomeTable
+            label="Recebidos"
+            items={shownNewestFirst}
+            byMonth
+            onDelete={confirmDelete}
+            onMove={(i, walletId) => move.mutate({ id: i.id!, walletId })}
+            deleting={remove.isPending || move.isPending}
+          />
         ) : (
           <p className="muted">Nada recebido nesse período.</p>
         )}
       </section>
+
+      <p className="chart-note">
+        Proventos de ações, FIIs e ETFs são calculados sozinhos: eventos publicados pela B3 × ações que você tinha no
+        fim da data com. No JCP, desconta 15% de IR retido. Registre à mão só o que a B3 não publica, como BDRs.
+      </p>
 
       {adding && <IncomeForm tickers={tickers} onClose={() => setAdding(false)} />}
     </div>

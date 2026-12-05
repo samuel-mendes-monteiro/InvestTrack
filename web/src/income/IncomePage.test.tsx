@@ -36,17 +36,31 @@ test('splits pending and received, newest year first, with exact totals', async 
 
   const pending = await screen.findByRole('region', { name: 'A receber' })
   expect(pending).toHaveTextContent('R$ 41,00')
+  expect(pending).toHaveTextContent('2 pagamentos')
   expect(within(screen.getByRole('table', { name: 'A receber' })).getAllByRole('row')).toHaveLength(3)
 
-  const received = screen.getByRole('table', { name: 'Recebidos' })
-  expect(within(received).getAllByRole('row')).toHaveLength(3) // header + the two from 2026
   expect(screen.getByRole('heading', { name: 'Recebidos em 2026' })).toBeInTheDocument()
-  // The year's net total is the chart's big number.
-  const chart = screen.getByRole('region', { name: 'Proventos recebidos' })
-  expect(within(chart).getByText('R$ 52,12', { selector: '.chart-figure' })).toBeInTheDocument()
+  // The year's net total is the page's big number.
+  expect(metric('Recebido em 2026')).toHaveTextContent('R$ 52,12')
   expect(metric('IR retido no ano')).toHaveTextContent('R$ 3,00')
   expect(metric('A receber')).toHaveTextContent('R$ 41,00')
   expect(await screen.findByText('R$ 26,06')).toBeInTheDocument() // 52.12 / 2 months
+})
+
+test("received income is grouped by month, newest first, with each month's total", async () => {
+  routes()
+  renderWithApp(<IncomePage />)
+
+  const received = await screen.findByRole('table', { name: 'Recebidos' })
+  const months = within(received).getAllByRole('columnheader').filter((h) => h.getAttribute('scope') === 'colgroup')
+  expect(months.map((m) => m.textContent)).toEqual(['Maio de 2026', 'Março de 2026'])
+  // Each month's net total sits on its heading's row, under Líquido.
+  expect(months[0].closest('tr')).toHaveTextContent('R$ 7,00')
+  expect(months[1].closest('tr')).toHaveTextContent('R$ 45,12')
+  const rows = within(received).getAllByRole('row').map((r) => r.textContent ?? '')
+  expect(rows.findIndex((r) => r.includes('10/05/2026'))).toBeLessThan(rows.findIndex((r) => r.includes('20/03/2026')))
+  // The manual one says so beside its ticker.
+  expect(within(received).getByText('Manual')).toBeInTheDocument()
 })
 
 test('choosing another year asks the API for its months', async () => {
@@ -54,7 +68,7 @@ test('choosing another year asks the API for its months', async () => {
   renderWithApp(<IncomePage />)
   await userEvent.selectOptions(await screen.findByLabelText('Ano'), '2025')
 
-  expect(screen.getByText('R$ 85,00', { selector: '.chart-figure' })).toBeInTheDocument()
+  expect(metric('Recebido em 2025')).toHaveTextContent('R$ 85,00')
   expect(screen.getByRole('heading', { name: 'Recebidos em 2025' })).toBeInTheDocument()
   await vi.waitFor(() =>
     expect(api.requests.map((r) => new URL(r.url).search)).toContain('?year=2025'),
