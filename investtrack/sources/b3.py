@@ -12,6 +12,8 @@ Quirks handled here:
 - An unknown issuer returns 200 with an empty body, not 404.
 - One issuer lists events for all its securities (ON and PN shares,
   subscription receipts...), identified by ISIN, not by ticker.
+- The CNPJ comes from the company search, not from the events endpoint, and
+  may lose its leading zero (a number serialized as text).
 - Numbers and dates are Brazilian text: "0,1024", "11/09/2026".
 """
 
@@ -23,6 +25,7 @@ from decimal import Decimal, InvalidOperation
 
 import requests
 
+from investtrack.core.cnpj import Issuer, normalize_cnpj
 from investtrack.core.income import IncomeEvent, IncomeType, TickerEvents
 from investtrack.core.portfolio import ONE, StockEvent, StockEventType
 
@@ -31,6 +34,7 @@ log = logging.getLogger(__name__)
 DEFAULT_BASE_URL = "https://sistemaswebb3-listados.b3.com.br"
 COMPANY_PATH = "/listedCompaniesProxy/CompanyCall/GetListedSupplementCompany/"
 FUND_PATH = "/fundsProxy/fundsCall/GetListedSupplementFunds/"
+COMPANY_SEARCH_PATH = "/listedCompaniesProxy/CompanyCall/GetInitialCompanies/"
 
 # Only labels that are income. Anything else (e.g. an FII "AMORTIZACAO",
 # which returns invested capital) is ignored on purpose.
@@ -181,15 +185,38 @@ class B3Client:
         log.info("%s not found at B3", ticker)
         return TickerEvents([], [])
 
-    def _get_issuer(self, ticker: str, fund: bool) -> dict | None:
-        """The issuer's JSON, or None if B3 doesn't know it."""
-        issuer = ticker[:4]
-        if fund:
-            path, params = FUND_PATH, {"cnpj": "0", "identifierFund": issuer, "typeFund": 7}
-        else:
-            path, params = COMPANY_PATH, {"issuingCompany": issuer, "language": "pt-br"}
-        encoded = base64.b64encode(json.dumps(params).encode()).decode()
+    def fetch_issuer(self, ticker: str, is_fund: bool) -> Issuer | None:
+        """The CNPJ and legal name of whoever issues this ticker, None if unknown.
 
+        Only companies for now: B3's JSON for funds (GetListedSupplementFunds,
+        the SIG endpoints) carries no CNPJ, so a fund answers None and the
+        caller falls back to asking the user. An invalid CNPJ from B3 counts
+        as not found rather than being trusted.
+        """
+        ticker = ticker.strip().upper()
+        if is_fund:
+            return None
+        code = ticker[:4]
+        params = {"language": "pt-br", "pageNumber": 1, "pageSize": 20, "company": code}
+        response = self._get(COMPANY_SEARCH_PATH, params, ticker)
+        try:
+            results = response.json().get("results") or []
+        except (ValueError, AttributeError) as e:
+            raise EventsUnavailableError(f"{ticker}: unexpected response format") from e
+        for company in results:
+            if company.get("issuingCompany") != code:
+                continue
+            try:
+                cnpj = normalize_cnpj(str(company["cnpj"]).strip().zfill(14))
+            except (KeyError, ValueError):
+                log.info("%s: B3 returned no valid CNPJ", ticker)
+                return None
+            return Issuer(cnpj, (company.get("companyName") or "").strip())
+        return None
+
+    def _get(self, path: str, params: dict, ticker: str) -> requests.Response:
+        """GET with B3's base64 parameters; failures become our exceptions."""
+        encoded = base64.b64encode(json.dumps(params).encode()).decode()
         try:
             response = self.session.get(self.base_url + path + encoded, timeout=self.timeout)
             response.raise_for_status()
@@ -199,6 +226,16 @@ class B3Client:
             if e.response is not None and e.response.status_code >= 500:
                 raise SourceDownError(f"{ticker}: {e}") from e
             raise EventsUnavailableError(f"{ticker}: {e}") from e
+        return response
+
+    def _get_issuer(self, ticker: str, fund: bool) -> dict | None:
+        """The issuer's JSON, or None if B3 doesn't know it."""
+        issuer = ticker[:4]
+        if fund:
+            path, params = FUND_PATH, {"cnpj": "0", "identifierFund": issuer, "typeFund": 7}
+        else:
+            path, params = COMPANY_PATH, {"issuingCompany": issuer, "language": "pt-br"}
+        response = self._get(path, params, ticker)
 
         if not response.text.strip():
             return None  # B3's way of saying "unknown issuer"

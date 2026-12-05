@@ -12,6 +12,7 @@ from unittest.mock import Mock
 import pytest
 import requests
 
+from investtrack.core.cnpj import Issuer
 from investtrack.core.income import IncomeType, TickerEvents
 from investtrack.core.portfolio import StockEventType
 from investtrack.sources.b3 import (
@@ -221,3 +222,76 @@ def test_unexpected_stock_event_format_is_an_error():
     payload = {"stockDividends": [stock_item("BRBBASACNOR3", "DESDOBRAMENTO", "x")]}
     with pytest.raises(EventsUnavailableError):
         parse_stock_events("BBAS3", payload)
+
+
+# --- Issuer lookup (CNPJ) ----------------------------------------------------
+
+
+def company(code, name, cnpj):
+    return {"issuingCompany": code, "companyName": name, "cnpj": cnpj, "status": "A"}
+
+
+def search(*companies):
+    """B3's GetInitialCompanies shape, trimmed from a real response."""
+    page = {"pageNumber": 1, "pageSize": 20, "totalRecords": len(companies), "totalPages": 1}
+    return json.dumps({"page": page, "results": list(companies)})
+
+
+PETROBRAS = company("PETR", "PETROLEO BRASILEIRO S.A. PETROBRAS  ", "33000167000101")
+OTHER_PETRO = company("ACPE", "AÇU PETROLEO S.A.", "21778678000170")
+
+
+def test_issuer_is_the_company_whose_code_matches_the_ticker():
+    client, session = client_returning(fake_response(200, search(OTHER_PETRO, PETROBRAS)))
+    issuer = client.fetch_issuer("petr4", is_fund=False)
+    assert issuer == Issuer("33000167000101", "PETROLEO BRASILEIRO S.A. PETROBRAS")
+    assert decoded_params(session) == {
+        "language": "pt-br",
+        "pageNumber": 1,
+        "pageSize": 20,
+        "company": "PETR",
+    }
+    assert "GetInitialCompanies" in session.get.call_args.args[0]
+
+
+def test_cnpj_missing_its_leading_zero_is_padded():
+    atem = company("ATEM", "ATEMS DISTRIBUIDORA DE PETROLEO S/A", "3987364000103")
+    client, _ = client_returning(fake_response(200, search(atem)))
+    issuer = client.fetch_issuer("ATEM3", is_fund=False)
+    assert issuer == Issuer("03987364000103", "ATEMS DISTRIBUIDORA DE PETROLEO S/A")
+
+
+def test_issuer_unknown_at_b3_is_none():
+    client, _ = client_returning(fake_response(200, search()))
+    assert client.fetch_issuer("ZZZZ3", is_fund=False) is None
+
+
+def test_company_without_matching_code_is_none():
+    client, _ = client_returning(fake_response(200, search(OTHER_PETRO)))
+    assert client.fetch_issuer("PETR4", is_fund=False) is None
+
+
+def test_invalid_cnpj_from_b3_is_treated_as_not_found():
+    bad = company("PETR", "PETROBRAS", "33000167000102")
+    client, _ = client_returning(fake_response(200, search(bad)))
+    assert client.fetch_issuer("PETR4", is_fund=False) is None
+
+
+def test_issuer_network_error_means_source_down():
+    client, _ = client_returning(error=requests.ConnectionError("down"))
+    with pytest.raises(SourceDownError):
+        client.fetch_issuer("PETR4", is_fund=False)
+
+
+def test_issuer_5xx_means_source_down():
+    client, _ = client_returning(fake_response(503, ""))
+    with pytest.raises(SourceDownError):
+        client.fetch_issuer("PETR4", is_fund=False)
+
+
+def test_fund_issuer_is_unknown_for_now():
+    # B3 exposes no JSON endpoint with a fund's CNPJ (GetListedSupplementFunds
+    # has none; the SIG endpoints answer empty for FIIs), so no request is made.
+    client, session = client_returning()
+    assert client.fetch_issuer("HGLG11", is_fund=True) is None
+    session.get.assert_not_called()
