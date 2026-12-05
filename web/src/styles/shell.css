@@ -360,6 +360,7 @@ ul.small {
 /* The API reports progress file by file, every few seconds: glide between
    the steps instead of jumping. */
 .progress-fill {
+  display: block; /* the goal's fill is a <span>: inline, it would ignore its width */
   height: 100%;
   border-radius: inherit;
   background: var(--accent);
