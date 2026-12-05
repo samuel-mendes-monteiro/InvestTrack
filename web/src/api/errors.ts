@@ -120,6 +120,12 @@ export function domainMessage(d: ErrorDetail): string {
       return 'Não há bonificação desse ativo nessa data.'
     case 'INCOME_NOT_FOUND':
       return 'Provento não encontrado. Talvez ele já tenha sido apagado.'
+    case 'INVALID_CNPJ':
+      return 'CNPJ inválido. Confira os 14 números (ou letras) e os dígitos verificadores.'
+    case 'TICKER_NOT_TRADED':
+      return 'Não há operações desse ativo.'
+    case 'YEAR_NOT_STARTED':
+      return 'Esse ano ainda não começou: não há o que declarar.'
     default:
       return d.message || 'Erro desconhecido da API.'
   }

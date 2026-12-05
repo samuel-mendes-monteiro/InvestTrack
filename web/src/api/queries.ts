@@ -327,3 +327,54 @@ export function useSetTaxClass() {
     onSuccess: invalidate,
   })
 }
+
+export type Declaration = Schemas['DeclarationOut']
+
+/** The annual IRPF declaration of `year`: every section from one calculation. */
+export function useDeclaration(year: number) {
+  return useQuery({
+    queryKey: ['tax', 'declaration', year],
+    queryFn: () => call(api.GET('/api/tax/{year}/declaration', { params: { path: { year } } })),
+    placeholderData: keepPreviousData, // keep the sections while another year loads
+  })
+}
+
+// A CNPJ shows up in every year's declaration (and the bank's on the
+// investment): refetch those, and nothing else.
+function useInvalidateCnpj() {
+  const queryClient = useQueryClient()
+  return () =>
+    Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['tax', 'declaration'] }),
+      queryClient.invalidateQueries({ queryKey: ['fixed-income'] }),
+    ])
+}
+
+/** The user's CNPJ for a ticker, over B3's. Typed masked or plain; the API checks it. */
+export function useSetCnpj() {
+  const invalidate = useInvalidateCnpj()
+  return useMutation({
+    mutationFn: ({ ticker, cnpj }: { ticker: string; cnpj: string }) =>
+      call(api.PUT('/api/tax/cnpj/{ticker}', { params: { path: { ticker } }, body: { cnpj } })),
+    onSuccess: invalidate,
+  })
+}
+
+/** Drop the user's correction: B3's CNPJ, if any, is back. */
+export function useClearCnpj() {
+  const invalidate = useInvalidateCnpj()
+  return useMutation({
+    mutationFn: (ticker: string) => call(api.DELETE('/api/tax/cnpj/{ticker}', { params: { path: { ticker } } })),
+    onSuccess: invalidate,
+  })
+}
+
+/** The issuing bank's CNPJ of a fixed-income investment; null clears it. */
+export function useSetIssuerCnpj() {
+  const invalidate = useInvalidateCnpj()
+  return useMutation({
+    mutationFn: ({ id, cnpj }: { id: number; cnpj: string | null }) =>
+      call(api.PUT('/api/fixed-income/{investment_id}/cnpj', { ...investment(id), body: { cnpj } })),
+    onSuccess: invalidate,
+  })
+}

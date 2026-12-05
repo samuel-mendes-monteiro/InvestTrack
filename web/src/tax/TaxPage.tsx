@@ -1,11 +1,18 @@
-import { useState } from 'react'
-import { useMarkDarfPaid, useTaxSettings, useTaxYear, useUnmarkDarfPaid, type TaxMonth } from '../api/queries'
+import { useId, useState } from 'react'
+import { useFixedIncome, useMarkDarfPaid, useOperations, useTaxSettings, useTaxYear, useUnmarkDarfPaid, type TaxMonth } from '../api/queries'
 import { useConfirm } from '../components/useConfirm'
 import { brDate, isZero, sumDecimals, todayIso } from '../format'
 import { usePrivateFormat } from '../privacy'
+import { DeclarationTab } from './DeclarationTab'
 import { OpeningBalanceDialog } from './OpeningBalanceDialog'
 import { TaxMonthDetail } from './TaxMonthDetail'
-import { dayMonth, EXEMPTION_LIMIT, MONTH_ABBR, MONTH_NAMES } from './labels'
+import { dayMonth, EXCLUDED_NOTE, EXEMPTION_LIMIT, FEES_NOTE, MONTH_ABBR, MONTH_NAMES, SAME_DAY_NOTE, TAX_FOOTER } from './labels'
+
+type Tab = 'monthly' | 'annual'
+const TABS: { value: Tab; label: string }[] = [
+  { value: 'monthly', label: 'Mensal' },
+  { value: 'annual', label: 'Declaração anual' },
+]
 
 const monthNumber = (m: TaxMonth) => Number(m.month.slice(5, 7))
 
@@ -31,16 +38,27 @@ export function TaxPage() {
   const [chosenYear, setChosenYear] = useState<number | null>(null)
   const [openMonth, setOpenMonth] = useState<number | null>(null)
   const [editingBalance, setEditingBalance] = useState(false)
+  const [tab, setTab] = useState<Tab>('monthly')
+  const tabsId = useId()
   const year = chosenYear ?? thisYear
   const taxYear = useTaxYear(year)
+  const operations = useOperations()
+  const fixedIncome = useFixedIncome()
   const markPaid = useMarkDarfPaid()
   const unmark = useUnmarkDarfPaid()
   const confirm = useConfirm()
 
   // The year query reports the first calculated month over the whole history,
-  // which is set even when the opening dialog was never saved.
-  const firstYear = Number((taxYear.data?.start_month ?? settings.data?.start_month)?.slice(0, 4) ?? thisYear)
-  const years = Array.from({ length: Math.max(thisYear - firstYear, 0) + 1 }, (_, i) => thisYear - i)
+  // which is set even when the opening dialog was never saved. The declaration
+  // goes further back: a year with only purchases or fixed income still has
+  // Bens e Direitos. Never a year after this one: it has nothing to declare.
+  const firstDays = [
+    taxYear.data?.start_month ?? settings.data?.start_month,
+    ...(operations.data ?? []).map((o) => o.date),
+    ...(fixedIncome.data ?? []).map((f) => f.start),
+  ]
+  const firstYear = Math.min(thisYear, ...firstDays.filter((d) => d != null).map((d) => Number(d.slice(0, 4))))
+  const years = Array.from({ length: thisYear - firstYear + 1 }, (_, i) => thisYear - i)
 
   async function askUnmark(m: TaxMonth) {
     const ok = await confirm({
@@ -79,85 +97,107 @@ export function TaxPage() {
           </label>
           <button onClick={() => setEditingBalance(true)}>Prejuízos iniciais</button>
         </div>
-        {taxYear.isPending && <p className="muted">Carregando imposto…</p>}
-        {taxYear.isError && (
-          <p className="alert error" role="alert">
-            {taxYear.error.message}
-          </p>
-        )}
-        {data && (
-          <p className="muted">
-            Prejuízo a compensar: Comum {brl(data.comum_loss_end)} · FII {brl(data.fii_loss_end)}
-          </p>
-        )}
-        {!data ? null : !months.some(hasActivity) ? (
-          <p className="muted">Nenhuma venda em {year}.</p>
-        ) : (
-          <div className="table-wrap">
-            <table className="data" aria-label="Imposto por mês">
-              <thead>
-                <tr>
-                  <th>Mês</th>
-                  <th className="num">Vendas ações</th>
-                  <th className="num">Comum</th>
-                  <th className="num">FII</th>
-                  <th className="num">DARF</th>
-                  <th>Vence</th>
-                  <th>Situação</th>
-                </tr>
-              </thead>
-              <tbody>
-                {months.map((m) => (
-                  <tr key={m.month}>
-                    <td>
-                      <button className="link" onClick={() => setOpenMonth(monthNumber(m))}>
-                        {MONTH_ABBR[monthNumber(m) - 1]}
-                      </button>
-                    </td>
-                    <td className="num">{isZero(m.stock_sales) ? '—' : brl(m.stock_sales)}</td>
-                    <td className="num">{comumCell(m, brl)}</td>
-                    <td className="num">{isZero(m.fii_tax) ? '—' : brl(m.fii_tax)}</td>
-                    <td className="num">{isZero(m.darf) ? '—' : brl(m.darf)}</td>
-                    <td>{m.status === 'NO_TAX' || m.status === 'CARRIED' ? '—' : dayMonth(m.due_date)}</td>
-                    <td>
-                      <Status
-                        m={m}
-                        label={`${MONTH_NAMES[monthNumber(m) - 1]} de ${year}`}
-                        inProgress={m.month.slice(0, 7) >= thisMonth}
-                        onPay={() =>
-                          markPaid.mutate({
-                            year,
-                            month: monthNumber(m),
-                            paidOn: todayIso(),
-                          })
-                        }
-                        onUnmark={() => askUnmark(m)}
-                      />
-                    </td>
-                  </tr>
+        <div role="tablist" className="tabs tax-tabs">
+          {TABS.map((t) => (
+            <button
+              key={t.value}
+              role="tab"
+              id={`${tabsId}-${t.value}`}
+              aria-selected={tab === t.value}
+              aria-controls={`${tabsId}-panel`}
+              onClick={() => setTab(t.value)}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        {tab === 'monthly' && (
+          <div role="tabpanel" id={`${tabsId}-panel`} aria-labelledby={`${tabsId}-monthly`}>
+            {taxYear.isPending && <p className="muted">Carregando imposto…</p>}
+            {taxYear.isError && (
+              <p className="alert error" role="alert">
+                {taxYear.error.message}
+              </p>
+            )}
+            {data && (
+              <p className="muted">
+                Prejuízo a compensar: Comum {brl(data.comum_loss_end)} · FII {brl(data.fii_loss_end)}
+              </p>
+            )}
+            {!data ? null : !months.some(hasActivity) ? (
+              <p className="muted">Nenhuma venda em {year}.</p>
+            ) : (
+              <div className="table-wrap">
+                <table className="data" aria-label="Imposto por mês">
+                  <thead>
+                    <tr>
+                      <th>Mês</th>
+                      <th className="num">Vendas ações</th>
+                      <th className="num">Comum</th>
+                      <th className="num">FII</th>
+                      <th className="num">DARF</th>
+                      <th>Vence</th>
+                      <th>Situação</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {months.map((m) => (
+                      <tr key={m.month}>
+                        <td>
+                          <button className="link" onClick={() => setOpenMonth(monthNumber(m))}>
+                            {MONTH_ABBR[monthNumber(m) - 1]}
+                          </button>
+                        </td>
+                        <td className="num">{isZero(m.stock_sales) ? '—' : brl(m.stock_sales)}</td>
+                        <td className="num">{comumCell(m, brl)}</td>
+                        <td className="num">{isZero(m.fii_tax) ? '—' : brl(m.fii_tax)}</td>
+                        <td className="num">{isZero(m.darf) ? '—' : brl(m.darf)}</td>
+                        <td>{m.status === 'NO_TAX' || m.status === 'CARRIED' ? '—' : dayMonth(m.due_date)}</td>
+                        <td>
+                          <Status
+                            m={m}
+                            label={`${MONTH_NAMES[monthNumber(m) - 1]} de ${year}`}
+                            inProgress={m.month.slice(0, 7) >= thisMonth}
+                            onPay={() =>
+                              markPaid.mutate({
+                                year,
+                                month: monthNumber(m),
+                                paidOn: todayIso(),
+                              })
+                            }
+                            onUnmark={() => askUnmark(m)}
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            {(warnings.length > 0 || withoutFees.length > 0) && (
+              <ul className="notes">
+                {withoutFees.length > 0 && (
+                  <li>
+                    <strong>{withoutFees.join(', ')}:</strong> {FEES_NOTE}
+                  </li>
+                )}
+                {warnings.map(({ m, w }) => (
+                  <li key={`${m.month}-${w}`}>
+                    <strong>{MONTH_ABBR[monthNumber(m) - 1]}:</strong> {warningText(w, m, brl)}
+                  </li>
                 ))}
-              </tbody>
-            </table>
+              </ul>
+            )}
+            <p className="chart-note">{TAX_FOOTER}</p>
           </div>
         )}
-        {(warnings.length > 0 || withoutFees.length > 0) && (
-          <ul className="notes">
-            {withoutFees.length > 0 && (
-              <li>
-                <strong>{withoutFees.join(', ')}:</strong> {FEES_NOTE}
-              </li>
-            )}
-            {warnings.map(({ m, w }) => (
-              <li key={`${m.month}-${w}`}>
-                <strong>{MONTH_ABBR[monthNumber(m) - 1]}:</strong> {warningText(w, m, brl)}
-              </li>
-            ))}
-          </ul>
-        )}
-        <p className="chart-note">
-          Os números são informativos e não substituem os informes da corretora, da B3 nem um contador na declaração do Imposto de Renda.
-        </p>
       </section>
+
+      {tab === 'annual' && (
+        <div role="tabpanel" id={`${tabsId}-panel`} aria-labelledby={`${tabsId}-annual`} className="page">
+          <DeclarationTab year={year} onEditOpening={() => setEditingBalance(true)} />
+        </div>
+      )}
 
       {openMonth != null && <TaxMonthDetail year={year} month={openMonth} onClose={() => setOpenMonth(null)} />}
       {editingBalance && !settings.isPending && <OpeningBalanceDialog initial={settings.data} onClose={() => setEditingBalance(false)} />}
@@ -202,18 +242,15 @@ function Status({ m, label, inProgress, onPay, onUnmark }: { m: TaxMonth; label:
   }
 }
 
-const FEES_NOTE =
-  'Operações importadas da B3 vêm sem taxas, por isso o lucro pode estar um pouco acima do real. Edite as taxas da operação para o valor exato.'
-
 function warningText(w: TaxMonth['warnings'][number], m: TaxMonth, brl: (v: string) => string): string {
   switch (w) {
     case 'SAME_DAY_TRADES':
-      return 'Este mês tem compra e venda do mesmo ativo no mesmo dia. Se foi day trade, o InvestTrack não calcula esse imposto.'
+      return SAME_DAY_NOTE
     case 'SALES_WITHOUT_FEES':
       return FEES_NOTE
     case 'PAID_AMOUNT_DIFFERS':
       return `Pago ${brl(m.paid_amount ?? '0')}, recalculado ${brl(m.darf)}.`
     case 'EXCLUDED_ASSETS':
-      return 'ETFs de renda fixa ficam fora: o imposto é retido na fonte.'
+      return EXCLUDED_NOTE
   }
 }

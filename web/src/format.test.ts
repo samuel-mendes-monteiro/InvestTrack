@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { brDate, brl, divideDecimal, isZero, multiplierToPercent, multiplyDecimals, parseDecimal, wholePct, pct, perShare, quantity, sumDecimals, todayIso } from './format'
+import { brDate, brl, divideDecimal, formatCnpj, plainBrl, isZero, multiplierToPercent, multiplyDecimals, parseDecimal, wholePct, pct, perShare, quantity, sumDecimals, todayIso } from './format'
 
 // Same cases as the Streamlit helpers' tests, so both frontends agree.
 describe('brl', () => {
@@ -104,4 +104,17 @@ test('multiplies decimals exactly', () => {
   expect(multiplyDecimals('50.00000000', '39.32')).toBe('1966.0000000000')
   expect(multiplyDecimals('-2', '1.5')).toBe('-3.0')
   expect(multiplyDecimals('0E-8', '42.27')).toBe('0.0000000000')
+})
+
+test('plainBrl is the number as typed in the Receita program: no R$, no thousands', () => {
+  expect(plainBrl('6050')).toBe('6050,00')
+  expect(plainBrl('1234567.891')).toBe('1234567,89')
+  expect(plainBrl('-300.5')).toBe('-300,50')
+  expect(plainBrl('0E-8')).toBe('0,00')
+})
+
+test('formatCnpj punctuates 14 characters and leaves anything else alone', () => {
+  expect(formatCnpj('33000167000101')).toBe('33.000.167/0001-01')
+  expect(formatCnpj('12ABC34501DE35')).toBe('12.ABC.345/01DE-35')
+  expect(formatCnpj('123')).toBe('123')
 })

@@ -63,6 +63,21 @@ export function brl(value: string | null | undefined): string {
   return value == null ? '—' : 'R$ ' + toBr(value, 2)
 }
 
+/**
+ * "6050" -> "6050,00": the number as typed in the Receita's IRPF program,
+ * whose fields take a comma and no thousands dots (and no "R$").
+ */
+export function plainBrl(value: string): string {
+  const { negative, digits } = round(value, 2)
+  return `${negative ? '-' : ''}${digits.slice(0, -2)},${digits.slice(-2)}`
+}
+
+/** "33000167000101" -> "33.000.167/0001-01". Not 14 characters: as it came. */
+export function formatCnpj(cnpj: string): string {
+  if (cnpj.length !== 14) return cnpj
+  return `${cnpj.slice(0, 2)}.${cnpj.slice(2, 5)}.${cnpj.slice(5, 8)}/${cnpj.slice(8, 12)}-${cnpj.slice(12)}`
+}
+
 /** "8.57" -> "+8,57%". null -> "—". */
 export function pct(value: string | null | undefined): string {
   if (value == null) return '—'

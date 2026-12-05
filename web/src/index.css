@@ -2095,3 +2095,133 @@ button.danger-solid {
     gap: 2px 12px;
   }
 }
+
+/* --- Declaração anual ---------------------------------------------------- */
+
+/* The tabs sit under the card's head, flush with the card's content. */
+.tax-tabs {
+  margin: 4px 0 14px;
+}
+
+.decl-section h2 {
+  font-size: 1.1rem;
+}
+
+.decl-items {
+  display: flex;
+  flex-direction: column;
+}
+
+.decl-item {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.decl-item:first-child {
+  padding-top: 0;
+}
+
+.decl-item:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.decl-item-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 6px;
+}
+
+/* The CNPJ goes to the right of the code and ticker, or wraps under them. */
+.decl-cnpj {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+table.data .decl-cnpj {
+  margin-left: 0;
+}
+
+.decl-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.decl-label {
+  flex: none;
+  min-width: 96px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.decl-value {
+  font-variant-numeric: tabular-nums;
+}
+
+.decl-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 32px;
+}
+
+.decl-loss {
+  margin: 0 0 8px;
+}
+
+.decl-note {
+  margin: 0;
+  font-size: 0.85rem;
+}
+
+.decl-warnings {
+  margin: 0;
+}
+
+/* Copy to the Receita's program: small, beside the value it copies. */
+button.copy {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  font-size: 0.8rem;
+  color: var(--muted);
+  vertical-align: middle;
+}
+
+button.copy:hover {
+  color: var(--text);
+}
+
+button.copy .icon {
+  width: 14px;
+  height: 14px;
+}
+
+button.copy.compact {
+  padding: 2px 4px;
+  border-color: transparent;
+}
+
+button.copy.compact:hover {
+  border-color: var(--border);
+}
+
+@media (max-width: 640px) {
+  .decl-cnpj {
+    margin-left: 0;
+  }
+
+  .decl-field {
+    flex-wrap: wrap;
+  }
+}
