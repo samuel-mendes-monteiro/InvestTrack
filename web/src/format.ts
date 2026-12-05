@@ -53,6 +53,11 @@ function toBr(value: string, places: number): string {
   return (negative ? '-' : '') + whole + fraction
 }
 
+/** "1234.5" -> "1.234,50": a stored amount put back in a form field the way it is typed. */
+export function brDecimal(value: string): string {
+  return toBr(value, 2)
+}
+
 /** "1234.5" -> "R$ 1.234,50". null -> "—". */
 export function brl(value: string | null | undefined): string {
   return value == null ? '—' : 'R$ ' + toBr(value, 2)

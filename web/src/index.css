@@ -223,9 +223,12 @@ h2 {
   padding: 6px 14px;
 }
 
-/* Five tabs plus the actions: the e-mail is the first thing to give up its
-   room (it stays in the Sair button's tooltip), then the tabs scroll sideways. */
-@media (max-width: 1400px) {
+/* Six tabs plus the actions don't fit on one line below about 1460px. As the
+   window narrows, in this order: the e-mail goes (it stays in the Sair
+   button's tooltip) below 1480px, the "Nova operação" text below 1320px, the
+   tab icons below 1180px, and below 960px the tabs move to the bottom bar.
+   Each step was measured: change a tab's label and measure again. */
+@media (max-width: 1480px) {
   .topbar .email {
     display: none;
   }
@@ -359,6 +362,7 @@ label.inline {
 .backdrop {
   position: fixed;
   inset: 0;
+  z-index: 20; /* above the sticky header (10), so it never covers a dialog's title */
   display: flex;
   align-items: flex-start;
   justify-content: center;
@@ -992,7 +996,7 @@ a.button:focus-visible {
 }
 
 /* Tablets and small laptops: the tabs drop their icons and tighten up to fit one line. */
-@media (max-width: 1000px) and (min-width: 901px) {
+@media (max-width: 1180px) and (min-width: 961px) {
   .topbar {
     column-gap: 8px;
   }
@@ -1007,7 +1011,7 @@ a.button:focus-visible {
 }
 
 /* Phones and tablets: the areas move to a tab bar at the bottom, within thumb's reach. */
-@media (max-width: 900px) {
+@media (max-width: 960px) {
   /* backdrop-filter would make the header the box that position: fixed is
      measured from, pinning the tab bar to the header instead of the screen. */
   .topbar {
@@ -1043,6 +1047,13 @@ a.button:focus-visible {
     font-weight: 600;
   }
 
+  /* Six areas on a phone: a label that still doesn't fit ends in "…" instead of running into its neighbor. */
+  .topbar .app-nav a span {
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   /* Room for the tab bar, so it never covers the end of a page. */
   main {
     padding-bottom: 88px;
@@ -1051,7 +1062,7 @@ a.button:focus-visible {
 }
 
 /* Short of room, "Nova operação" keeps only its + (the text stays for screen readers). */
-@media (max-width: 1000px) {
+@media (max-width: 1320px) {
   .topbar button.new-operation {
     padding: 6px;
   }
@@ -1381,7 +1392,7 @@ a.button:focus-visible {
 }
 
 /* No e-mail beside it (see .topbar .email): just the round avatar. */
-@media (max-width: 1400px) {
+@media (max-width: 1480px) {
   .topbar .profile-button {
     padding: 3px;
   }
@@ -2023,7 +2034,13 @@ button.danger-solid {
 
 /* Tax: the month detail dialog and the page's notes. */
 .modal.wide {
-  width: min(880px, 100%);
+  width: min(1000px, 100%);
+}
+
+/* The type picker in a table row: as narrow as its longest option. */
+.modal.wide td select {
+  width: auto;
+  padding: 2px 4px;
 }
 
 .summary {

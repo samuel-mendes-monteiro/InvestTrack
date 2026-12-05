@@ -102,7 +102,7 @@ const PAGES = [
   { path: '/patrimonio', label: 'Patrimônio', icon: <BarsIcon />, element: <NetWorthPage /> },
   { path: '/rentabilidade', label: 'Rentabilidade', icon: <ChartIcon />, element: <PerformancePage /> },
   { path: '/proventos', label: 'Proventos', icon: <CoinsIcon />, element: <IncomePage /> },
-  { path: '/imposto', label: 'Imposto de Renda', icon: <ReceiptIcon />, element: <TaxPage /> },
+  { path: '/imposto', label: 'Imposto', icon: <ReceiptIcon />, element: <TaxPage /> },
   { path: '/operacoes', label: 'Operações', icon: <ListIcon />, element: <OperationsPage /> },
 ]
 

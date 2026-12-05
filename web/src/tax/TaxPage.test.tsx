@@ -130,6 +130,39 @@ test('marks a DARF as paid and unmarks it after confirming', async () => {
   await vi.waitFor(() => expect(api.requests.some((r) => r.method === 'DELETE')).toBe(true))
 })
 
+test('says prejuízo, not isento, in a month that closed at a loss', async () => {
+  routes({
+    'GET /tax/2026': {
+      body: taxYear([
+        taxMonth({ month: '2026-03-01', stock_sales: '9000.00', comum_result: '-1000.00', comum_tax: '0.00', darf: '0.00', status: 'NO_TAX' }),
+      ]),
+    },
+  })
+  renderWithApp(<TaxPage />)
+  await openYear2026()
+
+  const mar = (await screen.findByRole('button', { name: 'Mar' })).closest('tr')!
+  expect(mar).toHaveTextContent('prejuízo')
+  expect(mar).not.toHaveTextContent('isento')
+})
+
+test('gives the missing-fees note once, naming every month it applies to', async () => {
+  routes({
+    'GET /tax/2026': {
+      body: taxYear([
+        taxMonth({ month: '2026-01-01', warnings: ['SALES_WITHOUT_FEES'] }),
+        taxMonth({ month: '2026-02-01', warnings: ['SALES_WITHOUT_FEES'] }),
+      ]),
+    },
+  })
+  renderWithApp(<TaxPage />)
+  await openYear2026()
+
+  const note = await screen.findByText(/vêm sem taxas/)
+  expect(screen.getAllByText(/vêm sem taxas/)).toHaveLength(1)
+  expect(note.closest('li')).toHaveTextContent(/^Jan, Fev:/)
+})
+
 test('shows the warnings of a month and the overdue hint', async () => {
   routes({
     'GET /tax/2026': {
@@ -281,5 +314,5 @@ test('shows the saved settings in the dialog even when they load late', async ()
   await userEvent.click(await screen.findByRole('button', { name: 'Prejuízos iniciais' }))
   const dialog = await screen.findByRole('dialog')
   expect(within(dialog).getByLabelText('Mês de início')).toHaveValue('2025-01')
-  expect(within(dialog).getByLabelText('Prejuízo Comum (R$)')).toHaveValue('500.00')
+  expect(within(dialog).getByLabelText('Prejuízo Comum (R$)')).toHaveValue('500,00')
 })

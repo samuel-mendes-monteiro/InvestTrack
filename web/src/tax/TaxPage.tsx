@@ -15,6 +15,13 @@ function isExempt(m: TaxMonth) {
   return !isZero(m.stock_sales) && (underLimit.startsWith('-') || isZero(underLimit)) && isZero(m.comum_tax)
 }
 
+/** What the Comum column says: the tax, "isento", or that the month closed at a loss. */
+function comumCell(m: TaxMonth, brl: (v: string) => string) {
+  if (!isZero(m.comum_tax)) return brl(m.comum_tax)
+  if (m.comum_result.startsWith('-')) return 'prejuízo'
+  return isExempt(m) ? 'isento' : '—'
+}
+
 const hasActivity = (m: TaxMonth) => [m.stock_sales, m.comum_result, m.fii_result, m.darf].some((v) => !isZero(v))
 
 export function TaxPage() {
@@ -47,7 +54,9 @@ export function TaxPage() {
   const data = taxYear.data
   const months = data?.months ?? []
   const thisMonth = todayIso().slice(0, 7)
-  const warnings = months.flatMap((m) => m.warnings.map((w) => ({ m, w })))
+  // The fee note is the same in every month with imported trades: say it once, naming the months.
+  const warnings = months.flatMap((m) => m.warnings.filter((w) => w !== 'SALES_WITHOUT_FEES').map((w) => ({ m, w })))
+  const withoutFees = months.filter((m) => m.warnings.includes('SALES_WITHOUT_FEES')).map((m) => MONTH_ABBR[monthNumber(m) - 1])
   const error = markPaid.error ?? unmark.error
 
   return (
@@ -106,7 +115,7 @@ export function TaxPage() {
                       </button>
                     </td>
                     <td className="num">{isZero(m.stock_sales) ? '—' : brl(m.stock_sales)}</td>
-                    <td className="num">{isExempt(m) ? 'isento' : isZero(m.comum_tax) ? '—' : brl(m.comum_tax)}</td>
+                    <td className="num">{comumCell(m, brl)}</td>
                     <td className="num">{isZero(m.fii_tax) ? '—' : brl(m.fii_tax)}</td>
                     <td className="num">{isZero(m.darf) ? '—' : brl(m.darf)}</td>
                     <td>{m.status === 'NO_TAX' || m.status === 'CARRIED' ? '—' : dayMonth(m.due_date)}</td>
@@ -131,8 +140,13 @@ export function TaxPage() {
             </table>
           </div>
         )}
-        {warnings.length > 0 && (
+        {(warnings.length > 0 || withoutFees.length > 0) && (
           <ul className="notes">
+            {withoutFees.length > 0 && (
+              <li>
+                <strong>{withoutFees.join(', ')}:</strong> {FEES_NOTE}
+              </li>
+            )}
             {warnings.map(({ m, w }) => (
               <li key={`${m.month}-${w}`}>
                 <strong>{MONTH_ABBR[monthNumber(m) - 1]}:</strong> {warningText(w, m, brl)}
@@ -188,12 +202,15 @@ function Status({ m, label, inProgress, onPay, onUnmark }: { m: TaxMonth; label:
   }
 }
 
+const FEES_NOTE =
+  'Operações importadas da B3 vêm sem taxas, por isso o lucro pode estar um pouco acima do real. Edite as taxas da operação para o valor exato.'
+
 function warningText(w: TaxMonth['warnings'][number], m: TaxMonth, brl: (v: string) => string): string {
   switch (w) {
     case 'SAME_DAY_TRADES':
       return 'Este mês tem compra e venda do mesmo ativo no mesmo dia. Se foi day trade, o InvestTrack não calcula esse imposto.'
     case 'SALES_WITHOUT_FEES':
-      return 'Operações importadas da B3 vêm sem taxas, por isso o lucro pode estar um pouco acima do real. Edite as taxas da operação para o valor exato.'
+      return FEES_NOTE
     case 'PAID_AMOUNT_DIFFERS':
       return `Pago ${brl(m.paid_amount ?? '0')}, recalculado ${brl(m.darf)}.`
     case 'EXCLUDED_ASSETS':

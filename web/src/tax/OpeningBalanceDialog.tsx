@@ -1,15 +1,17 @@
 import { useState, type FormEvent } from 'react'
 import { useSetTaxSettings } from '../api/queries'
 import { Modal } from '../components/Modal'
-import { decimalField } from '../format'
+import { brDecimal, decimalField, isZero } from '../format'
 
 type Initial = { start_month: string | null; comum_loss: string; fii_loss: string }
 
 /** Where the calculation starts and the losses you already carried into it. */
 export function OpeningBalanceDialog({ initial, onClose }: { initial: Initial | undefined; onClose: () => void }) {
   const [start, setStart] = useState(initial?.start_month?.slice(0, 7) ?? '')
-  const [comum, setComum] = useState(initial && initial.comum_loss !== '0.00' ? initial.comum_loss : '')
-  const [fii, setFii] = useState(initial && initial.fii_loss !== '0.00' ? initial.fii_loss : '')
+  // Shown as typed ("1.234,50"), not as the API sends it ("1234.50").
+  const asTyped = (loss: string | undefined) => (loss == null || isZero(loss) ? '' : brDecimal(loss))
+  const [comum, setComum] = useState(asTyped(initial?.comum_loss))
+  const [fii, setFii] = useState(asTyped(initial?.fii_loss))
   const [invalid, setInvalid] = useState<string | null>(null)
   const save = useSetTaxSettings()
 
