@@ -142,6 +142,13 @@
 
 /* --- Wallet picker (top of the sidebar) ------------------------------------ */
 
+@media (max-width: 899.98px) {
+  .wallet-picker-panel {
+    min-width: max(100%, 200px);
+    max-width: min(280px, 90vw);
+  }
+}
+
 .wallet-picker {
   position: relative;
   min-width: 0;
@@ -189,8 +196,10 @@
   z-index: 30;
   top: calc(100% + 4px);
   left: 0;
-  min-width: max(100%, 200px);
-  max-width: 280px;
+  /* No wider than the picker: the sidebar would clip it (and scroll sideways).
+     Long names end in "…" instead. On phones the bar has room for more. */
+  min-width: 100%;
+  max-width: 100%;
   max-height: 60vh;
   overflow-y: auto;
   padding: 4px;

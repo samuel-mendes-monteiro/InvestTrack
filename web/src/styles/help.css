@@ -155,7 +155,7 @@
   width: 32px;
   height: 18px;
   border-radius: 999px;
-  background: var(--border);
+  background: var(--control-border);
   transition: background 0.15s;
 }
 

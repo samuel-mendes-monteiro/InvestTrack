@@ -3,7 +3,7 @@ import { Area, CartesianGrid, ComposedChart, Line, ResponsiveContainer, Tooltip,
 import type { Schemas } from '../api/queries'
 import { brDate, pct } from '../format'
 
-// The portfolio is the accent-colored area, as on the Carteira's net worth
+// The portfolio is the blue (--chart-1) area, as on the Carteira's net worth
 // chart; the benchmarks are thin lines to compare it with.
 const SERIES = [
   { key: 'twr', label: 'Carteira', color: 'var(--chart-1)' },

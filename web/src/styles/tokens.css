@@ -9,7 +9,8 @@
   --bg: #ffffff;
   --surface: #fafafa; /* menus, dialogs, alerts */
   --raised: #f0f0f0; /* hover, the selected nav item */
-  --border: #e8e8e8;
+  --border: #e8e8e8; /* hairlines between sections and rows */
+  --control-border: #c4c4c4; /* the outline of fields, which must be seen to be found */
   --text: #111111;
   --muted: #6f6f6f;
   --primary: #111111; /* the solid button */
@@ -40,6 +41,7 @@
     --surface: #0a0a0a;
     --raised: #161616;
     --border: #262626;
+    --control-border: #3d3d3d;
     --text: #ededed;
     --muted: #8f8f8f;
     --primary: #ededed;
