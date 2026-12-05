@@ -25,7 +25,7 @@
 }
 
 .goal-bar .progress-fill {
-  background: var(--text);
+  background: var(--accent);
 }
 
 .goal-line {
@@ -229,6 +229,7 @@
 .wallet-picker-panel .icon {
   width: 16px;
   height: 16px;
+  color: var(--accent);
 }
 
 .wallet-picker-panel hr {

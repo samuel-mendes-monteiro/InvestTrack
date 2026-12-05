@@ -54,9 +54,9 @@ select {
   background: var(--bg);
 }
 
-/* One focus ring everywhere, visible on black and on white. */
+/* One focus ring everywhere, in the accent. */
 :focus-visible {
-  outline: 2px solid var(--text);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 

@@ -205,7 +205,8 @@
 .step-number {
   display: block;
   margin-bottom: 12px;
-  color: var(--muted);
+  color: var(--accent);
+  font-weight: 600;
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }

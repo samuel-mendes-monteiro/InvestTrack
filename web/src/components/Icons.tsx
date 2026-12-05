@@ -129,7 +129,7 @@ export const CheckIcon = () => (
 
 export const LogoMark = () => (
   <svg className="logo-mark" viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">
-    <rect width="24" height="24" rx="6" fill="var(--text)" />
-    <path d="m6 15 4-4 3 3 5-6" fill="none" stroke="var(--bg)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
+    <rect width="24" height="24" rx="6" fill="var(--primary)" />
+    <path d="m6 15 4-4 3 3 5-6" fill="none" stroke="var(--on-primary)" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
   </svg>
 )
