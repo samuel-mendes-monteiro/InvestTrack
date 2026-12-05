@@ -120,12 +120,12 @@ export function ManageWalletsDialog({ initialId, onClose }: { initialId?: number
           <h3>{editing === null ? 'Nova carteira' : 'Editar carteira'}</h3>
           <label>
             Nome
-            <input value={shown.name} onChange={set('name')} placeholder="Aposentadoria" maxLength={40} />
+            <input value={shown.name} onChange={set('name')} placeholder="Ex.: Aposentadoria" maxLength={40} />
           </label>
           <div className="grid2">
             <label>
               Meta (R$)
-              <input inputMode="decimal" value={shown.amount} onChange={set('amount')} placeholder="100.000,00" />
+              <input inputMode="decimal" value={shown.amount} onChange={set('amount')} placeholder="Ex.: 100.000,00" />
             </label>
             <label>
               Mês da meta

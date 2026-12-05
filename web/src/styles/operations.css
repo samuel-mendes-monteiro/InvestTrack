@@ -43,7 +43,7 @@ table.ops tbody tr:hover > * {
 }
 
 .row-actions button.danger {
-  border-color: color-mix(in srgb, var(--negative) 45%, var(--border));
+  border-color: transparent;
 }
 
 .page .card > h2 {

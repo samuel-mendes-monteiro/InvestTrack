@@ -46,7 +46,9 @@ button {
 
 input,
 select {
-  padding: 8px 10px;
+  box-sizing: border-box;
+  height: 36px;
+  padding: 0 10px;
   border: 1px solid var(--control-border);
   border-radius: var(--radius);
   background: var(--bg);
@@ -79,6 +81,17 @@ button {
   border-radius: var(--radius);
   background: transparent;
   cursor: pointer;
+}
+
+input::placeholder {
+  color: var(--muted);
+  opacity: 0.7;
+}
+
+/* Native checkboxes and radios keep their own size. */
+input[type='checkbox'],
+input[type='radio'] {
+  height: auto;
 }
 
 button:hover:not(:disabled) {

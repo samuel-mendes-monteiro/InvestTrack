@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { CloseIcon } from './Icons'
 
-/** A centered dialog over the page. Esc or a click outside closes it. */
+/** A dialog over the page: a title bar with a close button, then the content. Esc or a click outside closes it too. */
 export function Modal({
   title,
   onClose,
@@ -25,7 +26,8 @@ export function Modal({
 
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null
-    box.current?.querySelector<HTMLElement>('input, select, button')?.focus()
+    // The first field, not the close button in the title bar: you opened it to type.
+    box.current?.querySelector<HTMLElement>('.modal-body :is(input, select, button)')?.focus()
     // Dialogs can stack (a confirm over a form). Every one listens on document,
     // so only the topmost, the last backdrop in the page, answers to Esc.
     const onKey = (e: KeyboardEvent) => {
@@ -42,8 +44,13 @@ export function Modal({
   return (
     <div className="backdrop" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div ref={box} className={className ? `modal ${className}` : 'modal'} role="dialog" aria-modal="true" aria-labelledby={titleId}>
-        <h2 id={titleId}>{title}</h2>
-        {children}
+        <header className="modal-head">
+          <h2 id={titleId}>{title}</h2>
+          <button type="button" className="modal-close" aria-label="Fechar janela" onClick={onClose}>
+            <CloseIcon />
+          </button>
+        </header>
+        <div className="modal-body">{children}</div>
       </div>
     </div>
   )

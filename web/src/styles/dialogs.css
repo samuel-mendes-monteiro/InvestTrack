@@ -1,3 +1,91 @@
+/* --- Dialogs ---------------------------------------------------------------- */
+
+/* A panel over the page: a title bar, the content, and the actions in a footer
+   of their own. One border, one shadow, nothing glowing. */
+.modal {
+  width: min(560px, 100%);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  box-shadow: var(--shadow-float);
+}
+
+@media (prefers-color-scheme: dark) {
+  .modal {
+    background: var(--surface);
+  }
+}
+
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px 14px 24px;
+  border-bottom: 1px solid var(--border);
+}
+
+.modal-head h2 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.modal-close {
+  display: inline-grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: none;
+  color: var(--muted);
+}
+
+.modal-close:hover:not(:disabled) {
+  color: var(--text);
+}
+
+.modal-close .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.modal-body {
+  padding: 20px 24px 24px;
+}
+
+/* Fields inside a panel take the panel's colour: a black box on grey reads as a hole. */
+.modal input:not([type='checkbox'], [type='radio']),
+.modal select {
+  background: transparent;
+}
+
+.modal label,
+.modal legend {
+  gap: 6px;
+  font-size: 13px;
+}
+
+/* A section inside a dialog ("Nova carteira"): a small label, not a second title. */
+.modal-body h3 {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+/* The buttons that end a dialog sit in a footer across its whole width. */
+.modal-body > .actions:last-child,
+.modal-body > form > .actions:last-child,
+.modal-body > .stack > form > .actions:last-child,
+.modal-body > .stack > .actions:last-child {
+  margin: 8px -24px -24px;
+  padding: 14px 24px;
+  border-top: 1px solid var(--border);
+}
+
 /* --- Confirm dialog ------------------------------------------------------- */
 
 /* A question, not a form: narrower, and centered rather than near the top. */
@@ -11,7 +99,7 @@
 }
 
 .modal.confirm p {
-  margin: 0 0 20px;
+  margin: 0 0 8px;
   color: var(--muted);
 }
 
@@ -82,7 +170,7 @@
 }
 
 @media (max-width: 640px) {
-  .modal.wide {
+  .modal.wide .modal-body {
     padding: 14px;
   }
 

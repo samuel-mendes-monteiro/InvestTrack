@@ -6,10 +6,6 @@ h2 {
   font-weight: 600;
 }
 
-.modal h2 {
-  margin-top: 0;
-}
-
 
 .metrics {
   display: grid;
@@ -143,18 +139,9 @@ label.inline {
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding: 64px 16px;
+  padding: 10vh 16px 48px;
   overflow-y: auto;
-  background: rgb(0 0 0 / 0.6);
-}
-
-.modal {
-  width: min(520px, 100%);
-  padding: 24px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-panel);
-  background: var(--surface);
-  box-shadow: var(--shadow-float);
+  background: rgb(0 0 0 / 0.55);
 }
 
 .grid2 {
@@ -266,13 +253,14 @@ p.small {
   font-size: 0.85rem;
 }
 
+/* Destructive, but not shouting: red text, no box until you point at it. */
 button.danger {
-  border-color: var(--negative);
+  border-color: transparent;
   color: var(--negative);
 }
 
-.modal {
-  width: min(620px, 100%);
+button.danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--negative) 10%, transparent);
 }
 
 /* A text action ("Editar meta", "Gerenciar"): underlined on hover, never blue. */
