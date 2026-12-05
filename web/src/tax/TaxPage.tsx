@@ -5,7 +5,7 @@ import { brDate, isZero, sumDecimals, todayIso } from '../format'
 import { usePrivateFormat } from '../privacy'
 import { OpeningBalanceDialog } from './OpeningBalanceDialog'
 import { TaxMonthDetail } from './TaxMonthDetail'
-import { dayMonth, EXEMPTION_LIMIT, MONTH_ABBR } from './labels'
+import { dayMonth, EXEMPTION_LIMIT, MONTH_ABBR, MONTH_NAMES } from './labels'
 
 const monthNumber = (m: TaxMonth) => Number(m.month.slice(5, 7))
 
@@ -15,8 +15,7 @@ function isExempt(m: TaxMonth) {
   return !isZero(m.stock_sales) && (underLimit.startsWith('-') || isZero(underLimit)) && isZero(m.comum_tax)
 }
 
-const hasActivity = (m: TaxMonth) =>
-  [m.stock_sales, m.comum_result, m.fii_result, m.darf].some((v) => !isZero(v))
+const hasActivity = (m: TaxMonth) => [m.stock_sales, m.comum_result, m.fii_result, m.darf].some((v) => !isZero(v))
 
 export function TaxPage() {
   const { brl } = usePrivateFormat()
@@ -31,7 +30,9 @@ export function TaxPage() {
   const unmark = useUnmarkDarfPaid()
   const confirm = useConfirm()
 
-  const firstYear = Number(settings.data?.start_month?.slice(0, 4) ?? thisYear)
+  // The year query reports the first calculated month over the whole history,
+  // which is set even when the opening dialog was never saved.
+  const firstYear = Number((taxYear.data?.start_month ?? settings.data?.start_month)?.slice(0, 4) ?? thisYear)
   const years = Array.from({ length: Math.max(thisYear - firstYear, 0) + 1 }, (_, i) => thisYear - i)
 
   async function askUnmark(m: TaxMonth) {
@@ -43,11 +44,9 @@ export function TaxPage() {
     if (ok) unmark.mutate({ year, month: monthNumber(m) })
   }
 
-  if (taxYear.isPending) return <p className="muted">Carregando imposto…</p>
-  if (taxYear.isError) return <p className="alert error">{taxYear.error.message}</p>
-
   const data = taxYear.data
-  const months = data.months
+  const months = data?.months ?? []
+  const thisMonth = todayIso().slice(0, 7)
   const warnings = months.flatMap((m) => m.warnings.map((w) => ({ m, w })))
   const error = markPaid.error ?? unmark.error
 
@@ -71,10 +70,18 @@ export function TaxPage() {
           </label>
           <button onClick={() => setEditingBalance(true)}>Prejuízos iniciais</button>
         </div>
-        <p className="muted">
-          Prejuízo a compensar: Comum {brl(data.comum_loss_end)} · FII {brl(data.fii_loss_end)}
-        </p>
-        {!months.some(hasActivity) ? (
+        {taxYear.isPending && <p className="muted">Carregando imposto…</p>}
+        {taxYear.isError && (
+          <p className="alert error" role="alert">
+            {taxYear.error.message}
+          </p>
+        )}
+        {data && (
+          <p className="muted">
+            Prejuízo a compensar: Comum {brl(data.comum_loss_end)} · FII {brl(data.fii_loss_end)}
+          </p>
+        )}
+        {!data ? null : !months.some(hasActivity) ? (
           <p className="muted">Nenhuma venda em {year}.</p>
         ) : (
           <div className="table-wrap">
@@ -104,7 +111,19 @@ export function TaxPage() {
                     <td className="num">{isZero(m.darf) ? '—' : brl(m.darf)}</td>
                     <td>{m.status === 'NO_TAX' || m.status === 'CARRIED' ? '—' : dayMonth(m.due_date)}</td>
                     <td>
-                      <Status m={m} onPay={() => markPaid.mutate({ year, month: monthNumber(m), paidOn: todayIso() })} onUnmark={() => askUnmark(m)} />
+                      <Status
+                        m={m}
+                        label={`${MONTH_NAMES[monthNumber(m) - 1]} de ${year}`}
+                        inProgress={m.month.slice(0, 7) >= thisMonth}
+                        onPay={() =>
+                          markPaid.mutate({
+                            year,
+                            month: monthNumber(m),
+                            paidOn: todayIso(),
+                          })
+                        }
+                        onUnmark={() => askUnmark(m)}
+                      />
                     </td>
                   </tr>
                 ))}
@@ -122,39 +141,46 @@ export function TaxPage() {
           </ul>
         )}
         <p className="chart-note">
-          Os números são informativos e não substituem os informes da corretora, da B3 nem um contador na declaração do
-          Imposto de Renda.
+          Os números são informativos e não substituem os informes da corretora, da B3 nem um contador na declaração do Imposto de Renda.
         </p>
       </section>
 
       {openMonth != null && <TaxMonthDetail year={year} month={openMonth} onClose={() => setOpenMonth(null)} />}
-      {editingBalance && <OpeningBalanceDialog initial={settings.data} onClose={() => setEditingBalance(false)} />}
+      {editingBalance && !settings.isPending && <OpeningBalanceDialog initial={settings.data} onClose={() => setEditingBalance(false)} />}
     </div>
   )
 }
 
-function Status({ m, onPay, onUnmark }: { m: TaxMonth; onPay: () => void; onUnmark: () => void }) {
+function Status({ m, label, inProgress, onPay, onUnmark }: { m: TaxMonth; label: string; inProgress: boolean; onPay: () => void; onUnmark: () => void }) {
   switch (m.status) {
     case 'NO_TAX':
       return <>—</>
     case 'CARRIED':
       return <>Acumula para o mês seguinte</>
     case 'DUE':
+      // The month isn't over: sales may still change this DARF.
+      if (inProgress) return <span className="muted">mês em andamento</span>
       return (
         <>
-          <span>a pagar</span> <button onClick={onPay}>Marcar como pago</button>
+          <span>a pagar</span>{' '}
+          <button onClick={onPay} aria-label={`Marcar ${label} como pago`}>
+            Marcar como pago
+          </button>
         </>
       )
     case 'PAID':
       return (
-        <button className="link" onClick={onUnmark} title={m.paid_on ? `Pago em ${brDate(m.paid_on)}` : undefined}>
+        <button className="link" onClick={onUnmark} aria-label={`Desmarcar ${label} como pago`} title={m.paid_on ? `Pago em ${brDate(m.paid_on)}` : undefined}>
           pago ✓
         </button>
       )
     case 'OVERDUE':
       return (
         <>
-          <span>vencido</span> <button onClick={onPay}>Marcar como pago</button>
+          <span>vencido</span>{' '}
+          <button onClick={onPay} aria-label={`Marcar ${label} como pago`}>
+            Marcar como pago
+          </button>
           <br />
           <small className="muted">Gere a guia com multa e juros no Sicalc da Receita.</small>
         </>

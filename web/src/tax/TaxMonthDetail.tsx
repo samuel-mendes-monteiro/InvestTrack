@@ -15,7 +15,11 @@ export function TaxMonthDetail({ year, month, onClose }: { year: number; month: 
   return (
     <Modal title={`${MONTH_NAMES[month - 1]} de ${year}`} onClose={onClose} className="wide">
       {detail.isPending && <p className="muted">Carregando…</p>}
-      {detail.isError && <p className="alert error">{detail.error.message}</p>}
+      {detail.isError && (
+        <p className="alert error" role="alert">
+          {detail.error.message}
+        </p>
+      )}
       {setClass.isError && (
         <p className="alert error" role="alert">
           Não foi possível corrigir o tipo: {setClass.error.message}
@@ -53,7 +57,12 @@ export function TaxMonthDetail({ year, month, onClose }: { year: number; month: 
                         aria-label={`Tipo de ${s.ticker}`}
                         value={s.tax_class}
                         disabled={setClass.isPending}
-                        onChange={(e) => setClass.mutate({ ticker: s.ticker, taxClass: e.target.value as TaxClass })}
+                        onChange={(e) =>
+                          setClass.mutate({
+                            ticker: s.ticker,
+                            taxClass: e.target.value as TaxClass,
+                          })
+                        }
                       >
                         {(Object.keys(TAX_CLASSES) as TaxClass[]).map((c) => (
                           <option key={c} value={c}>
@@ -126,9 +135,9 @@ function GroupRow({ name, group }: { name: string; group: Schemas['TaxGroupOut']
 
 function Line({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (
-    <div className="summary-line" style={{ display: 'flex', justifyContent: 'space-between', fontWeight: strong ? 600 : undefined }}>
+    <div className={strong ? 'summary-line strong' : 'summary-line'}>
       <dt>{label}</dt>
-      <dd style={{ margin: 0 }}>{value}</dd>
+      <dd>{value}</dd>
     </div>
   )
 }
