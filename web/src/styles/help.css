@@ -6,7 +6,7 @@
 }
 
 .legal a {
-  color: var(--accent);
+  color: var(--text);
 }
 
 .legal .card > h2 {

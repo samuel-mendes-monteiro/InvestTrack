@@ -339,9 +339,10 @@ ul.small {
   font-size: 0.9rem;
 }
 
+/* The charts' period buttons: part of the charts, so they keep the charts' blue. */
 .segmented-buttons button[aria-pressed='true'] {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  border-color: var(--chart-1);
+  background: color-mix(in srgb, var(--chart-1) 14%, transparent);
   font-weight: 600;
 }
 
@@ -408,14 +409,14 @@ a.button:hover {
 }
 
 a.button.primary {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: #fff;
+  border-color: var(--primary);
+  background: var(--primary);
+  color: var(--on-primary);
   font-weight: 600;
 }
 
 a.button.primary:hover {
-  background: color-mix(in srgb, var(--accent) 88%, #000);
+  opacity: 0.88;
 }
 
 a.button.large {
@@ -423,10 +424,7 @@ a.button.large {
   border-radius: 8px;
 }
 
-a.button:focus-visible {
-  outline: 2px solid var(--accent);
-  outline-offset: 2px;
-}
+
 
 .icon {
   flex: none;

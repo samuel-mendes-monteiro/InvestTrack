@@ -107,7 +107,7 @@ table.positions tbody tr:last-child > * {
 }
 
 table.positions tbody tr:hover > * {
-  background: color-mix(in srgb, var(--accent) 5%, transparent);
+  background: color-mix(in srgb, var(--raised) 60%, transparent);
 }
 
 table.positions .value {
@@ -288,10 +288,11 @@ table.positions .value {
   gap: 16px;
 }
 
+/* The opening block of the welcome, help and legal pages: big title, no box. */
 .welcome-hero {
-  padding: 28px 24px;
-  border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
-  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 14%, var(--surface)), var(--surface) 70%);
+  padding: 8px 0 24px;
+  border-top: none;
+  border-bottom: 1px solid var(--border);
 }
 
 .welcome-hero h1 {
@@ -332,8 +333,7 @@ table.positions .value {
 }
 
 .welcome-way:hover {
-  border-color: var(--accent);
-  transform: translateY(-1px);
+  border-color: var(--muted);
 }
 
 .welcome-way strong {
@@ -372,15 +372,17 @@ table.positions .value {
 
 .welcome-next-icon {
   display: inline-flex;
-  color: var(--accent);
+  color: var(--text);
 }
 
 .welcome-guide {
   padding-left: 4px;
-  color: var(--accent);
+  color: var(--text);
   font-size: 0.9rem;
   font-weight: 500;
-  text-decoration: none;
+  text-decoration: underline;
+  text-decoration-color: var(--border);
+  text-underline-offset: 3px;
 }
 
 .welcome-guide:hover {

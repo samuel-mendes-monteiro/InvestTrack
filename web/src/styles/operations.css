@@ -39,7 +39,7 @@ table.ops tbody tr:last-child > * {
 }
 
 table.ops tbody tr:hover > * {
-  background: color-mix(in srgb, var(--accent) 5%, transparent);
+  background: color-mix(in srgb, var(--raised) 60%, transparent);
 }
 
 .row-actions button.danger {

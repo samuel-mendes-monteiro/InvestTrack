@@ -152,8 +152,7 @@
 }
 
 .kind-switch button[aria-pressed='true'] {
-  background: var(--surface);
-  box-shadow: var(--shadow);
+  background: var(--raised);
   color: var(--text);
   font-weight: 600;
 }
@@ -226,9 +225,10 @@
 }
 
 .card-link a {
-  color: var(--accent);
+  color: var(--text);
   font-weight: 500;
-  text-decoration: none;
+  text-decoration: underline;
+  text-decoration-color: var(--border);
 }
 
 .card-link a:hover {
