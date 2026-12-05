@@ -1,0 +1,176 @@
+import { useState } from 'react'
+import { useMarkDarfPaid, useTaxSettings, useTaxYear, useUnmarkDarfPaid, type TaxMonth } from '../api/queries'
+import { useConfirm } from '../components/useConfirm'
+import { brDate, isZero, sumDecimals, todayIso } from '../format'
+import { usePrivateFormat } from '../privacy'
+import { OpeningBalanceDialog } from './OpeningBalanceDialog'
+import { TaxMonthDetail } from './TaxMonthDetail'
+import { dayMonth, EXEMPTION_LIMIT, MONTH_ABBR } from './labels'
+
+const monthNumber = (m: TaxMonth) => Number(m.month.slice(5, 7))
+
+/** Sales under the limit, with no tax: the stock exemption applied. */
+function isExempt(m: TaxMonth) {
+  const underLimit = sumDecimals([m.stock_sales, `-${EXEMPTION_LIMIT}`])
+  return !isZero(m.stock_sales) && (underLimit.startsWith('-') || isZero(underLimit)) && isZero(m.comum_tax)
+}
+
+const hasActivity = (m: TaxMonth) =>
+  [m.stock_sales, m.comum_result, m.fii_result, m.darf].some((v) => !isZero(v))
+
+export function TaxPage() {
+  const { brl } = usePrivateFormat()
+  const thisYear = new Date().getFullYear()
+  const settings = useTaxSettings()
+  const [chosenYear, setChosenYear] = useState<number | null>(null)
+  const [openMonth, setOpenMonth] = useState<number | null>(null)
+  const [editingBalance, setEditingBalance] = useState(false)
+  const year = chosenYear ?? thisYear
+  const taxYear = useTaxYear(year)
+  const markPaid = useMarkDarfPaid()
+  const unmark = useUnmarkDarfPaid()
+  const confirm = useConfirm()
+
+  const firstYear = Number(settings.data?.start_month?.slice(0, 4) ?? thisYear)
+  const years = Array.from({ length: Math.max(thisYear - firstYear, 0) + 1 }, (_, i) => thisYear - i)
+
+  async function askUnmark(m: TaxMonth) {
+    const ok = await confirm({
+      title: 'Desmarcar pagamento?',
+      message: `O DARF de ${MONTH_ABBR[monthNumber(m) - 1]}/${year} voltará a aparecer como a pagar.`,
+      confirmLabel: 'Desmarcar',
+    })
+    if (ok) unmark.mutate({ year, month: monthNumber(m) })
+  }
+
+  if (taxYear.isPending) return <p className="muted">Carregando imposto…</p>
+  if (taxYear.isError) return <p className="alert error">{taxYear.error.message}</p>
+
+  const data = taxYear.data
+  const months = data.months
+  const warnings = months.flatMap((m) => m.warnings.map((w) => ({ m, w })))
+  const error = markPaid.error ?? unmark.error
+
+  return (
+    <div className="page">
+      {error && (
+        <p className="alert error" role="alert">
+          {error.message}
+        </p>
+      )}
+      <section className="card" aria-labelledby="tax-title">
+        <div className="card-head">
+          <h2 id="tax-title">Imposto de Renda</h2>
+          <label className="inline year-select">
+            Ano
+            <select value={year} onChange={(e) => setChosenYear(Number(e.target.value))}>
+              {years.map((y) => (
+                <option key={y}>{y}</option>
+              ))}
+            </select>
+          </label>
+          <button onClick={() => setEditingBalance(true)}>Prejuízos iniciais</button>
+        </div>
+        <p className="muted">
+          Prejuízo a compensar: Comum {brl(data.comum_loss_end)} · FII {brl(data.fii_loss_end)}
+        </p>
+        {!months.some(hasActivity) ? (
+          <p className="muted">Nenhuma venda em {year}.</p>
+        ) : (
+          <div className="table-wrap">
+            <table className="data" aria-label="Imposto por mês">
+              <thead>
+                <tr>
+                  <th>Mês</th>
+                  <th className="num">Vendas ações</th>
+                  <th className="num">Comum</th>
+                  <th className="num">FII</th>
+                  <th className="num">DARF</th>
+                  <th>Vence</th>
+                  <th>Situação</th>
+                </tr>
+              </thead>
+              <tbody>
+                {months.map((m) => (
+                  <tr key={m.month}>
+                    <td>
+                      <button className="link" onClick={() => setOpenMonth(monthNumber(m))}>
+                        {MONTH_ABBR[monthNumber(m) - 1]}
+                      </button>
+                    </td>
+                    <td className="num">{isZero(m.stock_sales) ? '—' : brl(m.stock_sales)}</td>
+                    <td className="num">{isExempt(m) ? 'isento' : isZero(m.comum_tax) ? '—' : brl(m.comum_tax)}</td>
+                    <td className="num">{isZero(m.fii_tax) ? '—' : brl(m.fii_tax)}</td>
+                    <td className="num">{isZero(m.darf) ? '—' : brl(m.darf)}</td>
+                    <td>{m.status === 'NO_TAX' || m.status === 'CARRIED' ? '—' : dayMonth(m.due_date)}</td>
+                    <td>
+                      <Status m={m} onPay={() => markPaid.mutate({ year, month: monthNumber(m), paidOn: todayIso() })} onUnmark={() => askUnmark(m)} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+        {warnings.length > 0 && (
+          <ul className="notes">
+            {warnings.map(({ m, w }) => (
+              <li key={`${m.month}-${w}`}>
+                <strong>{MONTH_ABBR[monthNumber(m) - 1]}:</strong> {warningText(w, m, brl)}
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="chart-note">
+          Os números são informativos e não substituem os informes da corretora, da B3 nem um contador na declaração do
+          Imposto de Renda.
+        </p>
+      </section>
+
+      {openMonth != null && <TaxMonthDetail year={year} month={openMonth} onClose={() => setOpenMonth(null)} />}
+      {editingBalance && <OpeningBalanceDialog initial={settings.data} onClose={() => setEditingBalance(false)} />}
+    </div>
+  )
+}
+
+function Status({ m, onPay, onUnmark }: { m: TaxMonth; onPay: () => void; onUnmark: () => void }) {
+  switch (m.status) {
+    case 'NO_TAX':
+      return <>—</>
+    case 'CARRIED':
+      return <>Acumula para o mês seguinte</>
+    case 'DUE':
+      return (
+        <>
+          <span>a pagar</span> <button onClick={onPay}>Marcar como pago</button>
+        </>
+      )
+    case 'PAID':
+      return (
+        <button className="link" onClick={onUnmark} title={m.paid_on ? `Pago em ${brDate(m.paid_on)}` : undefined}>
+          pago ✓
+        </button>
+      )
+    case 'OVERDUE':
+      return (
+        <>
+          <span>vencido</span> <button onClick={onPay}>Marcar como pago</button>
+          <br />
+          <small className="muted">Gere a guia com multa e juros no Sicalc da Receita.</small>
+        </>
+      )
+  }
+}
+
+function warningText(w: TaxMonth['warnings'][number], m: TaxMonth, brl: (v: string) => string): string {
+  switch (w) {
+    case 'SAME_DAY_TRADES':
+      return 'Este mês tem compra e venda do mesmo ativo no mesmo dia. Se foi day trade, o InvestTrack não calcula esse imposto.'
+    case 'SALES_WITHOUT_FEES':
+      return 'Operações importadas da B3 vêm sem taxas, por isso o lucro pode estar um pouco acima do real. Edite as taxas da operação para o valor exato.'
+    case 'PAID_AMOUNT_DIFFERS':
+      return `Pago ${brl(m.paid_amount ?? '0')}, recalculado ${brl(m.darf)}.`
+    case 'EXCLUDED_ASSETS':
+      return 'ETFs de renda fixa ficam fora: o imposto é retido na fonte.'
+  }
+}

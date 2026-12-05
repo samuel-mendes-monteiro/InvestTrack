@@ -32,6 +32,7 @@ InvestTrack is a web app where each person, with their own account, records thei
 - trades imported from **B3's trade statement** (Excel), with a preview and without duplicates
 - your **time-weighted return** since the first trade or over the last 7 days, month, 6 months or year, compared with the CDI and the Ibovespa, split into what came from **prices** and what came from **income**, with a switch to leave income out
 - your **net worth over time** and the **gain** in each period: how much it grew beyond the money you put in, fees included
+- the **monthly income tax** on swing-trade sales of stocks, ETFs, BDRs and FIIs: the R$ 20,000 stock exemption, loss offsetting, the DARF (code 6015) with its due date, and the detail behind each month
 - a price suggested as you type a trade: the current quote for today, or B3's official close for an earlier day
 
 ![Rentabilidade: return split into prices and income, with the income switch](docs/performance.jpg)

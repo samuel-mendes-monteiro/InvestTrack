@@ -7,7 +7,7 @@ import { ApiError } from './api/errors'
 import { markLoggedIn, markLoggedOut, useSession } from './api/session'
 import { LoginPage } from './auth/LoginPage'
 import { ForgotPasswordPage, ResetPasswordPage } from './auth/PasswordReset'
-import { BarsIcon, ChartIcon, CoinsIcon, EyeIcon, EyeOffIcon, ListIcon, LogoMark, PlusIcon, WalletIcon } from './components/Icons'
+import { BarsIcon, ChartIcon, CoinsIcon, EyeIcon, EyeOffIcon, ListIcon, LogoMark, ReceiptIcon, PlusIcon, WalletIcon } from './components/Icons'
 import { LandingPage } from './landing/LandingPage'
 import { LegalPage } from './legal/LegalPage'
 import { NewOperationDialog } from './operations/NewOperationDialog'
@@ -21,6 +21,7 @@ const NetWorthPage = lazy(() => import('./networth/NetWorthPage').then((m) => ({
 const PerformancePage = lazy(() => import('./performance/PerformancePage').then((m) => ({ default: m.PerformancePage })))
 const OperationsPage = lazy(() => import('./operations/OperationsPage').then((m) => ({ default: m.OperationsPage })))
 const IncomePage = lazy(() => import('./income/IncomePage').then((m) => ({ default: m.IncomePage })))
+const TaxPage = lazy(() => import('./tax/TaxPage').then((m) => ({ default: m.TaxPage })))
 const ImportGuidePage = lazy(() => import('./help/ImportGuidePage').then((m) => ({ default: m.ImportGuidePage })))
 const ProfilePage = lazy(() => import('./profile/ProfilePage').then((m) => ({ default: m.ProfilePage })))
 
@@ -101,6 +102,7 @@ const PAGES = [
   { path: '/patrimonio', label: 'Patrimônio', icon: <BarsIcon />, element: <NetWorthPage /> },
   { path: '/rentabilidade', label: 'Rentabilidade', icon: <ChartIcon />, element: <PerformancePage /> },
   { path: '/proventos', label: 'Proventos', icon: <CoinsIcon />, element: <IncomePage /> },
+  { path: '/imposto', label: 'Imposto de Renda', icon: <ReceiptIcon />, element: <TaxPage /> },
   { path: '/operacoes', label: 'Operações', icon: <ListIcon />, element: <OperationsPage /> },
 ]
 

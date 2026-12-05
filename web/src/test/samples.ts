@@ -132,3 +132,53 @@ export function performance(overrides: Partial<Schemas['PerformanceOut']> = {}):
     ...overrides,
   }
 }
+
+export function taxMonth(overrides: Partial<Schemas['TaxMonthOut']> = {}): Schemas['TaxMonthOut'] {
+  return {
+    month: '2026-02-01',
+    stock_sales: '31000.00',
+    comum_result: '2100.00',
+    comum_tax: '315.00',
+    fii_result: '0.00',
+    fii_tax: '0.00',
+    irrf: '0.15',
+    darf: '314.85',
+    carried_out: '0.00',
+    due_date: '2026-03-31',
+    status: 'DUE',
+    paid_on: null,
+    paid_amount: null,
+    warnings: [],
+    ...overrides,
+  }
+}
+
+export function taxYear(months: Schemas['TaxMonthOut'][], overrides: Partial<Schemas['TaxYearOut']> = {}): Schemas['TaxYearOut'] {
+  return { year: 2026, months, comum_loss_end: '0.00', fii_loss_end: '0.00', start_month: '2026-01-01', ...overrides }
+}
+
+export function taxDetail(overrides: Partial<Schemas['TaxMonthDetailOut']> = {}): Schemas['TaxMonthDetailOut'] {
+  return {
+    ...taxMonth(),
+    sales: [
+      {
+        ticker: 'PETR4',
+        tax_class: 'STOCK',
+        date: '2026-02-10',
+        quantity: '1000.00000000',
+        sale_value: '31000.00',
+        cost: '28900.00',
+        fees: '0.00',
+        result: '2100.00',
+        group: 'COMUM',
+      },
+    ],
+    comum: { result: '2100.00', loss_before: '0.00', loss_used: '0.00', loss_after: '0.00', tax: '315.00' },
+    fii: { result: '0.00', loss_before: '0.00', loss_used: '0.00', loss_after: '0.00', tax: '0.00' },
+    irrf_used: '0.15',
+    irrf_carry: '0.00',
+    carried_in: '0.00',
+    stock_exempt: false,
+    ...overrides,
+  }
+}

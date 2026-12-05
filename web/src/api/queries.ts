@@ -262,3 +262,68 @@ export function usePerformance(period: Period) {
     refetchInterval: (query) => (query.state.data?.syncing ? 5000 : false),
   })
 }
+
+export type TaxMonth = Schemas['TaxMonthOut']
+export type TaxMonthDetail = Schemas['TaxMonthDetailOut']
+export type TaxClass = Schemas['TaxClass']
+
+// Everything under ['tax'] comes from one calculation over the whole history,
+// so any change (a DARF, a correction, the opening losses) refetches all of it.
+function useInvalidateTax() {
+  const queryClient = useQueryClient()
+  return () => queryClient.invalidateQueries({ queryKey: ['tax'] })
+}
+
+export function useTaxYear(year: number) {
+  return useQuery({
+    queryKey: ['tax', 'year', year],
+    queryFn: () => call(api.GET('/api/tax/{year}', { params: { path: { year } } })),
+    placeholderData: keepPreviousData, // keep the table while another year loads
+  })
+}
+
+export function useTaxMonth(year: number, month: number) {
+  return useQuery({
+    queryKey: ['tax', 'month', year, month],
+    queryFn: () => call(api.GET('/api/tax/{year}/{month}', { params: { path: { year, month } } })),
+  })
+}
+
+export function useTaxSettings() {
+  return useQuery({ queryKey: ['tax', 'settings'], queryFn: () => call(api.GET('/api/tax/settings')) })
+}
+
+export function useSetTaxSettings() {
+  const invalidate = useInvalidateTax()
+  return useMutation({
+    mutationFn: (body: Schemas['TaxSettingsIO']) => call(api.PUT('/api/tax/settings', { body })),
+    onSuccess: invalidate,
+  })
+}
+
+export function useMarkDarfPaid() {
+  const invalidate = useInvalidateTax()
+  return useMutation({
+    mutationFn: ({ year, month, paidOn }: { year: number; month: number; paidOn: string }) =>
+      call(api.PUT('/api/tax/darf/{year}/{month}', { params: { path: { year, month } }, body: { paid_on: paidOn } })),
+    onSuccess: invalidate,
+  })
+}
+
+export function useUnmarkDarfPaid() {
+  const invalidate = useInvalidateTax()
+  return useMutation({
+    mutationFn: ({ year, month }: { year: number; month: number }) =>
+      call(api.DELETE('/api/tax/darf/{year}/{month}', { params: { path: { year, month } } })),
+    onSuccess: invalidate,
+  })
+}
+
+export function useSetTaxClass() {
+  const invalidate = useInvalidateTax()
+  return useMutation({
+    mutationFn: ({ ticker, taxClass }: { ticker: string; taxClass: TaxClass }) =>
+      call(api.PUT('/api/tax/classes/{ticker}', { params: { path: { ticker } }, body: { tax_class: taxClass } })),
+    onSuccess: invalidate,
+  })
+}
