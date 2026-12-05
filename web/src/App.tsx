@@ -1,31 +1,22 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { lazy, Suspense, useEffect, useState } from 'react'
 import { ManageWalletsDialog } from './wallets/ManageWalletsDialog'
-import { WalletPicker } from './wallets/WalletPicker'
 import { selectWallet } from './wallets/selection'
-import { NavLink, Navigate, Route, Routes } from 'react-router'
+import { Navigate, Route, Routes } from 'react-router'
 import { api, call } from './api/client'
 import { useMe } from './api/queries'
 import { ApiError, rememberWallets } from './api/errors'
 import { markLoggedIn, markLoggedOut, useSession } from './api/session'
-import { AccountMenu } from './auth/AccountMenu'
 import { LoginPage } from './auth/LoginPage'
 import { ForgotPasswordPage, ResetPasswordPage } from './auth/PasswordReset'
-import { BarsIcon, ChartIcon, CoinsIcon, EyeIcon, EyeOffIcon, ListIcon, LogoMark, ReceiptIcon, PlusIcon, WalletIcon } from './components/Icons'
 import { LandingPage } from './landing/LandingPage'
 import { LegalPage } from './legal/LegalPage'
 import { NewOperationDialog } from './operations/NewOperationDialog'
-import { toggleHideValues, useHideValues } from './privacy'
+import { ContentHeader } from './shell/ContentHeader'
+import { PAGES } from './shell/pages'
+import { Sidebar } from './shell/Sidebar'
 
-// Each page is its own chunk, downloaded the first time it's opened: the login
-// screen doesn't wait for the charting library, and a page's code only loads
-// for people who visit it.
-const PortfolioPage = lazy(() => import('./portfolio/PortfolioPage').then((m) => ({ default: m.PortfolioPage })))
-const NetWorthPage = lazy(() => import('./networth/NetWorthPage').then((m) => ({ default: m.NetWorthPage })))
-const PerformancePage = lazy(() => import('./performance/PerformancePage').then((m) => ({ default: m.PerformancePage })))
-const OperationsPage = lazy(() => import('./operations/OperationsPage').then((m) => ({ default: m.OperationsPage })))
-const IncomePage = lazy(() => import('./income/IncomePage').then((m) => ({ default: m.IncomePage })))
-const TaxPage = lazy(() => import('./tax/TaxPage').then((m) => ({ default: m.TaxPage })))
+// Pages outside the six areas load on demand too (the areas' are in shell/pages).
 const ImportGuidePage = lazy(() => import('./help/ImportGuidePage').then((m) => ({ default: m.ImportGuidePage })))
 const ProfilePage = lazy(() => import('./profile/ProfilePage').then((m) => ({ default: m.ProfilePage })))
 
@@ -100,16 +91,6 @@ function SessionCheck() {
   )
 }
 
-// Each screen has its own URL, so reload, back/forward and bookmarks work.
-const PAGES = [
-  { path: '/', label: 'Carteira', icon: <WalletIcon />, element: <PortfolioPage /> },
-  { path: '/patrimonio', label: 'Patrimônio', icon: <BarsIcon />, element: <NetWorthPage /> },
-  { path: '/rentabilidade', label: 'Rentabilidade', icon: <ChartIcon />, element: <PerformancePage /> },
-  { path: '/proventos', label: 'Proventos', icon: <CoinsIcon />, element: <IncomePage /> },
-  { path: '/imposto', label: 'Imposto', icon: <ReceiptIcon />, element: <TaxPage /> },
-  { path: '/operacoes', label: 'Operações', icon: <ListIcon />, element: <OperationsPage /> },
-]
-
 /** Everything behind the login. */
 function Shell() {
   const queryClient = useQueryClient()
@@ -117,7 +98,6 @@ function Shell() {
   const [leaving, setLeaving] = useState(false)
   const [creating, setCreating] = useState(false)
   const [managing, setManaging] = useState(false)
-  const hidden = useHideValues()
 
   // Leaving the shell (logout or expired session) empties the cache, so the
   // next person to log in on this browser never sees this one's portfolio, and
@@ -144,51 +124,25 @@ function Shell() {
 
   return (
     <>
-      <header className="topbar">
-        <strong className="brand">
-          <LogoMark />
-          InvestTrack
-        </strong>
-        <WalletPicker onManage={() => setManaging(true)} />
-        {/* On phones this same nav becomes a tab bar fixed to the bottom of the screen. */}
-        <nav className="app-nav" aria-label="Áreas">
-          {PAGES.map((p) => (
-            <NavLink key={p.path} to={p.path} end>
-              {p.icon}
-              <span>{p.label}</span>
-            </NavLink>
-          ))}
-        </nav>
-        <span className="spacer" />
-        {/* aria-pressed: a screen reader announces it as a toggle, on or off. */}
-        <button
-          className="hide-values"
-          onClick={toggleHideValues}
-          aria-pressed={hidden}
-          aria-label="Ocultar valores"
-          title={hidden ? 'Mostrar valores' : 'Ocultar valores (as porcentagens continuam)'}
-        >
-          {hidden ? <EyeOffIcon /> : <EyeIcon />}
-        </button>
-        <button className="primary new-operation" onClick={() => setCreating(true)}>
-          <PlusIcon />
-          <span>Nova operação</span>
-        </button>
-        <AccountMenu email={me.data?.email} onLogout={logout} leaving={leaving} />
-      </header>
-      <main>
-        <Suspense fallback={<p className="muted">Carregando…</p>}>
-          <Routes>
-            {PAGES.map((p) => (
-              <Route key={p.path} path={p.path} element={p.element} />
-            ))}
-            <Route path="/perfil" element={<ProfilePage />} />
-            <Route path="/ajuda/importar-b3" element={<ImportGuidePage />} />
-            <Route path="/privacidade" element={<LegalPage backTo="/perfil" backLabel="Voltar para o Perfil" />} />
-            <Route path="*" element={<Navigate to="/" replace />} />
-          </Routes>
-        </Suspense>
-      </main>
+      <div className="app">
+        <Sidebar onManage={() => setManaging(true)} email={me.data?.email} onLogout={logout} leaving={leaving} />
+        <div className="content">
+          <ContentHeader onCreate={() => setCreating(true)} />
+          <main>
+            <Suspense fallback={<p className="muted">Carregando…</p>}>
+              <Routes>
+                {PAGES.map((p) => (
+                  <Route key={p.path} path={p.path} element={p.element} />
+                ))}
+                <Route path="/perfil" element={<ProfilePage />} />
+                <Route path="/ajuda/importar-b3" element={<ImportGuidePage />} />
+                <Route path="/privacidade" element={<LegalPage backTo="/perfil" backLabel="Voltar para o Perfil" />} />
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </Suspense>
+          </main>
+        </div>
+      </div>
       {creating && <NewOperationDialog onClose={() => setCreating(false)} />}
       {managing && <ManageWalletsDialog onClose={() => setManaging(false)} />}
     </>

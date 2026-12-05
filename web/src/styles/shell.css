@@ -9,51 +9,6 @@ h2 {
   margin-top: 0;
 }
 
-.topbar {
-  flex-wrap: wrap;
-}
-
-.brand {
-  margin-right: 8px;
-}
-
-.topbar nav {
-  display: flex;
-  gap: 4px;
-}
-
-.topbar nav a {
-  padding: 6px 10px;
-  border-radius: 6px;
-  color: var(--muted);
-  text-decoration: none;
-}
-
-.topbar nav a:hover {
-  color: var(--text);
-}
-
-.topbar nav a.active {
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-  color: var(--text);
-  font-weight: 600;
-}
-
-.topbar button.primary {
-  padding: 6px 14px;
-}
-
-/* Six tabs plus the actions don't fit on one line below about 1460px. As the
-   window narrows, in this order: the "Nova operação" text below 1320px, the
-   tab icons below 1180px, and below 960px the tabs move to the bottom bar.
-   Each step was measured: change a tab's label and measure again. */
-@media (max-width: 720px) {
-  .topbar nav {
-    order: 10;
-    width: 100%;
-    overflow-x: auto;
-  }
-}
 
 .metrics {
   display: grid;
@@ -473,80 +428,194 @@ a.button:focus-visible {
   text-decoration: none;
 }
 
-/* The bar stays on top while the page scrolls, over a blurred page. */
-.topbar {
-  position: sticky;
-  top: 0;
-  z-index: 10;
-  gap: 8px 12px;
-  padding: 10px 20px;
-  background: color-mix(in srgb, var(--bg) 85%, transparent);
-  backdrop-filter: blur(10px);
+/* --- App frame: sidebar + content ------------------------------------------ */
+
+.app {
+  display: grid;
+  grid-template-columns: 232px minmax(0, 1fr);
+  min-height: 100vh;
 }
 
-.topbar .app-nav a {
-  display: inline-flex;
+.sidebar {
+  position: sticky;
+  top: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  height: 100vh;
+  padding: 16px 12px;
+  overflow-y: auto;
+  border-right: 1px solid var(--border);
+}
+
+.sidebar .brand {
+  padding: 4px 10px 8px;
+  font-size: 15px;
+}
+
+.app-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.app-nav a {
+  display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 7px 12px;
-  border-radius: 8px;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: var(--radius);
+  color: var(--muted);
+  text-decoration: none;
   white-space: nowrap;
 }
 
-.topbar .app-nav a:hover {
-  background: color-mix(in srgb, var(--text) 6%, transparent);
+.app-nav a .icon {
+  width: 18px;
+  height: 18px;
 }
 
-.topbar .app-nav a.active {
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-  color: var(--accent);
+.app-nav a:hover {
+  background: var(--raised);
+  color: var(--text);
 }
 
-.topbar button.new-operation {
+.app-nav a.active {
+  background: var(--raised);
+  color: var(--text);
+  font-weight: 500;
+}
+
+/* The account at the foot of the sidebar: avatar and e-mail, a whole-width button. */
+.sidebar .profile-button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  border-radius: var(--radius);
+  color: var(--text);
+}
+
+.sidebar .profile-button::after {
+  content: attr(data-email);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.content {
+  min-width: 0;
+}
+
+.content main {
+  padding-top: 0;
+}
+
+.content-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 20px 16px 16px;
+}
+
+.page-title {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+
+.page-title h1 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.page-wallet {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+}
+
+.content-header button.new-operation {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   padding: 6px 14px 6px 10px;
 }
 
-/* Tablets and small laptops: the tabs drop their icons and tighten up to fit one line. */
-@media (max-width: 1180px) and (min-width: 961px) {
-  .topbar {
-    column-gap: 8px;
-  }
-
-  .topbar .app-nav a {
-    padding: 6px 8px;
-  }
-
-  .topbar .app-nav a .icon {
-    display: none;
-  }
+.content-header .icon {
+  width: 18px;
+  height: 18px;
 }
 
-/* Phones and tablets: the areas move to a tab bar at the bottom, within thumb's reach. */
-@media (max-width: 960px) {
-  /* backdrop-filter would make the header the box that position: fixed is
-     measured from, pinning the tab bar to the header instead of the screen. */
-  .topbar {
-    backdrop-filter: none;
+/* Phones and small tablets: the sidebar becomes a top bar, its nav a tab bar
+   at the bottom, within thumb's reach. Same elements, rearranged. */
+@media (max-width: 899.98px) {
+  .app {
+    display: block;
+  }
+
+  .sidebar {
+    z-index: 10;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    height: auto;
+    padding: 8px 12px;
+    overflow: visible;
+    border-right: none;
+    border-bottom: 1px solid var(--border);
     background: var(--bg);
   }
 
-  .topbar .app-nav {
+  .sidebar .brand {
+    padding: 0;
+  }
+
+  .brand-word {
+    display: none;
+  }
+
+  .sidebar .wallet-picker {
+    flex: 0 1 auto;
+    max-width: 60vw;
+  }
+
+  .sidebar .spacer {
+    flex: 1;
+  }
+
+  .sidebar .profile-button {
+    width: auto;
+    padding: 3px;
+    border-radius: 999px;
+  }
+
+  .sidebar .profile-button::after {
+    content: none;
+  }
+
+  .app-nav {
     position: fixed;
     inset: auto 0 0;
     z-index: 10;
-    display: flex;
+    flex-direction: row;
     gap: 0;
-    width: auto;
     padding: 4px 4px calc(4px + env(safe-area-inset-bottom));
-    overflow: visible;
     border-top: 1px solid var(--border);
-    background: var(--surface);
+    background: var(--bg);
   }
 
-  .topbar .app-nav a {
+  .app-nav a {
     flex: 1 1 0; /* equal widths, however many areas there are */
     min-width: 0;
     flex-direction: column;
@@ -556,13 +625,13 @@ a.button:focus-visible {
     text-align: center;
   }
 
-  .topbar .app-nav a.active {
+  .app-nav a.active {
     background: none;
     font-weight: 600;
   }
 
-  /* Six areas on a phone: a label that still doesn't fit ends in "…" instead of running into its neighbor. */
-  .topbar .app-nav a span {
+  /* Six areas on a phone: a label that still doesn't fit ends in "…". */
+  .app-nav a span {
     max-width: 100%;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -573,15 +642,16 @@ a.button:focus-visible {
     padding-bottom: 88px;
   }
 
-}
+  .content-header {
+    padding: 16px 16px 12px;
+  }
 
-/* Short of room, "Nova operação" keeps only its + (the text stays for screen readers). */
-@media (max-width: 1320px) {
-  .topbar button.new-operation {
+  /* "Nova operação" keeps only its + (the text stays for screen readers). */
+  .content-header button.new-operation {
     padding: 6px;
   }
 
-  .topbar button.new-operation span {
+  .content-header button.new-operation span {
     position: absolute;
     width: 1px;
     height: 1px;

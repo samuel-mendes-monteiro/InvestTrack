@@ -51,6 +51,7 @@ export function AccountMenu({ email, onLogout, leaving }: Props) {
         aria-expanded={open}
         aria-controls={panelId}
         title={email}
+        data-email={email}
         onClick={() => setOpen((o) => !o)}
       >
         <span className="avatar" aria-hidden="true">
