@@ -55,7 +55,9 @@
 In `tests/test_portfolio.py`:
 ```python
 def test_extra_shares_are_added_after_the_floor():
-    event = StockEvent("ITSA4", StockEventType.BONUS, date(2026, 3, 1), Decimal("1.1"), extra=Decimal("1"))
+    event = StockEvent(
+        "ITSA4", StockEventType.BONUS, date(2026, 3, 1), Decimal("1.1"), extra=Decimal("1")
+    )
     qty, avg = apply_stock_event(Decimal("7"), Decimal("10"), event)
     assert qty == Decimal("8")
     assert avg == Decimal("70") / Decimal("7.7")
@@ -67,14 +69,18 @@ def test_leftover_goes_to_the_largest_fraction():
     assert events[None][0].extra == 0 and events[3][0].extra == 1
     assert qty(None) + qty(3) == calculate_position([buy(22)], [bonus("1.1")]).quantity  # 24
 
+
 def test_tie_goes_to_the_first_key():  # 5 and 5 with 1.1 -> 5.5 + 5.5 = 11, floors 5 + 5
     events = share_out({None: [buy(5)], 4: [buy(5)]}, [bonus("1.1")])
     assert [events[None][0].extra, events[4][0].extra] == [1, 0]
 
+
 def test_buckets_always_add_up_to_the_total():  # parametrize over splits, reverse splits, sales between events
     ...
 
+
 def test_bucket_without_shares_on_the_record_date_gets_nothing(): ...
+
 
 def test_check_buckets_names_the_bucket_and_what_is_elsewhere():
     with pytest.raises(BucketPositionError) as e:
