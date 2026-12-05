@@ -162,11 +162,14 @@ test('a wallet goal line keeps every fact, and hides the amounts on request', as
   }
 })
 
-test('the goal sits under the figures, not above the Patrimônio', async () => {
+test('the goal sits under the return chart, beside the Distribuição', async () => {
   fakeApi({ 'GET /wallets': { body: [wallet()] }, 'GET /portfolio': { body: portfolio([position()]) } })
   renderWithApp(<PortfolioPage />, { wallet: 3 })
   const goal = await screen.findByRole('region', { name: 'Meta de Aposentadoria' })
-  const figures = screen.getByText('Lucro realizado')
-  // DOCUMENT_POSITION_FOLLOWING: the goal comes after the row of figures.
-  expect(figures.compareDocumentPosition(goal) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  const chart = screen.getByText('Rentabilidade acumulada')
+  const distribution = screen.getByRole('heading', { name: 'Distribuição' })
+  const follows = (a: Node, b: Node) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0
+  expect(follows(screen.getByText('Lucro realizado'), goal)).toBe(true)
+  expect(follows(chart, goal)).toBe(true)
+  expect(follows(goal, distribution)).toBe(true)
 })

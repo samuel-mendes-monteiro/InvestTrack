@@ -54,10 +54,18 @@
   }
 }
 
+/* The left column: the return chart, then the goal (or Geral's wallets) under it. */
+.portfolio-main {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
 /* Grid and flex items won't shrink below their content by default, and a
    chart sized to "100%" would then keep the whole column wide on phones. */
 .portfolio > *,
 .portfolio-top > *,
+.portfolio-main > *,
 .page > *,
 .chart-card {
   min-width: 0;

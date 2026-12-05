@@ -51,7 +51,7 @@ export function PortfolioPage() {
           Atualizando a renda fixa com o CDI mais recente. O patrimônio aparece sozinho em instantes.
         </p>
       )}
-      {/* The figures first, then the goal they count towards, then the charts. */}
+      {/* The figures first, then the charts; the goal sits under the return chart. */}
       <div className="portfolio-figures">
         <Metric
           hero
@@ -86,9 +86,11 @@ export function PortfolioPage() {
           />
         </div>
       </div>
-      {goal}
       <div className="portfolio-top">
-        <ReturnChart />
+        <div className="portfolio-main">
+          <ReturnChart />
+          {goal}
+        </div>
 
         <section className="card" aria-labelledby="distribution-title">
           <h2 id="distribution-title">Distribuição</h2>
