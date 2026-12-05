@@ -127,17 +127,85 @@
   margin: 0;
 }
 
+/* Gerenciar carteiras, the list: hairline rows, name and goal on the left,
+   Editar and Apagar as text on the right. */
 .wallet-manage-list {
-  gap: 8px;
+  border-top: 1px solid var(--border);
 }
 
 .wallet-manage-list li {
-  display: flex;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 8px 0;
+  gap: 16px;
+  padding: 12px 0;
   border-bottom: 1px solid var(--border);
+}
+
+.wallet-manage-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.wallet-manage-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+.wallet-manage-text .muted {
+  font-size: 13px;
+}
+
+.wallet-manage-list button.link {
+  font-size: 13px;
+}
+
+.wallet-manage-list button.link.danger {
+  color: var(--negative);
+}
+
+/* "+ Nova carteira": the icon beside the words. */
+.modal .actions button.primary:has(.icon) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.modal .actions button.primary .icon {
+  width: 16px;
+  height: 16px;
+}
+
+/* Gerenciar carteiras, the form: the goal is its own group, optional. */
+.wallet-goal {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 4px 0 0;
+  padding: 16px 0 0;
+  border: none;
+  border-top: 1px solid var(--border);
+}
+
+.wallet-goal legend {
+  padding: 0;
+  float: left; /* a legend that floats sits inside the fieldset, under its top rule */
+  font-weight: 600;
+}
+
+.wallet-goal legend + p {
+  clear: both;
+  margin: -6px 0 0;
+}
+
+.wallet-deadline {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
 }
 
 /* --- Wallet picker (top of the sidebar) ------------------------------------ */

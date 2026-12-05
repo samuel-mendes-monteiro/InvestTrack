@@ -100,7 +100,7 @@ test('invites to create the first wallet', async () => {
   fakeApi({ 'GET /wallets': { body: [] } })
   renderWithApp(<WalletsCard />)
   await userEvent.click(await screen.findByRole('button', { name: 'Criar carteira' }))
-  expect(screen.getByRole('dialog', { name: 'Carteiras' })).toBeInTheDocument()
+  expect(await screen.findByRole('dialog', { name: 'Nova carteira' })).toBeInTheDocument()
 })
 
 test('Geral shows the wallets card, a wallet shows its goal', async () => {
@@ -123,7 +123,7 @@ test('a wallet without goal offers to set one, on that wallet', async () => {
   renderWithApp(<PortfolioPage />, { wallet: 3 })
   expect(await screen.findByRole('region', { name: 'Meta de Aposentadoria' })).toHaveTextContent('R$ 50.000,00 · sem meta')
   await userEvent.click(await screen.findByRole('button', { name: 'Definir meta' }))
-  expect(screen.getByRole('dialog', { name: 'Carteiras' })).toBeInTheDocument()
+  expect(screen.getByRole('dialog', { name: 'Editar carteira' })).toBeInTheDocument()
   expect(screen.getByLabelText('Nome')).toHaveValue('Aposentadoria')
 })
 

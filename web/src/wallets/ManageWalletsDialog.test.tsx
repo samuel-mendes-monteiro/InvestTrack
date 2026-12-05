@@ -32,7 +32,8 @@ test('creates a wallet with a goal', async () => {
   const api = open([])
   await userEvent.type(await screen.findByLabelText('Nome'), 'Casa')
   await userEvent.type(screen.getByLabelText('Meta (R$)'), '250.000,50')
-  await userEvent.type(screen.getByLabelText('Mês da meta'), '2030-12')
+  await userEvent.selectOptions(screen.getByLabelText('Mês'), 'dezembro')
+  await userEvent.selectOptions(screen.getByLabelText('Ano'), '2030')
   await userEvent.click(screen.getByRole('button', { name: 'Criar carteira' }))
   await waitFor(() => expect(api.requests.some((r) => r.method === 'POST')).toBe(true))
   expect((await api.sent('POST /wallets'))[0]).toEqual({ name: 'Casa', goal_amount: '250000.50', goal_month: '2030-12-01' })
@@ -55,13 +56,42 @@ test('renames a wallet and changes its goal', async () => {
   const api = open()
   await userEvent.click(await screen.findByRole('button', { name: 'Editar Aposentadoria' }))
   expect(screen.getByLabelText('Meta (R$)')).toHaveValue('100.000,00')
-  expect(screen.getByLabelText('Mês da meta')).toHaveValue('2030-12')
+  expect(screen.getByLabelText('Mês')).toHaveValue('12')
+  expect(screen.getByLabelText('Ano')).toHaveValue('2030')
   const name = screen.getByLabelText('Nome')
   await userEvent.clear(name)
   await userEvent.type(name, 'Futuro')
   await userEvent.click(screen.getByRole('button', { name: 'Salvar' }))
   await waitFor(() => expect(api.requests.some((r) => r.method === 'PUT')).toBe(true))
   expect((await api.sent('PUT /wallets/3'))[0]).toEqual({ name: 'Futuro', goal_amount: '100000.00', goal_month: '2030-12-01' })
+})
+
+test('opens on the list; Nova carteira opens the form and Voltar goes back', async () => {
+  open()
+  expect(await screen.findByText('Aposentadoria')).toBeInTheDocument()
+  expect(screen.queryByLabelText('Nome')).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Nova carteira' }))
+  expect(screen.getByRole('dialog', { name: 'Nova carteira' })).toBeInTheDocument()
+  expect(screen.getByLabelText('Nome')).toHaveValue('')
+  await userEvent.click(screen.getByRole('button', { name: 'Voltar' }))
+  expect(screen.getByRole('dialog', { name: 'Carteiras' })).toBeInTheDocument()
+  expect(screen.queryByLabelText('Nome')).not.toBeInTheDocument()
+})
+
+test('with no wallet yet it opens straight on the form', async () => {
+  open([])
+  expect(await screen.findByLabelText('Nome')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Voltar' })).not.toBeInTheDocument()
+})
+
+test('a deadline needs both the month and the year', async () => {
+  const api = open([])
+  await userEvent.type(await screen.findByLabelText('Nome'), 'Casa')
+  await userEvent.type(screen.getByLabelText('Meta (R$)'), '1.000')
+  await userEvent.selectOptions(screen.getByLabelText('Ano'), '2030')
+  await userEvent.click(screen.getByRole('button', { name: 'Criar carteira' }))
+  expect(await screen.findByRole('alert')).toHaveTextContent('Escolha o mês e o ano do prazo.')
+  expect(await api.sent('POST /wallets')).toHaveLength(0)
 })
 
 test('says why the API refused', async () => {
