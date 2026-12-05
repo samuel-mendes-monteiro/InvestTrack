@@ -25,7 +25,7 @@ test('a cookie that is still valid goes straight to the app', async () => {
 test('without a session a visitor sees the product page, with the ways in', async () => {
   fakeApi({ 'GET /auth/me': NO_SESSION })
   renderWithApp(<App />)
-  expect(await screen.findByRole('heading', { level: 1, name: /numa carteira só/ })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { level: 1, name: /num lugar só/ })).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Entrar' })).toHaveAttribute('href', '/entrar')
   expect(screen.queryByText(/sessão expirou/)).not.toBeInTheDocument()
 
@@ -57,7 +57,7 @@ test('the privacy policy opens logged in too, from the profile', async () => {
 test('an unknown address without a session goes to the product page', async () => {
   fakeApi({ 'GET /auth/me': NO_SESSION })
   renderWithApp(<App />, { path: '/rentabilidade' })
-  expect(await screen.findByRole('heading', { level: 1, name: /numa carteira só/ })).toBeInTheDocument()
+  expect(await screen.findByRole('heading', { level: 1, name: /num lugar só/ })).toBeInTheDocument()
 })
 
 test('an unreachable API is said plainly, with a retry', async () => {

@@ -19,8 +19,6 @@
   --warning: #9a6700;
   /* The charts' own blue (the Carteira line), kept from before the redesign. */
   --chart-1: #0969da;
-  /* Until every rule names a token of its own. */
-  --accent: var(--primary);
 
   --radius: 6px;
   --radius-panel: 8px;

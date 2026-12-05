@@ -1,37 +1,54 @@
-import type { ReactNode } from 'react'
 import { Link } from 'react-router'
-import { BankIcon, ChartIcon, CoinsIcon, ListIcon, LogoMark, UploadIcon, WalletIcon } from '../components/Icons'
+import { LogoMark } from '../components/Icons'
 
-const FEATURES: { icon: ReactNode; title: string; text: string }[] = [
+// Grouped by what people come for: follow the portfolio, deal with tax, keep it organised.
+// Every line here is something the app does today: no prices, no promises.
+const FEATURE_GROUPS: { title: string; features: { title: string; text: string }[] }[] = [
   {
-    icon: <WalletIcon />,
-    title: 'Carteira',
-    text: 'Posição, preço médio com taxas e resultado de cada ativo, ajustados para desdobramentos, grupamentos e bonificações.',
+    title: 'Acompanhar',
+    features: [
+      {
+        title: 'Carteira',
+        text: 'Posição, preço médio com taxas e resultado de cada ativo, ajustados para desdobramentos, grupamentos e bonificações.',
+      },
+      { title: 'Rentabilidade', text: 'Retorno ponderado pelo tempo desde a primeira operação, lado a lado com o CDI e o Ibovespa.' },
+      { title: 'Patrimônio', text: 'Quanto você ganhou de fato, descontado o dinheiro que colocou.' },
+      {
+        title: 'Proventos',
+        text: 'Dividendos, JCP e rendimentos de FIIs calculados a partir do que a B3 publica, inclusive o que ainda vai cair.',
+      },
+      {
+        title: 'Renda fixa',
+        text: 'CDB, LCI e LCA em % do CDI, prefixados ou IPCA+, com IOF e IR regressivo calculados todo dia.',
+      },
+    ],
   },
   {
-    icon: <ChartIcon />,
-    title: 'Rentabilidade',
-    text: 'Retorno ponderado pelo tempo desde a primeira operação, lado a lado com o CDI e o Ibovespa.',
+    title: 'Imposto',
+    features: [
+      {
+        title: 'IR mensal com DARF',
+        text: 'O imposto das vendas de cada mês em operações comuns, com a isenção de R$ 20 mil em ações, o prejuízo a compensar e o DARF com código e vencimento.',
+      },
+      {
+        title: 'Declaração anual',
+        text: 'Bens e direitos, rendimentos isentos e de tributação exclusiva e a renda variável mês a mês, prontos para copiar para o programa do IRPF.',
+      },
+    ],
   },
   {
-    icon: <CoinsIcon />,
-    title: 'Proventos',
-    text: 'Dividendos, JCP e rendimentos de FIIs calculados a partir do que a B3 publica, inclusive o que ainda vai cair.',
-  },
-  {
-    icon: <BankIcon />,
-    title: 'Renda fixa',
-    text: 'CDB, LCI e LCA em % do CDI, prefixados ou IPCA+, com IOF e IR regressivo calculados todo dia.',
-  },
-  {
-    icon: <UploadIcon />,
-    title: 'Importação da B3',
-    text: 'Traga as operações do extrato de negociação da B3 em Excel, com prévia e sem duplicar nada.',
-  },
-  {
-    icon: <ListIcon />,
-    title: 'Operações',
-    text: 'O histórico de compras e vendas é a única fonte de verdade: corrigiu uma operação antiga, tudo se recalcula.',
+    title: 'Organizar',
+    features: [
+      { title: 'Carteiras por objetivo', text: 'Separe aposentadoria, viagem ou reserva, cada uma com sua meta e seu prazo.' },
+      {
+        title: 'Importação da B3',
+        text: 'Traga as operações do extrato de negociação da B3 em Excel, com prévia e sem duplicar nada.',
+      },
+      {
+        title: 'Operações como fonte única',
+        text: 'O histórico de compras e vendas é a única fonte de verdade: corrigiu uma operação antiga, tudo se recalcula.',
+      },
+    ],
   },
 ]
 
@@ -39,6 +56,14 @@ const STEPS = [
   { title: 'Crie sua conta', text: 'Só e-mail e senha. Cada pessoa vê apenas a própria carteira.' },
   { title: 'Registre ou importe', text: 'Lance as operações à mão ou importe o extrato da B3 de uma vez.' },
   { title: 'Acompanhe', text: 'Cotações, proventos e rentabilidade se atualizam sozinhos.' },
+]
+
+// Only what the code guarantees: each line can be checked in the repository.
+const TRUST = [
+  'Código aberto, licença MIT: qualquer pessoa pode ler como cada número é calculado.',
+  'Cada conta vê só os próprios dados.',
+  'Senhas guardadas com Argon2, nunca em texto.',
+  'Não vendemos seus dados nem recomendamos investimentos.',
 ]
 
 /** What a visitor sees before logging in: what InvestTrack is, and the way in. */
@@ -53,6 +78,7 @@ export function LandingPage() {
         <nav aria-label="Seções">
           <a href="#recursos">Recursos</a>
           <a href="#como-funciona">Como funciona</a>
+          <a href="#seguranca">Segurança</a>
         </nav>
         <span className="spacer" />
         <Link to="/entrar" className="button">
@@ -67,14 +93,14 @@ export function LandingPage() {
         <section className="hero">
           <div className="hero-text">
             <p className="eyebrow">Ações, FIIs, ETFs e renda fixa da B3</p>
-            <h1>Todos os seus investimentos numa carteira só.</h1>
+            <h1>Sua carteira, sua rentabilidade e seu imposto num lugar só.</h1>
             <p className="lead">
-              Registre suas operações de qualquer corretora e veja patrimônio, preço médio, proventos e rentabilidade
-              calculados com exatidão, centavo por centavo.
+              Importe o extrato da B3 e veja posição, rentabilidade contra o CDI e o Ibovespa, proventos e o imposto do
+              mês com o DARF pronto. Grátis.
             </p>
             <div className="hero-actions">
               <Link to="/criar-conta" className="button primary large">
-                Começar agora
+                Criar conta grátis
               </Link>
               <Link to="/entrar" className="button large">
                 Já tenho conta
@@ -86,13 +112,19 @@ export function LandingPage() {
 
         <section id="recursos" className="landing-section" aria-labelledby="recursos-title">
           <h2 id="recursos-title">Tudo o que a planilha não faz direito</h2>
-          <div className="feature-grid">
-            {FEATURES.map((f) => (
-              <article key={f.title} className="card feature">
-                <span className="feature-icon">{f.icon}</span>
-                <h3>{f.title}</h3>
-                <p className="muted">{f.text}</p>
-              </article>
+          <div className="feature-groups">
+            {FEATURE_GROUPS.map((g) => (
+              <section key={g.title} className="feature-group" aria-labelledby={`grupo-${g.title}`}>
+                <h3 id={`grupo-${g.title}`} className="feature-group-title">
+                  {g.title}
+                </h3>
+                {g.features.map((f) => (
+                  <article key={f.title} className="feature">
+                    <h4>{f.title}</h4>
+                    <p className="muted">{f.text}</p>
+                  </article>
+                ))}
+              </section>
             ))}
           </div>
         </section>
@@ -101,7 +133,7 @@ export function LandingPage() {
           <h2 id="como-funciona-title">Como funciona</h2>
           <ol className="steps">
             {STEPS.map((s, i) => (
-              <li key={s.title} className="card">
+              <li key={s.title}>
                 <span className="step-number">{i + 1}</span>
                 <h3>{s.title}</h3>
                 <p className="muted">{s.text}</p>
@@ -110,10 +142,19 @@ export function LandingPage() {
           </ol>
         </section>
 
-        <section className="card cta">
+        <section id="seguranca" className="landing-section" aria-labelledby="seguranca-title">
+          <h2 id="seguranca-title">Segurança</h2>
+          <ul className="trust-list">
+            {TRUST.map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+          </ul>
+        </section>
+
+        <section className="cta">
           <h2>Pronto para ver sua carteira inteira?</h2>
           <Link to="/criar-conta" className="button primary large">
-            Criar conta
+            Criar conta grátis
           </Link>
         </section>
       </main>
