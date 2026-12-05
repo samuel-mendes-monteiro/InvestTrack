@@ -57,13 +57,18 @@
   margin: 0;
 }
 
-/* A month's heading inside the table: its name, and its net total under Líquido,
-   over a thin line in the accent. */
+/* A month's heading inside the table: its name, underlined in the accent, and
+   its net total under Líquido. */
 .income-table .month-row > * {
-  border-bottom-color: var(--accent);
   padding-top: 18px;
   font-size: 12px;
   font-weight: 600;
+}
+
+.income-table .month-name {
+  display: inline-block;
+  padding-bottom: 4px;
+  border-bottom: 2px solid var(--accent);
 }
 
 .income-table .month-row .month-total {

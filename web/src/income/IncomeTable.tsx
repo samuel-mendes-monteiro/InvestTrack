@@ -76,7 +76,9 @@ export function IncomeTable({
             {g.month && (
               <tr className="month-row">
                 <th colSpan={7} scope="colgroup">
-                  {MONTH_NAMES[Number(g.month.slice(5)) - 1]} de {g.month.slice(0, 4)}
+                  <span className="month-name">
+                    {MONTH_NAMES[Number(g.month.slice(5)) - 1]} de {g.month.slice(0, 4)}
+                  </span>
                 </th>
                 {/* The month's net total, under Líquido. */}
                 <td className="num month-total">{brl(sumDecimals(g.items.map((i) => i.net)))}</td>
