@@ -12,6 +12,7 @@ from investtrack.core.portfolio import (
     applied_stock_events,
     calculate_portfolio,
     calculate_position,
+    realized_sales,
     value_position,
 )
 
@@ -270,3 +271,43 @@ def test_applied_stock_events():
         ("PETR4", 200, 220),
         ("HGLG11", 10, 100),
     ]
+
+
+# --- realized sales ----------------------------------------------------------
+
+
+def test_realized_sale_has_cost_at_average_price():
+    [s] = realized_sales([buy(1, "100", "30"), buy(2, "100", "40"), sell(3, "50", "50", fees="5")])
+    assert (s.quantity, s.sale_value, s.cost, s.fees, s.result) == (
+        Decimal("50"),
+        Decimal("2500"),
+        Decimal("1750"),
+        Decimal("5"),
+        Decimal("745"),
+    )
+
+
+def test_realized_sales_add_up_to_realized_profit():
+    ops = [
+        buy(1, "100", "30"),
+        sell(2, "40", "35", fees="2"),
+        buy(3, "10", "20"),
+        sell(4, "70", "25"),
+    ]
+    assert sum(s.result for s in realized_sales(ops)) == calculate_position(ops).realized_profit
+
+
+def test_realized_sale_after_split_uses_adjusted_cost():
+    split = StockEvent("PETR4", StockEventType.SPLIT, date(2026, 1, 2), Decimal("2"))
+    [s] = realized_sales([buy(1, "100", "30"), sell(3, "100", "20")], [split])
+    assert (s.cost, s.result) == (Decimal("1500"), Decimal("500"))
+
+
+def test_realized_sales_of_several_tickers_are_in_date_order():
+    ops = [
+        buy(1, "10", "10", ticker="VALE3"),
+        buy(1, "10", "10"),
+        sell(5, "10", "11"),
+        sell(3, "10", "12", ticker="VALE3"),
+    ]
+    assert [(s.ticker, s.date.day) for s in realized_sales(ops)] == [("VALE3", 3), ("PETR4", 5)]

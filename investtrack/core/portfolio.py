@@ -130,6 +130,26 @@ def apply_stock_event(
     return new_quantity, new_avg
 
 
+@dataclass(frozen=True)
+class RealizedSale:
+    """One sale with its cost at the average price of that moment.
+
+    Produced by the same loop as the position, so the Carteira and the tax
+    can never disagree about a sale's result.
+    """
+
+    ticker: str
+    date: date
+    quantity: Decimal
+    sale_value: Decimal  # quantity x price
+    cost: Decimal  # quantity x average price at the moment of sale
+    fees: Decimal
+
+    @property
+    def result(self) -> Decimal:
+        return self.sale_value - self.cost - self.fees
+
+
 def calculate_position(
     operations: list[Operation], stock_events: Iterable[StockEvent] = ()
 ) -> Position:
@@ -149,6 +169,13 @@ def calculate_position(
     No rounding happens here: values keep full precision and are only
     rounded when displayed.
     """
+    return _replay(operations, stock_events)[0]
+
+
+def _replay(
+    operations: list[Operation], stock_events: Iterable[StockEvent]
+) -> tuple[Position, list[RealizedSale]]:
+    """Walk one ticker's history, returning its position and every sale."""
     if not operations:
         raise ValueError("at least one operation is required")
     tickers = {op.ticker for op in operations}
@@ -159,6 +186,7 @@ def calculate_position(
     quantity = ZERO
     avg_price = ZERO
     realized_profit = ZERO
+    sales: list[RealizedSale] = []
 
     # (day, 0, operation) sorts before (day, 1, event): trades first, then events.
     timeline = [(op.date, 0, op) for op in operations] + [
@@ -175,12 +203,21 @@ def calculate_position(
         else:
             if op.quantity > quantity:
                 raise InsufficientPositionError(ticker, quantity, op.quantity)
-            realized_profit += op.quantity * (op.price - avg_price) - op.fees
+            sale = RealizedSale(
+                ticker,
+                op.date,
+                op.quantity,
+                op.quantity * op.price,
+                op.quantity * avg_price,
+                op.fees,
+            )
+            sales.append(sale)
+            realized_profit += sale.result
             quantity -= op.quantity
             if quantity == 0:
                 avg_price = ZERO
 
-    return Position(ticker, quantity, avg_price, realized_profit)
+    return Position(ticker, quantity, avg_price, realized_profit), sales
 
 
 @dataclass(frozen=True)
@@ -249,3 +286,19 @@ def calculate_portfolio(
         by_ticker[op.ticker].append(op)
     events = list(stock_events)
     return {ticker: calculate_position(ops, events) for ticker, ops in by_ticker.items()}
+
+
+def realized_sales(
+    operations: list[Operation], stock_events: Iterable[StockEvent] = ()
+) -> list[RealizedSale]:
+    """Every sale of every ticker, sorted by (date, ticker).
+
+    The sort is stable, so sales of the same ticker on the same day keep the
+    order in which they were given.
+    """
+    by_ticker: dict[str, list[Operation]] = defaultdict(list)
+    for op in operations:
+        by_ticker[op.ticker].append(op)
+    events = list(stock_events)
+    sales = [sale for ops in by_ticker.values() for sale in _replay(ops, events)[1]]
+    return sorted(sales, key=lambda s: (s.date, s.ticker))
