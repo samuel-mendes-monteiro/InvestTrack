@@ -25,6 +25,7 @@ from investtrack.storage.repository import (
     list_incomes,
     list_operations,
 )
+from investtrack.storage.wallets import create_wallet
 
 
 def _op(ticker, op_type, day, qty, price, fees="0"):
@@ -75,6 +76,16 @@ FIXED_INCOME = [
 ]
 
 
+# Two goal wallets; everything not listed stays in Geral. A ticker's income
+# goes with its trades, since a wallet can only receive income for what it bought.
+WALLETS = {
+    "Aposentadoria": (Decimal("300000"), date(2040, 12, 1)),
+    "Viagem": (Decimal("15000"), date(2027, 7, 1)),
+}
+WALLET_OF_TICKER = {"PETR4": "Aposentadoria", "IVVB11": "Viagem", "AAPL34": "Viagem"}
+WALLET_OF_FIXED_INCOME = {"CDB Banco Demo": "Aposentadoria", "LCI Banco Demo": "Viagem"}
+
+
 DEMO_EMAIL = "demo@investtrack.local"
 DEMO_PASSWORD = "demo-password"
 
@@ -101,12 +112,19 @@ def main() -> None:
             user = Auth().register(session, DEMO_EMAIL, DEMO_PASSWORD)
 
         if not list_operations(session, user.id):
+            ids = {
+                name: create_wallet(session, user.id, name, amount, month).id
+                for name, (amount, month) in WALLETS.items()
+            }
             for op, asset_type in SAMPLE:
-                add_operation(session, user.id, op, asset_type)
+                bucket = ids.get(WALLET_OF_TICKER.get(op.ticker, ""))
+                add_operation(session, user.id, op, asset_type, bucket=bucket)
             for income in INCOME:
-                add_income(session, user.id, income)
+                bucket = ids.get(WALLET_OF_TICKER.get(income.ticker, ""))
+                add_income(session, user.id, income, bucket=bucket)
             for investment in FIXED_INCOME:
-                add_fixed_income(session, user.id, investment)
+                bucket = ids.get(WALLET_OF_FIXED_INCOME.get(investment.name, ""))
+                add_fixed_income(session, user.id, investment, bucket=bucket)
             print(
                 f"Inserted {len(SAMPLE)} operations, {len(INCOME)} manual income and "
                 f"{len(FIXED_INCOME)} fixed income into {engine.url}\n"
