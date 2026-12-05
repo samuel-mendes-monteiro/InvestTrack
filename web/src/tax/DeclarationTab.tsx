@@ -1,4 +1,5 @@
 import { useId, useState, type ReactNode } from 'react'
+import { Link } from 'react-router'
 import { useDeclaration, useFixedIncome, useTaxSettings, type Declaration, type Schemas } from '../api/queries'
 import { brl as exactBrl, formatCnpj, isZero, plainBrl, quantity as exactQuantity } from '../format'
 import { usePrivateFormat } from '../privacy'
@@ -6,6 +7,7 @@ import { CnpjDialog, type CnpjTarget } from './CnpjDialog'
 import { CopyButton } from './CopyButton'
 import {
   ASSET_CODES,
+  BROKER_NOTE,
   codesBanner,
   declarationWarning,
   discriminacao,
@@ -56,6 +58,12 @@ export function DeclarationTab({ year, onEditOpening }: { year: number; onEditOp
             {data.warnings.map((w, i) => (
               <li key={`${w.code}-${w.monthly_warning ?? ''}-${i}`}>
                 {declarationWarning(w, fixedNames, startMonth)}
+                {w.code === 'BONUS_COST_MISSING' && (
+                  <>
+                    {' '}
+                    <Link to="/operacoes">Abrir Operações</Link>
+                  </>
+                )}
                 {w.code === 'BEFORE_START' && (
                   <>
                     {' '}
@@ -141,6 +149,7 @@ function BensSection({ data, onEdit }: { data: Declaration; onEdit: (t: CnpjTarg
   return (
     <Section title={`Bens e Direitos (${count})`}>
       {count === 0 && <p className="muted">Nenhum bem em {before} nem em {now}.</p>}
+      {count > 0 && <p className="muted decl-note">{BROKER_NOTE}</p>}
       <div className="decl-items">
         {data.assets.map((a) => {
           const code = `${a.group}-${a.code}`
@@ -148,7 +157,7 @@ function BensSection({ data, onEdit }: { data: Declaration; onEdit: (t: CnpjTarg
             <article key={a.ticker} className="decl-item" aria-label={`${code} ${a.ticker}`}>
               <header className="decl-item-head">
                 <strong>{code}</strong> <span className="muted">{ASSET_CODES[code] ?? ''}</span> · <strong>{a.ticker}</strong>
-                <Cnpj target={{ kind: 'ticker', ticker: a.ticker, cnpj: a.cnpj }} subject={a.ticker} onEdit={onEdit} />
+                <Cnpj target={{ kind: 'ticker', ticker: a.ticker, cnpj: a.cnpj, corrected: a.cnpj_corrected }} subject={a.ticker} onEdit={onEdit} />
               </header>
               <Field
                 label="Discriminação"
@@ -191,7 +200,7 @@ function BensSection({ data, onEdit }: { data: Declaration; onEdit: (t: CnpjTarg
  * CNPJ goes on each). Line 20 has no paying source.
  */
 function cnpjTarget(line: IncomeLine): CnpjTarget | null {
-  if (line.tickers.length > 0) return { kind: 'ticker', ticker: line.tickers[0], cnpj: line.cnpj }
+  if (line.tickers.length > 0) return { kind: 'ticker', ticker: line.tickers[0], cnpj: line.cnpj, corrected: line.cnpj_corrected }
   if (line.fixed_income_ids.length > 0) return { kind: 'fixed', ids: line.fixed_income_ids, name: line.name ?? 'renda fixa', cnpj: line.cnpj }
   return null
 }

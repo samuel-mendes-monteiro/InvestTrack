@@ -82,6 +82,9 @@ export function discriminacao(item: Schemas['AssetItemOut'], year: number, { brl
   return soldOut ? `${shares}${who}. Posição vendida em ${year}.` : `${shares}${who}. Custo médio ${brl(item.avg_price)}.`
 }
 
+// The spec leaves the broker out of the discriminação: InvestTrack doesn't know it.
+export const BROKER_NOTE = 'Acrescente na discriminação o nome da corretora onde os ativos estão custodiados.'
+
 export const SPLIT_NOTE = 'IR fonte e imposto pago divididos entre Comum e FII na proporção das vendas e do imposto de cada grupo.'
 
 export const codesBanner = (codesYear: number) =>
@@ -100,7 +103,8 @@ const MONTHLY_NOTES: Record<NonNullable<Warning['monthly_warning']>, string> = {
 
 /**
  * A declaration warning in words. `fixedNames` names the fixed-income
- * investments; BEFORE_START's link to the opening dialog is the caller's.
+ * investments; BEFORE_START's link to the opening dialog and
+ * BONUS_COST_MISSING's to the operations page are the caller's.
  */
 export function declarationWarning(w: Warning, fixedNames: Record<number, string>, startMonth: string | null): string {
   const tickers = w.tickers.join(', ')
@@ -115,6 +119,8 @@ export function declarationWarning(w: Warning, fixedNames: Record<number, string
       return `${tickers}: mais de R$ 50.000 em dividendos de uma mesma empresa em ${monthList(w.months)}. A Lei 15.270/2025 prevê imposto retido acima desse valor, que o InvestTrack não calcula.`
     case 'INCOME_TO_REVIEW':
       return `${tickers}: proventos de BDR ou ETF não entram nas fichas acima. Revise como declará-los.`
+    case 'BONUS_COST_MISSING':
+      return `Bonificação sem custo informado: ${tickers}. O custo dessas ações entra como zero na ficha de Bens e Direitos e a linha 18 fica de fora. Informe o custo na página de Operações.`
     case 'BEFORE_START':
       if (startMonth == null) return 'Os meses antes da primeira venda não foram calculados.'
       return `Os meses antes de ${MONTH_NAMES[Number(startMonth.slice(5, 7)) - 1]} de ${startMonth.slice(0, 4)} (início do cálculo) não foram calculados.`

@@ -726,6 +726,11 @@ export interface components {
              * @description The user's correction, else B3's; None if unknown
              */
             cnpj: string | null;
+            /**
+             * Cnpj Corrected
+             * @description True when `cnpj` is the user's correction
+             */
+            cnpj_corrected: boolean;
             /** Code */
             code: string;
             /** Cost */
@@ -866,7 +871,7 @@ export interface components {
              * Code
              * @enum {string}
              */
-            code: "MISSING_CNPJ" | "INCOME_MAYBE_MISSING" | "LARGE_DIVIDENDS" | "INCOME_TO_REVIEW" | "BEFORE_START" | "MONTHLY";
+            code: "MISSING_CNPJ" | "INCOME_MAYBE_MISSING" | "LARGE_DIVIDENDS" | "INCOME_TO_REVIEW" | "BONUS_COST_MISSING" | "BEFORE_START" | "MONTHLY";
             /**
              * Fixed Income Ids
              * @description MISSING_CNPJ: investments without the bank's CNPJ
@@ -1246,6 +1251,11 @@ export interface components {
              * @description The paying source's; None if unknown
              */
             cnpj: string | null;
+            /**
+             * Cnpj Corrected
+             * @description True when `cnpj` is the user's correction of the first ticker's
+             */
+            cnpj_corrected: boolean;
             /**
              * Fixed Income Ids
              * @description Fixed-income investments whose redemptions make up the line

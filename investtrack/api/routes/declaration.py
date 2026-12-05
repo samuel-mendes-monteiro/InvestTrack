@@ -37,7 +37,13 @@ from investtrack.core import irpf
 from investtrack.core.cnpj import is_valid_cnpj, normalize_cnpj
 from investtrack.core.fixed_income import FixedIncome
 from investtrack.core.income import Income
-from investtrack.core.portfolio import Operation, OpType, applied_stock_events
+from investtrack.core.portfolio import (
+    AppliedStockEvent,
+    Operation,
+    OpType,
+    StockEventType,
+    applied_stock_events,
+)
 from investtrack.core.tax import TaxClass, TaxMonth
 from investtrack.storage import repository
 from investtrack.storage.models import DarfPaymentRecord
@@ -74,6 +80,7 @@ def declaration(
     classes = repository.tax_classes(session, user.id)
     issuers.ensure(classes)  # before reading the CNPJs; B3 failing never fails this
     cnpj_of = repository.cnpjs(session, user.id)
+    corrected = set(repository.cnpj_overrides(session, user.id))
     payer_of = {ticker: cnpj for ticker, cnpj in cnpj_of.items() if cnpj}
     names = repository.asset_names(session, classes)
 
@@ -107,7 +114,7 @@ def declaration(
     rows = irpf.variable_income(months, classes, paid, year)
 
     line_names = _LineNames(names, investments)
-    income_out = [(line.line, _income_line_out(line, line_names)) for line in lines]
+    income_out = [(line.line, _income_line_out(line, line_names, corrected)) for line in lines]
     warnings = [
         *_missing_cnpj(
             assets, cnpj_of, [out for _, out in income_out], fixed_items, redemptions, bank_of
@@ -117,6 +124,7 @@ def declaration(
     ]
     if review:
         warnings.append(DeclarationWarningOut(code="INCOME_TO_REVIEW", tickers=review))
+    warnings += _bonus_cost_missing(bonuses, assets)
     warnings += _before_start(rows, operations, year, end)
     warnings += _monthly(months, payments, year)
 
@@ -126,7 +134,12 @@ def declaration(
         end=end,
         codes_year=irpf.CODES_YEAR,
         assets=[
-            AssetItemOut(**vars(a), cnpj=cnpj_of.get(a.ticker), name=names.get(a.ticker))
+            AssetItemOut(
+                **vars(a),
+                cnpj=cnpj_of.get(a.ticker),
+                cnpj_corrected=a.ticker in corrected,
+                name=names.get(a.ticker),
+            )
             for a in assets
         ],
         fixed_income=[_fixed_item_out(i, bank_of) for i in fixed_items],
@@ -166,11 +179,15 @@ class _LineNames:
         return None  # line 20: no single payer
 
 
-def _income_line_out(line: irpf.IncomeLine, names: _LineNames) -> IncomeLineOut:
+def _income_line_out(
+    line: irpf.IncomeLine, names: _LineNames, corrected: set[str]
+) -> IncomeLineOut:
     return IncomeLineOut(
         line=line.line.value,
         # The payer is a ticker or "fixed:<id>" when the CNPJ is unknown.
         cnpj=line.payer if is_valid_cnpj(line.payer) else None,
+        # The page edits a line's CNPJ through its first ticker.
+        cnpj_corrected=bool(line.tickers) and line.tickers[0] in corrected,
         name=names.of(line),
         tickers=list(line.tickers),
         fixed_income_ids=list(line.fixed_income),
@@ -216,6 +233,28 @@ def _missing_cnpj(
             code="MISSING_CNPJ", tickers=sorted(tickers), fixed_income_ids=missing_ids
         )
     ]
+
+
+def _bonus_cost_missing(
+    bonuses: list[AppliedStockEvent], assets: list[irpf.AssetItem]
+) -> list[DeclarationWarningOut]:
+    """Held positions with a bonus whose attributed cost was never typed.
+
+    Without it the bonus shares go into Bens e Direitos at zero cost and line
+    18 (bonificações em ações) is left out: the numbers would be silently
+    wrong. `bonuses` already stops at `end`.
+    """
+    held = {a.ticker for a in assets if a.quantity_before > 0 or a.quantity > 0}
+    tickers = sorted(
+        {
+            b.event.ticker
+            for b in bonuses
+            if b.event.event_type is StockEventType.BONUS
+            and not b.event.unit_cost
+            and b.event.ticker in held
+        }
+    )
+    return [DeclarationWarningOut(code="BONUS_COST_MISSING", tickers=tickers)] if tickers else []
 
 
 def _income_maybe_missing(

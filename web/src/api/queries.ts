@@ -335,7 +335,8 @@ export function useDeclaration(year: number) {
   return useQuery({
     queryKey: ['tax', 'declaration', year],
     queryFn: () => call(api.GET('/api/tax/{year}/declaration', { params: { path: { year } } })),
-    placeholderData: keepPreviousData, // keep the sections while another year loads
+    // No placeholder (unlike the monthly table): another year's values, still on
+    // screen with their copy buttons while this one loads, could be copied by mistake.
   })
 }
 

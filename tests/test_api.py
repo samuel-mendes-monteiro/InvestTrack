@@ -1857,6 +1857,7 @@ def test_declaration_has_every_section():
         "avg_price": "30.00",
         "cost": "3000.00",
         "cnpj": "33000167000101",  # raw: the page formats it
+        "cnpj_corrected": False,  # B3's
         "name": "PETROLEO BRASILEIRO S.A. PETROBRAS",
     }
     assert (assets["HGLG11"]["group"], assets["HGLG11"]["code"]) == ("07", "03")
@@ -2029,9 +2030,10 @@ def test_declaration_warns_of_income_maybe_missing():
 
 def test_cnpj_correction(shared_engine):
     issuers = StaticIssuers({"PETR4": PETROBRAS}, shared_engine)
+    events = StaticEvents(income=[event("DIVIDEND", "2026-03-10", "2026-03-31", "1.00")])
     with (
-        api_client(engine=shared_engine, issuers=issuers) as ana,
-        api_client(engine=shared_engine, issuers=issuers) as bia,
+        api_client(engine=shared_engine, issuers=issuers, events=events) as ana,
+        api_client(engine=shared_engine, issuers=issuers, events=events) as bia,
     ):
         log_in(bia, "bia@example.com")
         for c in (ana, bia):
@@ -2045,7 +2047,13 @@ def test_cnpj_correction(shared_engine):
         def cnpj(c):
             return c.get("/tax/2026/declaration").json()["assets"][0]["cnpj"]
 
+        def corrected(c):
+            """Whether the asset's and its income line's CNPJ are the user's own."""
+            body = c.get("/tax/2026/declaration").json()
+            return body["assets"][0]["cnpj_corrected"], body["isentos"][0]["cnpj_corrected"]
+
         assert (cnpj(ana), cnpj(bia)) == ("60746948000112", PETROBRAS.cnpj)
+        assert (corrected(ana), corrected(bia)) == ((True, True), (False, False))
 
         r = ana.put("/tax/cnpj/PETR4", json={"cnpj": "60.746.948/0001-13"})
         assert (r.status_code, r.json()["detail"]["code"]) == (422, "INVALID_CNPJ")
@@ -2055,6 +2063,28 @@ def test_cnpj_correction(shared_engine):
 
         assert ana.delete("/tax/cnpj/PETR4").status_code == 204
         assert cnpj(ana) == PETROBRAS.cnpj  # back to B3's
+        assert corrected(ana) == (False, False)
+
+
+def test_declaration_warns_of_bonus_shares_without_cost():
+    """Their cost would go in as zero and line 18 would be left out."""
+    bonus = StockEvent("PETR4", StockEventType.BONUS, date(2026, 2, 1), Decimal("1.1"))
+    old_bonus = StockEvent("VALE3", StockEventType.BONUS, date(2024, 6, 3), Decimal("1.1"))
+    with api_client(events=StaticEvents(stock=[bonus, old_bonus])) as c:
+        fix_today(c, date(2026, 1, 20))
+        c.post("/operations", json=op(qty="100", price="30", day="2026-01-05"))
+        # VALE3 was sold out before 2026: not in this declaration.
+        c.post("/operations", json=op(ticker="VALE3", day="2024-01-05"))
+        c.post("/operations", json=op("SELL", qty="110", ticker="VALE3", day="2024-12-02"))
+        before_the_bonus = c.get("/tax/2026/declaration").json()
+        fix_today(c, date(2027, 1, 15))
+        missing = c.get("/tax/2026/declaration").json()
+        c.put("/stock-events/PETR4/2026-02-01/unit-cost", json={"unit_cost": "4"})
+        with_cost = c.get("/tax/2026/declaration").json()
+
+    assert "BONUS_COST_MISSING" not in warnings_by_code(before_the_bonus)  # a preview's future
+    assert warnings_by_code(missing)["BONUS_COST_MISSING"]["tickers"] == ["PETR4"]
+    assert "BONUS_COST_MISSING" not in warnings_by_code(with_cost)
 
 
 def test_fixed_income_cnpj(fi_client):

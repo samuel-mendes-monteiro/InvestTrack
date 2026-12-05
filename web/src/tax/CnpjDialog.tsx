@@ -7,7 +7,9 @@ import { formatCnpj } from '../format'
  * Whose CNPJ: a ticker's (the company or fund), or the bank of one or more
  * fixed-income investments (an income line may add up several redeemed there).
  */
-export type CnpjTarget = { kind: 'ticker'; ticker: string; cnpj: string | null } | { kind: 'fixed'; ids: number[]; name: string; cnpj: string | null }
+export type CnpjTarget =
+  | { kind: 'ticker'; ticker: string; cnpj: string | null; corrected: boolean }
+  | { kind: 'fixed'; ids: number[]; name: string; cnpj: string | null }
 
 // "33.000.167/0001-01": the longest way to type a CNPJ, masked.
 const MAX_LENGTH = 18
@@ -24,6 +26,8 @@ export function CnpjDialog({ target, onClose }: { target: CnpjTarget; onClose: (
   const subject = target.kind === 'ticker' ? target.ticker : target.name
   const pending = setTicker.isPending || clearTicker.isPending || setIssuer.isPending
   const failed = [setTicker, clearTicker, setIssuer].find((m) => m.isError)?.error
+  // A ticker's CNPJ from B3 has no correction to delete; a bank's is always the user's.
+  const clearable = target.kind === 'ticker' ? target.corrected : target.cnpj != null
 
   /** The same bank CNPJ on every investment of the line; the first error stays on screen. */
   async function setBank(ids: number[], cnpj: string | null) {
@@ -65,7 +69,7 @@ export function CnpjDialog({ target, onClose }: { target: CnpjTarget; onClose: (
           </p>
         )}
         <div className="actions">
-          {target.cnpj && (
+          {clearable && (
             <button type="button" className="push-left" onClick={clear} disabled={pending}>
               {target.kind === 'ticker' ? 'Apagar correção' : 'Apagar'}
             </button>

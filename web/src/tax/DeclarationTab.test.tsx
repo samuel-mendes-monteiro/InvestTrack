@@ -25,6 +25,7 @@ function asset(overrides: Partial<Schemas['AssetItemOut']> = {}): Schemas['Asset
     avg_price: '30.25',
     cost: '6050.00',
     cnpj: '33000167000101',
+    cnpj_corrected: false,
     name: 'PETROLEO BRASILEIRO S.A. PETROBRAS',
     ...overrides,
   }
@@ -66,8 +67,8 @@ function declaration(overrides: Partial<Declaration> = {}): Declaration {
         cnpj: null,
       },
     ],
-    isentos: [{ line: '09', cnpj: '33000167000101', name: 'PETROBRAS', tickers: ['PETR4'], fixed_income_ids: [], amount: '45.12' }],
-    exclusiva: [{ line: '10', cnpj: null, name: 'ITAUSA', tickers: ['ITSA4'], fixed_income_ids: [], amount: '18.08' }],
+    isentos: [{ line: '09', cnpj: '33000167000101', name: 'PETROBRAS', tickers: ['PETR4'], fixed_income_ids: [], cnpj_corrected: false, amount: '45.12' }],
+    exclusiva: [{ line: '10', cnpj: null, name: 'ITAUSA', tickers: ['ITSA4'], fixed_income_ids: [], cnpj_corrected: false, amount: '18.08' }],
     variable_income: Array.from({ length: 12 }, (_, i) => row(i + 1)),
     warnings: [],
     ...overrides,
@@ -250,7 +251,7 @@ test('offers years back to the first purchase or investment, never a future one'
 })
 
 test('asks the bank CNPJ of investments redeemed within the year, which have no Bens item', async () => {
-  const redeemed = { line: '06', cnpj: null, name: 'CDB Banco Y', tickers: [], fixed_income_ids: [9, 10], amount: '30.00' }
+  const redeemed = { line: '06', cnpj: null, name: 'CDB Banco Y', tickers: [], fixed_income_ids: [9, 10], cnpj_corrected: false, amount: '30.00' }
   const api = routes(
     declaration({
       fixed_income: [],
@@ -283,4 +284,68 @@ test('says the year has not started when the API refuses it', async () => {
   })
   await openTab()
   expect(await screen.findByRole('alert')).toHaveTextContent(/ainda não começou/)
+})
+
+test('warns of bonus shares without a cost and links to the operations page', async () => {
+  routes(declaration({ warnings: [{ code: 'BONUS_COST_MISSING', tickers: ['ITSA4', 'PETR4'], fixed_income_ids: [], months: [] }] }))
+  await openTab()
+
+  const note = await screen.findByText(
+    'Bonificação sem custo informado: ITSA4, PETR4. O custo dessas ações entra como zero na ficha de Bens e Direitos e a linha 18 fica de fora. Informe o custo na página de Operações.',
+    { exact: false },
+  )
+  expect(within(note.closest('li')!).getByRole('link', { name: 'Abrir Operações' })).toHaveAttribute('href', '/operacoes')
+})
+
+test('reminds to add the broker to the discriminação', async () => {
+  routes()
+  await openTab()
+
+  const bens = (await screen.findByRole('heading', { name: /Bens e Direitos/ })).closest('section')!
+  expect(bens).toHaveTextContent('Acrescente na discriminação o nome da corretora onde os ativos estão custodiados.')
+})
+
+test('offers to delete a CNPJ only when it is the user correction', async () => {
+  routes(
+    declaration({
+      assets: [asset(), asset({ ticker: 'VALE3', cnpj: '33592510000154', cnpj_corrected: true, name: 'VALE' })],
+      isentos: [{ line: '09', cnpj: '60746948000112', name: 'ITAUSA', tickers: ['ITSA4'], fixed_income_ids: [], cnpj_corrected: true, amount: '1.00' }],
+    }),
+  )
+  const user = await openTab()
+
+  // From B3: nothing to delete.
+  await user.click(within(await screen.findByRole('article', { name: /PETR4/ })).getByRole('button', { name: 'Editar CNPJ de PETR4' }))
+  expect(within(screen.getByRole('dialog')).queryByRole('button', { name: 'Apagar correção' })).not.toBeInTheDocument()
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancelar' }))
+
+  await user.click(within(screen.getByRole('article', { name: /VALE3/ })).getByRole('button', { name: 'Editar CNPJ de VALE3' }))
+  expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Apagar correção' })).toBeInTheDocument()
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancelar' }))
+
+  const isentos = screen.getByRole('table', { name: /Rendimentos Isentos/ })
+  await user.click(within(isentos).getByRole('button', { name: 'Editar CNPJ de ITSA4' }))
+  expect(within(screen.getByRole('dialog')).getByRole('button', { name: 'Apagar correção' })).toBeInTheDocument()
+})
+
+test('never shows another year values, ready to copy, while a year loads', async () => {
+  let answer: (reply: { body: Declaration }) => void = () => {}
+  routes(declaration(), {
+    'GET /operations': { body: [{ id: 1, ticker: 'PETR4', op_type: 'BUY', date: `${LAST_YEAR}-05-10`, quantity: '100', price: '30.00', fees: '0.00' }] },
+    'GET /fixed-income': { body: [] },
+    [`GET /tax/${LAST_YEAR}/declaration`]: () => new Promise((resolve) => (answer = resolve)),
+  })
+  const user = await openTab()
+  await screen.findByRole('article', { name: /PETR4/ })
+
+  const select = screen.getByLabelText('Ano')
+  await vi.waitFor(() => expect(within(select).getByRole('option', { name: String(LAST_YEAR) })).toBeInTheDocument())
+  await user.selectOptions(select, String(LAST_YEAR))
+
+  expect(await screen.findByText('Carregando declaração…')).toBeInTheDocument()
+  expect(screen.queryByRole('article', { name: /PETR4/ })).not.toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /^Copiar/ })).not.toBeInTheDocument()
+
+  answer({ body: declaration({ year: LAST_YEAR, end: `${LAST_YEAR}-12-31` }) })
+  expect(await screen.findByRole('article', { name: /PETR4/ })).toBeInTheDocument()
 })

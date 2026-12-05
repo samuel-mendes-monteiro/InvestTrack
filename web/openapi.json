@@ -33,6 +33,11 @@
             "description": "The user's correction, else B3's; None if unknown",
             "title": "Cnpj"
           },
+          "cnpj_corrected": {
+            "description": "True when `cnpj` is the user's correction",
+            "title": "Cnpj Corrected",
+            "type": "boolean"
+          },
           "code": {
             "title": "Code",
             "type": "string"
@@ -89,6 +94,7 @@
           "avg_price",
           "cost",
           "cnpj",
+          "cnpj_corrected",
           "name"
         ],
         "title": "AssetItemOut",
@@ -376,6 +382,7 @@
               "INCOME_MAYBE_MISSING",
               "LARGE_DIVIDENDS",
               "INCOME_TO_REVIEW",
+              "BONUS_COST_MISSING",
               "BEFORE_START",
               "MONTHLY"
             ],
@@ -1305,6 +1312,11 @@
             "description": "The paying source's; None if unknown",
             "title": "Cnpj"
           },
+          "cnpj_corrected": {
+            "description": "True when `cnpj` is the user's correction of the first ticker's",
+            "title": "Cnpj Corrected",
+            "type": "boolean"
+          },
           "fixed_income_ids": {
             "description": "Fixed-income investments whose redemptions make up the line",
             "items": {
@@ -1340,6 +1352,7 @@
         "required": [
           "line",
           "cnpj",
+          "cnpj_corrected",
           "name",
           "tickers",
           "fixed_income_ids",

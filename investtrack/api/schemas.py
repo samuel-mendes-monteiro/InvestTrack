@@ -540,6 +540,7 @@ class AssetItemOut(BaseModel):
     avg_price: Money
     cost: Money
     cnpj: str | None = Field(description="The user's correction, else B3's; None if unknown")
+    cnpj_corrected: bool = Field(description="True when `cnpj` is the user's correction")
     name: str | None
 
 
@@ -558,6 +559,9 @@ class FixedIncomeItemOut(BaseModel):
 class IncomeLineOut(BaseModel):
     line: str = Field(description="Line of the income sheet, e.g. '09'")
     cnpj: str | None = Field(description="The paying source's; None if unknown")
+    cnpj_corrected: bool = Field(
+        description="True when `cnpj` is the user's correction of the first ticker's"
+    )
     name: str | None
     tickers: list[str]
     fixed_income_ids: list[int] = Field(
@@ -584,6 +588,7 @@ DeclarationWarningCode = Literal[
     "INCOME_MAYBE_MISSING",
     "LARGE_DIVIDENDS",
     "INCOME_TO_REVIEW",
+    "BONUS_COST_MISSING",
     "BEFORE_START",
     "MONTHLY",
 ]
