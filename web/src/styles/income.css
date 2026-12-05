@@ -46,8 +46,21 @@
   font-weight: 600;
 }
 
-/* A month's heading inside the table: its name, and its net total under Líquido. */
+/* The lists' titles ("A receber", "Recebidos em 2026") over a line in the accent. */
+.income-list > .card-head {
+  margin-bottom: 4px;
+  padding-bottom: 10px;
+  border-bottom: 2px solid var(--accent);
+}
+
+.income-list > .card-head h2 {
+  margin: 0;
+}
+
+/* A month's heading inside the table: its name, and its net total under Líquido,
+   over a thin line in the accent. */
 .income-table .month-row > * {
+  border-bottom-color: var(--accent);
   padding-top: 18px;
   font-size: 12px;
   font-weight: 600;

@@ -123,7 +123,7 @@ export function IncomePage() {
       )}
 
       {pending.length > 0 && (
-        <section className="card" aria-labelledby="pending-title">
+        <section className="card income-list" aria-labelledby="pending-title">
           <div className="card-head">
             <h2 id="pending-title">A receber</h2>
             <span className="muted">
@@ -134,7 +134,7 @@ export function IncomePage() {
         </section>
       )}
 
-      <section className="card" aria-labelledby="received-title">
+      <section className="card income-list" aria-labelledby="received-title">
         <div className="card-head">
           <h2 id="received-title">{year == null ? 'Recebidos' : `Recebidos em ${year}`}</h2>
           <button className="link" onClick={() => setAdding(true)} disabled={!tickers.length}>
