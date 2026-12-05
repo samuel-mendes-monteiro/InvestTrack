@@ -16,6 +16,7 @@ from investtrack import __version__
 from investtrack.api.deps import SessionDep
 from investtrack.api.routes import (
     auth,
+    declaration,
     fixed_income,
     imports,
     income,
@@ -40,6 +41,7 @@ ROUTERS = [
     auth.router,
     operations.router,
     income.router,
+    declaration.router,  # before tax: /tax/{year}/{month} would take its path
     tax.router,
     portfolio.router,
     fixed_income.router,

@@ -8,6 +8,7 @@ from investtrack.api.schemas import (
     ErrorOut,
     FixedIncomeCreate,
     FixedIncomeOut,
+    IssuerCnpjIn,
     PartialRedemptionIn,
     RedeemIn,
 )
@@ -118,6 +119,23 @@ def redeem_fixed_income(
     except ValueError as e:
         raise api_error(422, "INVALID_FIXED_INCOME", e) from e
     return valued(record, market)
+
+
+@router.put(
+    "/{investment_id}/cnpj",
+    responses={**NOT_FOUND, 422: {"model": ErrorOut, "description": "Invalid CNPJ"}},
+)
+def set_issuer_cnpj(
+    investment_id: int, payload: IssuerCnpjIn, session: SessionDep, user: UserDep, market: MarketDep
+) -> FixedIncomeOut:
+    """The issuing bank's CNPJ, typed in the IRPF report (never asked when adding)."""
+    try:
+        repository.set_issuer_cnpj(session, user.id, investment_id, payload.cnpj)
+    except repository.FixedIncomeNotFoundError as e:
+        raise api_error(404, "FIXED_INCOME_NOT_FOUND", e) from e
+    except ValueError as e:
+        raise api_error(422, "INVALID_CNPJ", e) from e
+    return valued(repository.get_fixed_income(session, user.id, investment_id), market)
 
 
 @router.post(

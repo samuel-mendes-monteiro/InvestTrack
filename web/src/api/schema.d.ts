@@ -225,6 +225,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/fixed-income/{investment_id}/cnpj": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Issuer Cnpj
+         * @description The issuing bank's CNPJ, typed in the IRPF report (never asked when adding).
+         */
+        put: operations["set_issuer_cnpj_api_fixed_income__investment_id__cnpj_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/fixed-income/{investment_id}/partial-redemptions": {
         parameters: {
             query?: never;
@@ -571,6 +591,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tax/cnpj/{ticker}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Cnpj
+         * @description The user's own CNPJ for a ticker, over B3's (or where B3 has none).
+         */
+        put: operations["put_cnpj_api_tax_cnpj__ticker__put"];
+        post?: never;
+        /**
+         * Delete Cnpj
+         * @description Drop the user's correction: B3's CNPJ, if any, is back.
+         */
+        delete: operations["delete_cnpj_api_tax_cnpj__ticker__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tax/darf/{year}/{month}": {
         parameters: {
             query?: never;
@@ -624,6 +668,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tax/{year}/declaration": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Declaration
+         * @description Bens e Direitos, the income sheets and Renda Variável of `year`.
+         *
+         *     The current year is a preview: everything up to today.
+         */
+        get: operations["declaration_api_tax__year__declaration_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/tax/{year}/{month}": {
         parameters: {
             query?: never;
@@ -650,6 +716,39 @@ export interface components {
             /** Password */
             password: string;
         };
+        /** AssetItemOut */
+        AssetItemOut: {
+            /** Avg Price */
+            avg_price: string;
+            /**
+             * Cnpj
+             * @description The user's correction, else B3's; None if unknown
+             */
+            cnpj: string | null;
+            /** Code */
+            code: string;
+            /** Cost */
+            cost: string;
+            /** Cost Before */
+            cost_before: string;
+            /** Group */
+            group: string;
+            /** Name */
+            name: string | null;
+            /**
+             * Quantity
+             * @description Quantity on `end`
+             */
+            quantity: string;
+            /**
+             * Quantity Before
+             * @description Quantity on 31/12 of the previous year
+             */
+            quantity_before: string;
+            tax_class: components["schemas"]["TaxClass"];
+            /** Ticker */
+            ticker: string;
+        };
         /**
          * AssetType
          * @enum {string}
@@ -663,6 +762,24 @@ export interface components {
              * @example 7.82
              */
             unit_cost: number | string;
+        };
+        /** CnpjIn */
+        CnpjIn: {
+            /**
+             * Cnpj
+             * @example 33.000.167/0001-01
+             */
+            cnpj: string;
+        };
+        /** CnpjOut */
+        CnpjOut: {
+            /**
+             * Cnpj
+             * @description 14 characters, without punctuation
+             */
+            cnpj: string;
+            /** Ticker */
+            ticker: string;
         };
         /** Credentials */
         Credentials: {
@@ -708,6 +825,68 @@ export interface components {
             /** Operations */
             operations: components["schemas"]["OperationOut"][];
             tax_settings: components["schemas"]["ExportTaxSettings"] | null;
+        };
+        /** DeclarationOut */
+        DeclarationOut: {
+            /** Assets */
+            assets: components["schemas"]["AssetItemOut"][];
+            /**
+             * Codes Year
+             * @description Year of the IRPF program the codes come from
+             */
+            codes_year: number;
+            /**
+             * End
+             * Format: date
+             * @description 31/12 of the year, or today for the current year
+             */
+            end: string;
+            /** Exclusiva */
+            exclusiva: components["schemas"]["IncomeLineOut"][];
+            /** Fixed Income */
+            fixed_income: components["schemas"]["FixedIncomeItemOut"][];
+            /** Isentos */
+            isentos: components["schemas"]["IncomeLineOut"][];
+            /**
+             * Partial
+             * @description True for the current year: values up to today
+             */
+            partial: boolean;
+            /** Variable Income */
+            variable_income: components["schemas"]["VariableIncomeMonthOut"][];
+            /** Warnings */
+            warnings: components["schemas"]["DeclarationWarningOut"][];
+            /** Year */
+            year: number;
+        };
+        /** DeclarationWarningOut */
+        DeclarationWarningOut: {
+            /**
+             * Code
+             * @enum {string}
+             */
+            code: "MISSING_CNPJ" | "INCOME_MAYBE_MISSING" | "LARGE_DIVIDENDS" | "INCOME_TO_REVIEW" | "BEFORE_START" | "MONTHLY";
+            /**
+             * Fixed Income Ids
+             * @description MISSING_CNPJ: investments without the bank's CNPJ
+             * @default []
+             */
+            fixed_income_ids: number[];
+            /**
+             * Monthly Warning
+             * @description MONTHLY: which of the monthly page's warnings
+             */
+            monthly_warning?: ("SAME_DAY_TRADES" | "SALES_WITHOUT_FEES" | "PAID_AMOUNT_DIFFERS" | "EXCLUDED_ASSETS") | null;
+            /**
+             * Months
+             * @default []
+             */
+            months: string[];
+            /**
+             * Tickers
+             * @default []
+             */
+            tickers: string[];
         };
         /** ErrorDetail */
         ErrorDetail: {
@@ -882,6 +1061,35 @@ export interface components {
              */
             start: string;
         };
+        /** FixedIncomeItemOut */
+        FixedIncomeItemOut: {
+            /**
+             * Cnpj
+             * @description The bank's, typed by the user
+             */
+            cnpj: string | null;
+            /** Code */
+            code: string;
+            /** Estimated */
+            estimated: boolean;
+            /** Group */
+            group: string;
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            product: components["schemas"]["Product"];
+            /**
+             * Value
+             * @description Gross, on `end`
+             */
+            value: string;
+            /**
+             * Value Before
+             * @description Gross, on 31/12 of the previous year
+             */
+            value_before: string;
+        };
         /** FixedIncomeOut */
         FixedIncomeOut: {
             /** Amount */
@@ -910,6 +1118,11 @@ export interface components {
             iof: string | null;
             /** Ir */
             ir: string | null;
+            /**
+             * Issuer Cnpj
+             * @description The bank's CNPJ, for the IRPF report
+             */
+            issuer_cnpj: string | null;
             /**
              * Maturity
              * Format: date
@@ -1023,6 +1236,25 @@ export interface components {
              */
             ticker: string;
         };
+        /** IncomeLineOut */
+        IncomeLineOut: {
+            /** Amount */
+            amount: string;
+            /**
+             * Cnpj
+             * @description The paying source's; None if unknown
+             */
+            cnpj: string | null;
+            /**
+             * Line
+             * @description Line of the income sheet, e.g. '09'
+             */
+            line: string;
+            /** Name */
+            name: string | null;
+            /** Tickers */
+            tickers: string[];
+        };
         /** IncomeOut */
         IncomeOut: {
             /** Amount */
@@ -1081,6 +1313,14 @@ export interface components {
          * @enum {string}
          */
         Indexer: "CDI" | "PRE" | "IPCA";
+        /** IssuerCnpjIn */
+        IssuerCnpjIn: {
+            /**
+             * Cnpj
+             * @description None clears it
+             */
+            cnpj: string | null;
+        };
         /** MonthlyIncomeOut */
         MonthlyIncomeOut: {
             /** Distribution */
@@ -1724,6 +1964,38 @@ export interface components {
             /** Error Type */
             type: string;
         };
+        /** VariableIncomeMonthOut */
+        VariableIncomeMonthOut: {
+            /**
+             * Calculated
+             * @description False before the start of the calculation
+             */
+            calculated: boolean;
+            /** Comum Irrf */
+            comum_irrf: string;
+            /** Comum Loss Before */
+            comum_loss_before: string;
+            /**
+             * Comum Paid
+             * @description None when no DARF was marked paid
+             */
+            comum_paid: string | null;
+            /** Comum Result */
+            comum_result: string;
+            /** Fii Irrf */
+            fii_irrf: string;
+            /** Fii Loss Before */
+            fii_loss_before: string;
+            /** Fii Paid */
+            fii_paid: string | null;
+            /** Fii Result */
+            fii_result: string;
+            /**
+             * Month
+             * Format: date
+             */
+            month: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -2202,6 +2474,50 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_issuer_cnpj_api_fixed_income__investment_id__cnpj_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                investment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssuerCnpjIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FixedIncomeOut"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Invalid CNPJ */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
                 };
             };
         };
@@ -2976,6 +3292,79 @@ export interface operations {
             };
         };
     };
+    put_cnpj_api_tax_cnpj__ticker__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CnpjIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CnpjOut"];
+                };
+            };
+            /** @description Ticker never traded */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Invalid CNPJ */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    delete_cnpj_api_tax_cnpj__ticker__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     mark_darf_paid_api_tax_darf__year___month__put: {
         parameters: {
             query?: never;
@@ -3122,6 +3511,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TaxYearOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    declaration_api_tax__year__declaration_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeclarationOut"];
                 };
             };
             /** @description Validation Error */

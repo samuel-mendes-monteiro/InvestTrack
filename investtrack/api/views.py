@@ -105,6 +105,7 @@ def fixed_income_out(
         ir=valuation.ir if valuation else None,
         net=valuation.net if valuation else None,
         gross_return=valuation.gross_return if valuation else None,
+        issuer_cnpj=record.issuer_cnpj,
     )
 
 

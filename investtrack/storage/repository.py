@@ -669,6 +669,16 @@ def _asset_cnpj(session: Session, ticker: str) -> str | None:
     return session.scalar(select(Asset.cnpj).where(Asset.ticker == ticker))
 
 
+def asset_names(session: Session, tickers: Iterable[str]) -> dict[str, str]:
+    """The company or fund name of each ticker that has one."""
+    rows = session.execute(
+        select(Asset.ticker, Asset.name).where(
+            Asset.ticker.in_([t.upper() for t in tickers]), Asset.name.is_not(None)
+        )
+    )
+    return {t: name for t, name in rows}
+
+
 def set_cnpj_override(session: Session, user_id: int, ticker: str, cnpj: str) -> None:
     """Save the user's CNPJ for a ticker (ValueError if it isn't valid)."""
     cnpj = normalize_cnpj(cnpj)

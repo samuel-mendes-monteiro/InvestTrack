@@ -264,6 +264,7 @@ class FixedIncomeOut(BaseModel):
     ir: Money | None
     net: Money | None
     gross_return: Money | None = Field(description="Gross return since the start, %")
+    issuer_cnpj: str | None = Field(description="The bank's CNPJ, for the IRPF report")
 
 
 class PerformancePoint(BaseModel):
@@ -513,3 +514,98 @@ class TaxClassIn(BaseModel):
 class TaxClassOut(BaseModel):
     ticker: str
     tax_class: TaxClass
+
+
+class CnpjIn(BaseModel):
+    cnpj: str = Field(max_length=30, examples=["33.000.167/0001-01"])
+
+
+class CnpjOut(BaseModel):
+    ticker: str
+    cnpj: str = Field(description="14 characters, without punctuation")
+
+
+class IssuerCnpjIn(BaseModel):
+    cnpj: str | None = Field(max_length=30, description="None clears it")
+
+
+class AssetItemOut(BaseModel):
+    ticker: str
+    tax_class: TaxClass
+    group: str
+    code: str
+    quantity_before: Decimal = Field(description="Quantity on 31/12 of the previous year")
+    cost_before: Money
+    quantity: Decimal = Field(description="Quantity on `end`")
+    avg_price: Money
+    cost: Money
+    cnpj: str | None = Field(description="The user's correction, else B3's; None if unknown")
+    name: str | None
+
+
+class FixedIncomeItemOut(BaseModel):
+    id: int
+    name: str
+    product: Product
+    group: str
+    code: str
+    value_before: Money = Field(description="Gross, on 31/12 of the previous year")
+    value: Money = Field(description="Gross, on `end`")
+    estimated: bool
+    cnpj: str | None = Field(description="The bank's, typed by the user")
+
+
+class IncomeLineOut(BaseModel):
+    line: str = Field(description="Line of the income sheet, e.g. '09'")
+    cnpj: str | None = Field(description="The paying source's; None if unknown")
+    name: str | None
+    tickers: list[str]
+    amount: Money
+
+
+class VariableIncomeMonthOut(BaseModel):
+    month: date
+    calculated: bool = Field(description="False before the start of the calculation")
+    comum_result: Money
+    fii_result: Money
+    comum_irrf: Money
+    fii_irrf: Money
+    comum_paid: Money | None = Field(description="None when no DARF was marked paid")
+    fii_paid: Money | None
+    comum_loss_before: Money
+    fii_loss_before: Money
+
+
+DeclarationWarningCode = Literal[
+    "MISSING_CNPJ",
+    "INCOME_MAYBE_MISSING",
+    "LARGE_DIVIDENDS",
+    "INCOME_TO_REVIEW",
+    "BEFORE_START",
+    "MONTHLY",
+]
+
+
+class DeclarationWarningOut(BaseModel):
+    code: DeclarationWarningCode
+    tickers: list[str] = []
+    fixed_income_ids: list[int] = Field(
+        default=[], description="MISSING_CNPJ: investments without the bank's CNPJ"
+    )
+    months: list[date] = []
+    monthly_warning: TaxWarning | None = Field(
+        default=None, description="MONTHLY: which of the monthly page's warnings"
+    )
+
+
+class DeclarationOut(BaseModel):
+    year: int
+    partial: bool = Field(description="True for the current year: values up to today")
+    end: date = Field(description="31/12 of the year, or today for the current year")
+    codes_year: int = Field(description="Year of the IRPF program the codes come from")
+    assets: list[AssetItemOut]
+    fixed_income: list[FixedIncomeItemOut]
+    isentos: list[IncomeLineOut]
+    exclusiva: list[IncomeLineOut]
+    variable_income: list[VariableIncomeMonthOut]
+    warnings: list[DeclarationWarningOut]

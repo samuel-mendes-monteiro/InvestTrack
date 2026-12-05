@@ -1,6 +1,6 @@
 import re
 from contextlib import ExitStack, contextmanager
-from datetime import date, timedelta
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 import pytest
@@ -11,13 +11,17 @@ from sqlalchemy.orm import Session
 
 from investtrack.api import create_app
 from investtrack.api.deps import SESSION_COOKIE, get_today
+from investtrack.core.cnpj import Issuer
 from investtrack.core.income import IncomeEvent, IncomeType
 from investtrack.core.portfolio import StockEvent, StockEventType
 from investtrack.core.tax import OpeningBalance, TaxClass
+from investtrack.sources.b3 import SourceDownError
 from investtrack.sources.email import Email, EmailUnavailableError
 from investtrack.storage import repository
 from investtrack.storage.events import StaticEvents
+from investtrack.storage.issuers import StaticIssuers, StoredIssuers
 from investtrack.storage.market_data import StaticMarketData
+from investtrack.storage.models import EventSync
 from investtrack.storage.prices import StaticPriceProvider
 from tests.conftest import fresh_engine
 from tests.test_b3_statement import statement, trade
@@ -50,9 +54,11 @@ def log_in(c: TestClient, email: str = "ana@example.com", password: str = "long 
 def api_client(**overrides):
     """An API with test doubles everywhere (no network), already logged in.
 
-    In-memory database, fixed prices, no corporate events, fixed history.
-    Each test overrides only what it is about.
+    In-memory database, fixed prices, no corporate events, fixed history,
+    no CNPJs. Each test overrides only what it is about; `issuers_for` builds
+    the issuer source from the app's engine (StaticIssuers writes into it).
     """
+    make_issuers = overrides.pop("issuers_for", lambda engine: StaticIssuers({}, engine))
     own_engine = "engine" not in overrides
     settings = {
         "engine": fresh_engine() if own_engine else None,
@@ -64,6 +70,7 @@ def api_client(**overrides):
         "public_url": "https://investtrack.example",
     }
     settings.update(overrides)
+    settings.setdefault("issuers", make_issuers(settings["engine"]))
     try:
         # "with" runs the lifespan; the base URL lets tests write "/health" for "/api/health".
         with TestClient(create_app(**settings), base_url="http://testserver/api") as c:
@@ -1774,3 +1781,269 @@ def test_warnings_for_same_day_trades_and_sales_without_fees(client):
     client.post("/operations", json=op("SELL", qty="100", price="31", day="2026-01-10"))
     jan = months_by_start(client)["2026-01-01"]
     assert set(jan["warnings"]) == {"SAME_DAY_TRADES", "SALES_WITHOUT_FEES"}
+
+
+# --- /tax/{year}/declaration -------------------------------------------------
+
+PETROBRAS = Issuer("33000167000101", "PETROLEO BRASILEIRO S.A. PETROBRAS")
+HGLG = Issuer("11728688000147", "CSHG LOGISTICA FII")
+BANK = "60701190000104"
+
+
+def declaration_client(**overrides):
+    """One stock, one FII, a CDB and an LCI in 2026, with dividends, a JCP
+    and an FII distribution; B3 knows both CNPJs; 2026 is over."""
+    settings = {
+        "market_data": ONE_PERCENT_A_DAY,
+        "events": StaticEvents(
+            income=[
+                event("DIVIDEND", "2026-03-10", "2026-03-31", "1.00"),  # 100 x 1 = 100
+                event("JCP", "2026-06-10", "2026-06-30", "0.50"),  # 50, 42.50 net
+                event("DISTRIBUTION", "2026-02-10", "2026-02-14", "1.10", ticker="HGLG11"),
+            ]
+        ),
+        "issuers_for": lambda engine: StaticIssuers({"PETR4": PETROBRAS, "HGLG11": HGLG}, engine),
+        **overrides,
+    }
+    return api_client(**settings)
+
+
+def hold_the_portfolio(c) -> tuple[int, int]:
+    """The trades of declaration_client; returns the CDB's and the LCI's ids."""
+    fix_today(c, date(2027, 1, 15))
+    petr = op(qty="100", price="30", day="2025-12-01")
+    assert c.post("/operations", json=petr).status_code == 201
+    fii = op(qty="10", price="160", ticker="HGLG11", day="2026-01-05", asset_type="FII")
+    assert c.post("/operations", json=fii).status_code == 201
+    cdb = c.post("/fixed-income", json=fixed(product="CDB", name="CDB Banco X")).json()
+    lci = c.post("/fixed-income", json=fixed()).json()
+    redeem = c.put(f"/fixed-income/{lci['id']}/redemption", json={"redeemed_on": "2026-03-04"})
+    assert redeem.status_code == 200
+    return cdb["id"], lci["id"]
+
+
+def warnings_by_code(body) -> dict[str, dict]:
+    return {w["code"]: w for w in body["warnings"]}
+
+
+def test_declaration_has_every_section():
+    with declaration_client() as c:
+        cdb_id, lci_id = hold_the_portfolio(c)
+        assert c.put(f"/fixed-income/{cdb_id}/cnpj", json={"cnpj": BANK}).status_code == 200
+        r = c.get("/tax/2026/declaration")
+        assert r.status_code == 200
+        body = r.json()
+    assert (body["year"], body["partial"], body["end"], body["codes_year"]) == (
+        2026,
+        False,
+        "2026-12-31",
+        2026,
+    )
+    assets = {a["ticker"]: a for a in body["assets"]}
+    assert assets["PETR4"] == {
+        "ticker": "PETR4",
+        "tax_class": "STOCK",
+        "group": "03",
+        "code": "01",
+        "quantity_before": "100",
+        "cost_before": "3000.00",
+        "quantity": "100",
+        "avg_price": "30.00",
+        "cost": "3000.00",
+        "cnpj": "33000167000101",  # raw: the page formats it
+        "name": "PETROLEO BRASILEIRO S.A. PETROBRAS",
+    }
+    assert (assets["HGLG11"]["group"], assets["HGLG11"]["code"]) == ("07", "03")
+    assert (assets["HGLG11"]["quantity_before"], assets["HGLG11"]["cost"]) == ("0", "1600.00")
+    assert assets["HGLG11"]["cnpj"] == HGLG.cnpj
+
+    # The LCI was redeemed during 2026: it was not held on either 31/12.
+    [cdb] = body["fixed_income"]
+    assert cdb == {
+        "id": cdb_id,
+        "name": "CDB Banco X",
+        "product": "CDB",
+        "group": "04",
+        "code": "02",
+        "value_before": "0.00",
+        "value": "1020.10",  # gross, 1000 x 1.01 x 1.01
+        "estimated": False,
+        "cnpj": BANK,
+    }
+
+    def lines(section):
+        return [(x["line"], x["cnpj"], x["name"], x["tickers"], x["amount"]) for x in section]
+
+    assert lines(body["isentos"]) == [
+        ("09", PETROBRAS.cnpj, PETROBRAS.name, ["PETR4"], "100.00"),
+        ("12", None, "LCI Banco X", [], "20.10"),  # gain of the redemption
+        ("26", HGLG.cnpj, HGLG.name, ["HGLG11"], "11.00"),
+    ]
+    assert lines(body["exclusiva"]) == [("10", PETROBRAS.cnpj, PETROBRAS.name, ["PETR4"], "42.50")]
+
+    assert len(body["variable_income"]) == 12
+    assert not any(m["calculated"] for m in body["variable_income"])  # no sales
+    # Only the LCI misses its bank's CNPJ; no sale, so no BEFORE_START.
+    assert body["warnings"] == [
+        {
+            "code": "MISSING_CNPJ",
+            "tickers": [],
+            "fixed_income_ids": [lci_id],
+            "months": [],
+            "monthly_warning": None,
+        }
+    ]
+
+
+def test_declaration_without_cnpjs_from_b3():
+    def b3_down(ticker: str, is_fund: bool):
+        raise SourceDownError("B3 is down")
+
+    with declaration_client(issuers_for=lambda engine: StoredIssuers(engine, b3_down)) as c:
+        cdb_id, lci_id = hold_the_portfolio(c)
+        r = c.get("/tax/2026/declaration")
+    assert r.status_code == 200
+    body = r.json()
+    assert [a["cnpj"] for a in body["assets"]] == [None, None]
+    # Without a CNPJ, one line per ticker.
+    assert [(x["line"], x["cnpj"], x["tickers"]) for x in body["isentos"]][0] == (
+        "09",
+        None,
+        ["PETR4"],
+    )
+    missing = warnings_by_code(body)["MISSING_CNPJ"]
+    assert missing["tickers"] == ["HGLG11", "PETR4"]
+    assert missing["fixed_income_ids"] == sorted([cdb_id, lci_id])
+
+
+def test_declaration_of_a_user_with_nothing(client):
+    fix_today(client, date(2027, 1, 15))
+    r = client.get("/tax/2026/declaration")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["assets"] == body["fixed_income"] == body["isentos"] == body["exclusiva"] == []
+    assert body["warnings"] == []
+    rows = body["variable_income"]
+    assert [m["month"] for m in rows] == [f"2026-{n:02}-01" for n in range(1, 13)]
+    assert rows[0] == {
+        "month": "2026-01-01",
+        "calculated": False,
+        "comum_result": "0.00",
+        "fii_result": "0.00",
+        "comum_irrf": "0.00",
+        "fii_irrf": "0.00",
+        "comum_paid": None,
+        "fii_paid": None,
+        "comum_loss_before": "0.00",
+        "fii_loss_before": "0.00",
+    }
+
+
+def test_current_year_is_a_preview_until_today():
+    with declaration_client() as c:
+        hold_the_portfolio(c)
+        fix_today(c, date(2026, 3, 20))
+        body = c.get("/tax/2026/declaration").json()
+    assert (body["partial"], body["end"]) == (True, "2026-03-20")
+    # The dividend is paid on 31/03 and the JCP in June: not yet.
+    assert [x["line"] for x in body["isentos"]] == ["12", "26"]
+    assert body["exclusiva"] == []
+
+
+def test_declaration_carries_the_months_before_the_start_and_monthly_warnings(client):
+    fix_today(client, date(2027, 1, 15))
+    sell_for_gain(client, month="2026-03")  # a sale without fees
+    client.put(
+        "/tax/settings",
+        json={"start_month": "2026-02-01", "comum_loss": "0", "fii_loss": "0"},
+    )
+    client.put("/tax/darf/2026/3", json={"paid_on": "2026-04-20"})
+    body = client.get("/tax/2026/declaration").json()
+    rows = {m["month"]: m for m in body["variable_income"]}
+    assert rows["2026-01-01"]["calculated"] is False
+    march = rows["2026-03-01"]
+    assert (march["calculated"], march["comum_result"]) == (True, "20000.00")
+    # The IRRF and the DARF paid are all Comum's: no FII sale.
+    assert (march["comum_irrf"], march["fii_irrf"]) == ("2.50", "0.00")
+    assert (march["comum_paid"], march["fii_paid"]) == ("2997.50", "0.00")
+    warnings = warnings_by_code(body)
+    assert warnings["BEFORE_START"]["months"] == ["2026-01-01"]
+    assert warnings["MONTHLY"]["monthly_warning"] == "SALES_WITHOUT_FEES"
+    assert warnings["MONTHLY"]["months"] == ["2026-03-01"]
+
+
+def test_declaration_warns_of_income_maybe_missing():
+    with declaration_client() as c:
+        hold_the_portfolio(c)
+        with Session(c.app.state.engine) as s:
+            # Events first synced in 2027: B3's year of history doesn't reach 2026-01-01.
+            synced = datetime(2027, 1, 10, tzinfo=UTC)
+            s.add(EventSync(ticker="PETR4", synced_at=synced, first_synced_at=synced))
+            s.commit()
+        body = c.get("/tax/2026/declaration").json()
+    assert warnings_by_code(body)["INCOME_MAYBE_MISSING"]["tickers"] == ["PETR4"]
+
+
+def test_cnpj_correction(shared_engine):
+    issuers = StaticIssuers({"PETR4": PETROBRAS}, shared_engine)
+    with (
+        api_client(engine=shared_engine, issuers=issuers) as ana,
+        api_client(engine=shared_engine, issuers=issuers) as bia,
+    ):
+        log_in(bia, "bia@example.com")
+        for c in (ana, bia):
+            fix_today(c, date(2027, 1, 15))
+            c.post("/operations", json=op(day="2026-01-05"))
+
+        r = ana.put("/tax/cnpj/petr4", json={"cnpj": "60.746.948/0001-12"})
+        assert r.status_code == 200
+        assert r.json() == {"ticker": "PETR4", "cnpj": "60746948000112"}
+
+        def cnpj(c):
+            return c.get("/tax/2026/declaration").json()["assets"][0]["cnpj"]
+
+        assert (cnpj(ana), cnpj(bia)) == ("60746948000112", PETROBRAS.cnpj)
+
+        r = ana.put("/tax/cnpj/PETR4", json={"cnpj": "60.746.948/0001-13"})
+        assert (r.status_code, r.json()["detail"]["code"]) == (422, "INVALID_CNPJ")
+        for ticker in ("VALE3", "A" * 13):
+            r = ana.put(f"/tax/cnpj/{ticker}", json={"cnpj": PETROBRAS.cnpj})
+            assert (r.status_code, r.json()["detail"]["code"]) == (404, "TICKER_NOT_TRADED")
+
+        assert ana.delete("/tax/cnpj/PETR4").status_code == 204
+        assert cnpj(ana) == PETROBRAS.cnpj  # back to B3's
+
+
+def test_fixed_income_cnpj(fi_client):
+    created = fi_client.post("/fixed-income", json=fixed()).json()
+    assert created["issuer_cnpj"] is None
+    url = f"/fixed-income/{created['id']}/cnpj"
+    r = fi_client.put(url, json={"cnpj": "60.701.190/0001-04"})
+    assert r.status_code == 200
+    assert (r.json()["issuer_cnpj"], r.json()["gross"]) == (BANK, created["gross"])
+    r = fi_client.put(url, json={"cnpj": "60.701.190/0001-05"})
+    assert (r.status_code, r.json()["detail"]["code"]) == (422, "INVALID_CNPJ")
+    assert fi_client.put(url, json={"cnpj": None}).json()["issuer_cnpj"] is None
+    r = fi_client.put("/fixed-income/999/cnpj", json={"cnpj": BANK})
+    assert (r.status_code, r.json()["detail"]["code"]) == (404, "FIXED_INCOME_NOT_FOUND")
+
+
+def test_declaration_warns_of_large_dividends_and_income_to_review():
+    events = StaticEvents(
+        income=[
+            event("DIVIDEND", "2026-03-10", "2026-03-31", "1.00"),  # R$ 60,000 in one month
+            event("DIVIDEND", "2026-03-10", "2026-03-31", "1.00", ticker="AAPL34"),  # a BDR
+        ]
+    )
+    with api_client(events=events) as c:
+        fix_today(c, date(2027, 1, 15))
+        c.post("/operations", json=op(qty="60000", price="30", day="2026-01-05"))
+        bdr = op(qty="10", price="50", ticker="AAPL34", day="2026-01-05", asset_type="BDR")
+        assert c.post("/operations", json=bdr).status_code == 201
+        warnings = warnings_by_code(c.get("/tax/2026/declaration").json())
+    assert (warnings["LARGE_DIVIDENDS"]["tickers"], warnings["LARGE_DIVIDENDS"]["months"]) == (
+        ["PETR4"],
+        ["2026-03-01"],
+    )
+    assert warnings["INCOME_TO_REVIEW"]["tickers"] == ["AAPL34"]
+    assert warnings["MISSING_CNPJ"]["tickers"] == ["AAPL34", "PETR4"]  # BDRs too

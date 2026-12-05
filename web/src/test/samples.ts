@@ -110,6 +110,7 @@ export function fixedIncome(overrides: Partial<Schemas['FixedIncomeOut']> = {}):
     redeemed_on: null,
     status: 'ACTIVE',
     partial_redemptions: [],
+    issuer_cnpj: null,
     ...overrides,
   }
 }

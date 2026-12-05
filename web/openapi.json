@@ -15,6 +15,85 @@
         "title": "AccountDeletion",
         "type": "object"
       },
+      "AssetItemOut": {
+        "properties": {
+          "avg_price": {
+            "title": "Avg Price",
+            "type": "string"
+          },
+          "cnpj": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The user's correction, else B3's; None if unknown",
+            "title": "Cnpj"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "cost": {
+            "title": "Cost",
+            "type": "string"
+          },
+          "cost_before": {
+            "title": "Cost Before",
+            "type": "string"
+          },
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "quantity": {
+            "description": "Quantity on `end`",
+            "title": "Quantity",
+            "type": "string"
+          },
+          "quantity_before": {
+            "description": "Quantity on 31/12 of the previous year",
+            "title": "Quantity Before",
+            "type": "string"
+          },
+          "tax_class": {
+            "$ref": "#/components/schemas/TaxClass"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker",
+          "tax_class",
+          "group",
+          "code",
+          "quantity_before",
+          "cost_before",
+          "quantity",
+          "avg_price",
+          "cost",
+          "cnpj",
+          "name"
+        ],
+        "title": "AssetItemOut",
+        "type": "object"
+      },
       "AssetType": {
         "enum": [
           "STOCK",
@@ -48,6 +127,42 @@
           "unit_cost"
         ],
         "title": "BonusCostIn",
+        "type": "object"
+      },
+      "CnpjIn": {
+        "properties": {
+          "cnpj": {
+            "examples": [
+              "33.000.167/0001-01"
+            ],
+            "maxLength": 30,
+            "title": "Cnpj",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cnpj"
+        ],
+        "title": "CnpjIn",
+        "type": "object"
+      },
+      "CnpjOut": {
+        "properties": {
+          "cnpj": {
+            "description": "14 characters, without punctuation",
+            "title": "Cnpj",
+            "type": "string"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker",
+          "cnpj"
+        ],
+        "title": "CnpjOut",
         "type": "object"
       },
       "Credentials": {
@@ -171,6 +286,151 @@
           "cnpj_overrides"
         ],
         "title": "DataExport",
+        "type": "object"
+      },
+      "DeclarationOut": {
+        "properties": {
+          "assets": {
+            "items": {
+              "$ref": "#/components/schemas/AssetItemOut"
+            },
+            "title": "Assets",
+            "type": "array"
+          },
+          "codes_year": {
+            "description": "Year of the IRPF program the codes come from",
+            "title": "Codes Year",
+            "type": "integer"
+          },
+          "end": {
+            "description": "31/12 of the year, or today for the current year",
+            "format": "date",
+            "title": "End",
+            "type": "string"
+          },
+          "exclusiva": {
+            "items": {
+              "$ref": "#/components/schemas/IncomeLineOut"
+            },
+            "title": "Exclusiva",
+            "type": "array"
+          },
+          "fixed_income": {
+            "items": {
+              "$ref": "#/components/schemas/FixedIncomeItemOut"
+            },
+            "title": "Fixed Income",
+            "type": "array"
+          },
+          "isentos": {
+            "items": {
+              "$ref": "#/components/schemas/IncomeLineOut"
+            },
+            "title": "Isentos",
+            "type": "array"
+          },
+          "partial": {
+            "description": "True for the current year: values up to today",
+            "title": "Partial",
+            "type": "boolean"
+          },
+          "variable_income": {
+            "items": {
+              "$ref": "#/components/schemas/VariableIncomeMonthOut"
+            },
+            "title": "Variable Income",
+            "type": "array"
+          },
+          "warnings": {
+            "items": {
+              "$ref": "#/components/schemas/DeclarationWarningOut"
+            },
+            "title": "Warnings",
+            "type": "array"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "partial",
+          "end",
+          "codes_year",
+          "assets",
+          "fixed_income",
+          "isentos",
+          "exclusiva",
+          "variable_income",
+          "warnings"
+        ],
+        "title": "DeclarationOut",
+        "type": "object"
+      },
+      "DeclarationWarningOut": {
+        "properties": {
+          "code": {
+            "enum": [
+              "MISSING_CNPJ",
+              "INCOME_MAYBE_MISSING",
+              "LARGE_DIVIDENDS",
+              "INCOME_TO_REVIEW",
+              "BEFORE_START",
+              "MONTHLY"
+            ],
+            "title": "Code",
+            "type": "string"
+          },
+          "fixed_income_ids": {
+            "default": [],
+            "description": "MISSING_CNPJ: investments without the bank's CNPJ",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Fixed Income Ids",
+            "type": "array"
+          },
+          "monthly_warning": {
+            "anyOf": [
+              {
+                "enum": [
+                  "SAME_DAY_TRADES",
+                  "SALES_WITHOUT_FEES",
+                  "PAID_AMOUNT_DIFFERS",
+                  "EXCLUDED_ASSETS"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "MONTHLY: which of the monthly page's warnings",
+            "title": "Monthly Warning"
+          },
+          "months": {
+            "default": [],
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Months",
+            "type": "array"
+          },
+          "tickers": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Tickers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "DeclarationWarningOut",
         "type": "object"
       },
       "ErrorDetail": {
@@ -597,6 +857,68 @@
         "title": "FixedIncomeCreate",
         "type": "object"
       },
+      "FixedIncomeItemOut": {
+        "properties": {
+          "cnpj": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The bank's, typed by the user",
+            "title": "Cnpj"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "estimated": {
+            "title": "Estimated",
+            "type": "boolean"
+          },
+          "group": {
+            "title": "Group",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "product": {
+            "$ref": "#/components/schemas/Product"
+          },
+          "value": {
+            "description": "Gross, on `end`",
+            "title": "Value",
+            "type": "string"
+          },
+          "value_before": {
+            "description": "Gross, on 31/12 of the previous year",
+            "title": "Value Before",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "product",
+          "group",
+          "code",
+          "value_before",
+          "value",
+          "estimated",
+          "cnpj"
+        ],
+        "title": "FixedIncomeItemOut",
+        "type": "object"
+      },
       "FixedIncomeOut": {
         "properties": {
           "amount": {
@@ -672,6 +994,18 @@
               }
             ],
             "title": "Ir"
+          },
+          "issuer_cnpj": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The bank's CNPJ, for the IRPF report",
+            "title": "Issuer Cnpj"
           },
           "maturity": {
             "format": "date",
@@ -758,7 +1092,8 @@
           "iof",
           "ir",
           "net",
-          "gross_return"
+          "gross_return",
+          "issuer_cnpj"
         ],
         "title": "FixedIncomeOut",
         "type": "object"
@@ -952,6 +1287,58 @@
         "title": "IncomeCreate",
         "type": "object"
       },
+      "IncomeLineOut": {
+        "properties": {
+          "amount": {
+            "title": "Amount",
+            "type": "string"
+          },
+          "cnpj": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The paying source's; None if unknown",
+            "title": "Cnpj"
+          },
+          "line": {
+            "description": "Line of the income sheet, e.g. '09'",
+            "title": "Line",
+            "type": "string"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "tickers": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tickers",
+            "type": "array"
+          }
+        },
+        "required": [
+          "line",
+          "cnpj",
+          "name",
+          "tickers",
+          "amount"
+        ],
+        "title": "IncomeLineOut",
+        "type": "object"
+      },
       "IncomeOut": {
         "properties": {
           "amount": {
@@ -1078,6 +1465,28 @@
         ],
         "title": "Indexer",
         "type": "string"
+      },
+      "IssuerCnpjIn": {
+        "properties": {
+          "cnpj": {
+            "anyOf": [
+              {
+                "maxLength": 30,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None clears it",
+            "title": "Cnpj"
+          }
+        },
+        "required": [
+          "cnpj"
+        ],
+        "title": "IssuerCnpjIn",
+        "type": "object"
       },
       "MonthlyIncomeOut": {
         "properties": {
@@ -2609,6 +3018,81 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      },
+      "VariableIncomeMonthOut": {
+        "properties": {
+          "calculated": {
+            "description": "False before the start of the calculation",
+            "title": "Calculated",
+            "type": "boolean"
+          },
+          "comum_irrf": {
+            "title": "Comum Irrf",
+            "type": "string"
+          },
+          "comum_loss_before": {
+            "title": "Comum Loss Before",
+            "type": "string"
+          },
+          "comum_paid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None when no DARF was marked paid",
+            "title": "Comum Paid"
+          },
+          "comum_result": {
+            "title": "Comum Result",
+            "type": "string"
+          },
+          "fii_irrf": {
+            "title": "Fii Irrf",
+            "type": "string"
+          },
+          "fii_loss_before": {
+            "title": "Fii Loss Before",
+            "type": "string"
+          },
+          "fii_paid": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fii Paid"
+          },
+          "fii_result": {
+            "title": "Fii Result",
+            "type": "string"
+          },
+          "month": {
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "calculated",
+          "comum_result",
+          "fii_result",
+          "comum_irrf",
+          "fii_irrf",
+          "comum_paid",
+          "fii_paid",
+          "comum_loss_before",
+          "fii_loss_before"
+        ],
+        "title": "VariableIncomeMonthOut",
+        "type": "object"
       }
     }
   },
@@ -3165,6 +3649,69 @@
           }
         },
         "summary": "Update Fixed Income",
+        "tags": [
+          "fixed income"
+        ]
+      }
+    },
+    "/api/fixed-income/{investment_id}/cnpj": {
+      "put": {
+        "description": "The issuing bank's CNPJ, typed in the IRPF report (never asked when adding).",
+        "operationId": "set_issuer_cnpj_api_fixed_income__investment_id__cnpj_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "investment_id",
+            "required": true,
+            "schema": {
+              "title": "Investment Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IssuerCnpjIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FixedIncomeOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid CNPJ"
+          }
+        },
+        "summary": "Set Issuer Cnpj",
         "tags": [
           "fixed income"
         ]
@@ -4258,6 +4805,103 @@
         ]
       }
     },
+    "/api/tax/cnpj/{ticker}": {
+      "delete": {
+        "description": "Drop the user's correction: B3's CNPJ, if any, is back.",
+        "operationId": "delete_cnpj_api_tax_cnpj__ticker__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticker",
+            "required": true,
+            "schema": {
+              "title": "Ticker",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Cnpj",
+        "tags": [
+          "tax"
+        ]
+      },
+      "put": {
+        "description": "The user's own CNPJ for a ticker, over B3's (or where B3 has none).",
+        "operationId": "put_cnpj_api_tax_cnpj__ticker__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticker",
+            "required": true,
+            "schema": {
+              "title": "Ticker",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CnpjIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CnpjOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Ticker never traded"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid CNPJ"
+          }
+        },
+        "summary": "Put Cnpj",
+        "tags": [
+          "tax"
+        ]
+      }
+    },
     "/api/tax/darf/{year}/{month}": {
       "delete": {
         "operationId": "unmark_darf_paid_api_tax_darf__year___month__delete",
@@ -4478,6 +5122,51 @@
           }
         },
         "summary": "Tax Year",
+        "tags": [
+          "tax"
+        ]
+      }
+    },
+    "/api/tax/{year}/declaration": {
+      "get": {
+        "description": "Bens e Direitos, the income sheets and Renda Variável of `year`.\n\nThe current year is a preview: everything up to today.",
+        "operationId": "declaration_api_tax__year__declaration_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "maximum": 9999,
+              "minimum": 1900,
+              "title": "Year",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeclarationOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Declaration",
         "tags": [
           "tax"
         ]

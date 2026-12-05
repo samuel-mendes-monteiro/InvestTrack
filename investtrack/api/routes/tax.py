@@ -34,7 +34,7 @@ Year = Annotated[int, Path(ge=1900, le=9999)]
 MonthNumber = Annotated[int, Path(ge=1, le=12)]
 
 
-def _cents(value: Decimal) -> Decimal:
+def cents(value: Decimal) -> Decimal:
     return value.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
@@ -46,13 +46,13 @@ def _status(month: TaxMonth, paid: DarfPaymentRecord | None, today: date) -> Tax
     return "OVERDUE" if today > month.due_date else "DUE"
 
 
-def _warnings(month: TaxMonth, paid: DarfPaymentRecord | None) -> list[TaxWarning]:
+def month_warnings(month: TaxMonth, paid: DarfPaymentRecord | None) -> list[TaxWarning]:
     warnings: list[TaxWarning] = []
     if month.same_day_trades:
         warnings.append("SAME_DAY_TRADES")
     if month.sales_without_fees:
         warnings.append("SALES_WITHOUT_FEES")
-    if paid is not None and paid.amount != _cents(month.darf):
+    if paid is not None and paid.amount != cents(month.darf):
         warnings.append("PAID_AMOUNT_DIFFERS")
     if month.excluded:
         warnings.append("EXCLUDED_ASSETS")
@@ -77,7 +77,7 @@ def _month_fields(
         "status": _status(month, paid, today),
         "paid_on": paid.paid_on if paid else None,
         "paid_amount": paid.amount if paid else None,
-        "warnings": _warnings(month, paid),
+        "warnings": month_warnings(month, paid),
     }
 
 
@@ -85,7 +85,7 @@ def _group_out(group: GroupMonth) -> TaxGroupOut:
     return TaxGroupOut(**vars(group))
 
 
-def _calculated(
+def calculated_months(
     session: SessionDep, user_id: int, events: EventsDep, year: int, today: date
 ) -> list[TaxMonth]:
     """The months through the end of `year`, never past today."""
@@ -150,10 +150,10 @@ def mark_darf_paid(
     today: TodayDep,
 ) -> TaxMonthOut:
     first = date(year, month, 1)
-    tax_month = _find(_calculated(session, user.id, events, year, today), first)
+    tax_month = _find(calculated_months(session, user.id, events, year, today), first)
     if tax_month.darf == 0:
         raise api_error(422, "NOTHING_TO_PAY", ValueError("this month has no DARF to pay"))
-    repository.mark_darf_paid(session, user.id, first, payload.paid_on, _cents(tax_month.darf))
+    repository.mark_darf_paid(session, user.id, first, payload.paid_on, cents(tax_month.darf))
     payments = repository.darf_payments(session, user.id)
     return TaxMonthOut(**_month_fields(tax_month, payments, today))
 
@@ -170,7 +170,7 @@ def unmark_darf_paid(year: Year, month: MonthNumber, session: SessionDep, user: 
 def tax_year(
     year: Year, session: SessionDep, user: UserDep, events: EventsDep, today: TodayDep
 ) -> TaxYearOut:
-    calculated = _calculated(session, user.id, events, year, today)
+    calculated = calculated_months(session, user.id, events, year, today)
     payments = repository.darf_payments(session, user.id)
     months = [m for m in calculated if m.month.year == year]
     # Losses at the end of the year: from the last month calculated up to it.
@@ -196,7 +196,9 @@ def tax_month_detail(
     events: EventsDep,
     today: TodayDep,
 ) -> TaxMonthDetailOut:
-    tax_month = _find(_calculated(session, user.id, events, year, today), date(year, month, 1))
+    tax_month = _find(
+        calculated_months(session, user.id, events, year, today), date(year, month, 1)
+    )
     payments = repository.darf_payments(session, user.id)
     classes = repository.tax_classes(session, user.id)
     sales = [
