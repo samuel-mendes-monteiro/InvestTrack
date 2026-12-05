@@ -13,61 +13,106 @@
 }
 
 .goal-percent {
-  font-size: 1.25rem;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
 }
 
+/* A thin rule of progress: the number beside it says how far, the bar only shows it. */
 .goal-bar {
   display: block;
   width: 100%;
+  height: 4px;
+}
+
+.goal-bar .progress-fill {
+  background: var(--text);
 }
 
 .goal-line {
-  font-size: 0.9rem;
+  font-size: 13px;
 }
 
-.goal-card .goal-percent {
-  font-size: 1.75rem;
+/* A wallet's goal on its Carteira: one line under the figures (it wraps on
+   narrow screens), with a small label instead of a heading's weight. */
+.goal-card .card-head h2 {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.goal-card .goal {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
 }
 
 .goal-card .goal-bar {
-  height: 12px;
+  flex: 1 1 180px;
+  width: auto;
+  max-width: 320px;
 }
 
-.goal-card .goal-line {
-  font-size: 1rem;
+.goal-card .goal-percent {
+  font-size: 15px;
 }
 
+/* Geral's list of wallets: one hairline row each, name | goal, the whole row a button. */
 .wallet-list,
 .wallet-manage-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
   margin: 0;
   padding: 0;
   list-style: none;
 }
 
-.wallet-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
-  gap: 12px;
+.wallet-list li + li {
+  border-top: 1px solid var(--border);
 }
 
-/* A row you click to open the wallet: it looks like a tile, not a button. */
 .wallet-row {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: minmax(120px, 200px) minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 20px;
   width: 100%;
-  height: 100%;
-  padding: 12px 14px;
+  padding: 10px 8px;
+  border: none;
+  border-radius: 0;
   text-align: left;
 }
 
+.wallet-row .goal {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.wallet-row .goal-bar {
+  flex: 0 1 140px;
+  width: auto;
+}
+
+.wallet-row .goal-line {
+  color: var(--muted);
+}
+
 .wallet-name {
-  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+
+@media (max-width: 640px) {
+  .wallet-row {
+    grid-template-columns: 1fr;
+  }
 }
 
 .wallets-empty {
@@ -80,6 +125,10 @@
 
 .wallets-empty p {
   margin: 0;
+}
+
+.wallet-manage-list {
+  gap: 8px;
 }
 
 .wallet-manage-list li {

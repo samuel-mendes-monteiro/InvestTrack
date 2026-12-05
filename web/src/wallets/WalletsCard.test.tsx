@@ -134,3 +134,39 @@ test('an empty wallet gets a welcome worded for it', async () => {
   expect(screen.getByRole('region', { name: 'Meta de Aposentadoria' })).toBeInTheDocument()
   selectWallet(null)
 })
+
+test('a wallet goal line keeps every fact, and hides the amounts on request', async () => {
+  const trip = wallet({ name: 'Viagem', goal_amount: '5000.00', goal_month: '2026-12-01', current: '6000.00', left: '0.00', progress: '120.00', months_left: 1, reached: true })
+  fakeApi({ 'GET /wallets': { body: [trip] }, 'GET /portfolio': { body: portfolio([position()]) } })
+  const { unmount } = renderWithApp(<PortfolioPage />, { wallet: 3 })
+  const goal = await screen.findByRole('region', { name: 'Meta de Viagem' })
+  expect(goal).toHaveTextContent('120%')
+  expect(goal).toHaveTextContent('R$ 6.000,00 de R$ 5.000,00')
+  expect(goal).toHaveTextContent('Meta atingida')
+  expect(goal).toHaveTextContent('até dez/2026 (1 mês)')
+  expect(within(goal).getByRole('progressbar', { name: 'Progresso de Viagem' })).toHaveAttribute('aria-valuenow', '100')
+  expect(within(goal).getByRole('button', { name: 'Editar meta' })).toBeInTheDocument()
+  unmount()
+
+  const { toggleHideValues } = await import('../privacy')
+  toggleHideValues()
+  try {
+    renderWithApp(<PortfolioPage />, { wallet: 3 })
+    const hidden = await screen.findByRole('region', { name: 'Meta de Viagem' })
+    expect(hidden).toHaveTextContent('120%')
+    expect(hidden).not.toHaveTextContent('6.000')
+    expect(hidden).not.toHaveTextContent('5.000')
+    expect(hidden).toHaveTextContent('•••••')
+  } finally {
+    toggleHideValues()
+  }
+})
+
+test('the goal sits under the figures, not above the Patrimônio', async () => {
+  fakeApi({ 'GET /wallets': { body: [wallet()] }, 'GET /portfolio': { body: portfolio([position()]) } })
+  renderWithApp(<PortfolioPage />, { wallet: 3 })
+  const goal = await screen.findByRole('region', { name: 'Meta de Aposentadoria' })
+  const figures = screen.getByText('Lucro realizado')
+  // DOCUMENT_POSITION_FOLLOWING: the goal comes after the row of figures.
+  expect(figures.compareDocumentPosition(goal) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+})

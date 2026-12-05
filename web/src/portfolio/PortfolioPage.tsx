@@ -51,43 +51,44 @@ export function PortfolioPage() {
           Atualizando a renda fixa com o CDI mais recente. O patrimônio aparece sozinho em instantes.
         </p>
       )}
+      {/* The figures first, then the goal they count towards, then the charts. */}
+      <div className="portfolio-figures">
+        <Metric
+          hero
+          label="Patrimônio"
+          value={brl(total)}
+          detail={`${brl(totals.current_value)} em ações, FIIs e ETFs · ${brl(totals.fixed_income)} em renda fixa`}
+          help="Renda fixa pelo valor líquido."
+        />
+        <div className="metrics">
+          <Metric
+            label="Investido em ações"
+            value={brl(totals.invested)}
+            help="Custo das posições abertas de ações, FIIs e ETFs, sem a renda fixa."
+          />
+          <Metric
+            label="Resultado em ações"
+            value={brl(totals.result)}
+            detail={totals.result_pct != null && pct(totals.result_pct)}
+            tone={toneOf(totals.result)}
+            help="Valor atual menos o custo das posições abertas, sem a renda fixa."
+          />
+          <Metric
+            label="Lucro realizado"
+            value={brl(totals.realized_profit)}
+            help="Lucro ou prejuízo de vendas já feitas, inclusive de posições encerradas."
+          />
+          <Metric
+            label="Proventos"
+            value={brl(totals.income)}
+            detail={!isZero(totals.income_pending) && `${brl(totals.income_pending)} a receber`}
+            help="Dividendos, JCP e rendimentos já recebidos, descontado o IR retido."
+          />
+        </div>
+      </div>
       {goal}
       <div className="portfolio-top">
-        <div className="portfolio-summary">
-          <Metric
-            hero
-            label="Patrimônio"
-            value={brl(total)}
-            detail={`${brl(totals.current_value)} em ações, FIIs e ETFs · ${brl(totals.fixed_income)} em renda fixa`}
-            help="Renda fixa pelo valor líquido."
-          />
-          <div className="metrics">
-            <Metric
-              label="Investido em ações"
-              value={brl(totals.invested)}
-              help="Custo das posições abertas de ações, FIIs e ETFs, sem a renda fixa."
-            />
-            <Metric
-              label="Resultado em ações"
-              value={brl(totals.result)}
-              detail={totals.result_pct != null && pct(totals.result_pct)}
-              tone={toneOf(totals.result)}
-              help="Valor atual menos o custo das posições abertas, sem a renda fixa."
-            />
-            <Metric
-              label="Lucro realizado"
-              value={brl(totals.realized_profit)}
-              help="Lucro ou prejuízo de vendas já feitas, inclusive de posições encerradas."
-            />
-            <Metric
-              label="Proventos"
-              value={brl(totals.income)}
-              detail={!isZero(totals.income_pending) && `${brl(totals.income_pending)} a receber`}
-              help="Dividendos, JCP e rendimentos já recebidos, descontado o IR retido."
-            />
-          </div>
-          <ReturnChart />
-        </div>
+        <ReturnChart />
 
         <section className="card" aria-labelledby="distribution-title">
           <h2 id="distribution-title">Distribuição</h2>

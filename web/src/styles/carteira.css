@@ -32,30 +32,25 @@
   margin: 0;
 }
 
-/* Summary on the left, donut on the right; one column on narrow screens. */
-.portfolio-top {
-  display: grid;
-  gap: 16px;
-}
-
-@media (min-width: 900px) {
-  .portfolio-top {
-    grid-template-columns: minmax(0, 1fr) 340px;
-    align-items: start;
-  }
-
-  /* The left column (numbers and the return chart) is the taller one: the
-     distribution follows the scroll instead of leaving a gap under it. */
-  .portfolio-top > section {
-    position: sticky;
-    top: 76px;
-  }
-}
-
-.portfolio-summary {
+/* Patrimônio and the row of figures under it: one band, no boxes. */
+.portfolio-figures {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 20px;
+  padding-bottom: 4px;
+}
+
+/* The return chart and the donut side by side; one column on narrow screens. */
+.portfolio-top {
+  display: grid;
+  gap: 24px;
+}
+
+@media (min-width: 960px) {
+  .portfolio-top {
+    grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr);
+    align-items: start;
+  }
 }
 
 /* Grid and flex items won't shrink below their content by default, and a
@@ -69,32 +64,25 @@
 
 .portfolio .metrics,
 .page .metrics {
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 16px 24px;
   margin: 0;
 }
 
+/* A figure is its label and its value; the space between them does the separating. */
 .portfolio .metric,
 .page .metric {
-  padding: 14px 16px;
-  border-radius: 12px;
-  background: var(--surface);
-  box-shadow: var(--shadow);
-}
-
-.portfolio .metric-hero {
-  padding: 20px 22px;
-  border-color: color-mix(in srgb, var(--accent) 35%, var(--border));
-  background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 12%, var(--surface)), var(--surface) 70%);
+  padding: 0;
+  border: none;
 }
 
 .metric-hero .metric-label {
-  font-size: 0.95rem;
-  font-weight: 500;
+  font-size: 11px;
 }
 
 .metric-hero .metric-value {
-  font-size: clamp(1.9rem, 6vw, 2.5rem);
-  line-height: 1.2;
+  font-size: clamp(1.75rem, 6vw, 2.25rem);
+  line-height: 1.15;
   letter-spacing: -0.02em;
 }
 
