@@ -33,6 +33,7 @@ InvestTrack is a web app where each person, with their own account, records thei
 - your **time-weighted return** since the first trade or over the last 7 days, month, 6 months or year, compared with the CDI and the Ibovespa, split into what came from **prices** and what came from **income**, with a switch to leave income out
 - your **net worth over time** and the **gain** in each period: how much it grew beyond the money you put in, fees included
 - the **monthly income tax** on swing-trade sales of stocks, ETFs, BDRs and FIIs: the R$ 20,000 stock exemption, loss offsetting, the DARF (code 6015) with its due date, and the detail behind each month
+- the **annual income tax declaration** (IRPF): Bens e Direitos, exempt and exclusively taxed income and Renda Variável, laid out the way the Receita's program asks for them, with a copy button on every value and the CNPJ of each asset and paying source
 - a price suggested as you type a trade: the current quote for today, or B3's official close for an earlier day
 - **goal wallets** (*carteiras por objetivo*): separate trades, fixed income and income by goal (retirement, a trip), each with an optional target amount and month and its progress
 
@@ -76,8 +77,8 @@ The backend is split into layers, and imports only point downwards: `core` uses 
 | Layer | Module | Responsibility |
 |---|---|---|
 | **api** | [`api/app.py`](investtrack/api/app.py) | Builds the app: data sources on `app.state`, routers under `/api`, the built web app on every other path |
-| | [`api/routes/`](investtrack/api/routes) | One router per resource (`auth`, `operations`, `income`, `portfolio`, `fixed_income`, `imports`, `performance`). Thin: JSON in, repository call, errors to status codes |
-| | [`api/deps.py`](investtrack/api/deps.py) | Dependencies: database session, logged-in user from the session cookie, data sources, uploaded file |
+| | [`api/routes/`](investtrack/api/routes) | One router per resource (`auth`, `operations`, `income`, `portfolio`, `fixed_income`, `imports`, `performance`, `tax`, `declaration`, `wallets`). Thin: JSON in, repository call, errors to status codes |
+| | [`api/deps.py`](investtrack/api/deps.py) | Dependencies: database session, logged-in user from the session cookie, the `?wallet=` checked against the user, data sources, uploaded file |
 | | [`api/errors.py`](investtrack/api/errors.py) | Domain errors as HTTP errors with stable codes and their extra fields |
 | | [`api/schemas.py`](investtrack/api/schemas.py) | Request and response models (Pydantic); money as strings |
 | | [`api/views.py`](investtrack/api/views.py) | Domain objects into responses, and the reads several routes share |
@@ -85,22 +86,28 @@ The backend is split into layers, and imports only point downwards: `core` uses 
 | | [`core/income.py`](investtrack/core/income.py) | Income (dividends, JCP, FII distributions): computed from events and trades, monthly totals |
 | | [`core/performance.py`](investtrack/core/performance.py) | Time-weighted return and benchmarks (CDI, Ibovespa) |
 | | [`core/fixed_income.py`](investtrack/core/fixed_income.py) | CDB, LCI and LCA: value from the CDI, a fixed rate or IPCA+, IOF and income tax |
-| | [`core/statement_import.py`](investtrack/core/statement_import.py) | Decides which statement rows are new, already registered or invalid |
-| **sources** | [`sources/b3.py`](investtrack/sources/b3.py) | The only module that knows B3's corporate events URLs and JSON format |
+| | [`core/statement_import.py`](investtrack/core/statement_import.py) | Decides which statement rows are new, already registered, in conflict or invalid |
+| | [`core/tax.py`](investtrack/core/tax.py), [`calendar.py`](investtrack/core/calendar.py) | Monthly income tax on swing-trade sales, and the DARF's due date |
+| | [`core/irpf.py`](investtrack/core/irpf.py), [`cnpj.py`](investtrack/core/cnpj.py) | The annual declaration's lines, and CNPJ validation (alphanumeric included) |
+| | [`core/buckets.py`](investtrack/core/buckets.py), [`goals.py`](investtrack/core/goals.py) | Stock events shared out across wallets, and a goal's progress |
+| **sources** | [`sources/b3.py`](investtrack/sources/b3.py) | The only module that knows B3's corporate events and issuers' URLs and JSON format |
 | | [`sources/b3_statement.py`](investtrack/sources/b3_statement.py) | Reads B3's trade statement (Excel); the only module that knows its format |
 | | [`sources/brapi.py`](investtrack/sources/brapi.py) | The only module that knows brapi's URL and JSON format |
 | | [`sources/history.py`](investtrack/sources/history.py) | Clients and parsers for COTAHIST files, the Ibovespa table and the CDI and IPCA series |
+| | [`sources/email.py`](investtrack/sources/email.py) | Sends the password reset email (Resend), or logs the link when no key is set |
 | **storage** | [`storage/models.py`](investtrack/storage/models.py), [`db.py`](investtrack/storage/db.py) | Tables (SQLAlchemy), exact decimals on SQLite and PostgreSQL, engine and migrations on startup |
 | | [`storage/repository.py`](investtrack/storage/repository.py) | Saves and reads each user's data; validates every change through the calculation core |
 | | [`storage/events.py`](investtrack/storage/events.py) | Stores B3 events (income, splits, bonus shares), synced once a day, with fallback to what is stored |
 | | [`storage/market_data.py`](investtrack/storage/market_data.py) | Stores daily prices, Ibovespa, CDI and IPCA; downloads only what is missing, in the background |
 | | [`storage/prices.py`](investtrack/storage/prices.py) | Quote cache with fallback to the last known price |
+| | [`storage/wallets.py`](investtrack/storage/wallets.py) | Creates, renames and deletes goal wallets |
+| | [`storage/issuers.py`](investtrack/storage/issuers.py) | Issuers' CNPJs from B3, asked once a day at most per ticker |
 | | [`storage/migrations/`](investtrack/storage/migrations) | Alembic migrations, applied automatically when the API starts |
 | **top level** | [`auth.py`](investtrack/auth.py) | Accounts, Argon2id password hashes, session tokens and the login limit |
 | | [`openapi.py`](investtrack/openapi.py) | Exports the API's OpenAPI schema, which the frontend's types are generated from |
 | **web** | [`web/src/api/`](web/src/api) | Typed API client: session, error codes translated into Portuguese, one hook per endpoint |
 | | [`web/src/format.ts`](web/src/format.ts) | Brazilian formatting of the API's decimal strings, exact (BigInt), never through a float |
-| | [`web/src/`](web/src) | One folder per screen: `portfolio` (Carteira, with the fixed income card), `networth` (Patrimônio), `performance` (Rentabilidade), `income`, `operations`, `profile`, `landing`, `help` |
+| | [`web/src/`](web/src) | One folder per screen: `portfolio` (Carteira, with the fixed income card), `networth` (Patrimônio), `performance` (Rentabilidade), `income`, `operations`, `tax` (Imposto and the annual declaration), `wallets` (selector, goals, managing wallets), `profile`, `auth`, `landing`, `legal`, `help` |
 
 ## Calculation rules
 
@@ -161,9 +168,9 @@ IPCA+:      value = pre-fixed value × IPCA accumulated since the start
 **Importing B3's trade statement** (Área do Investidor → Extratos → Negociação, in Excel) shows a preview first. Each row is:
 
 - **new**, to be added;
-- **already registered**: an operation with the same date, type, ticker, quantity and price exists, imported before or typed by hand (fees don't count: the statement has none). The comparison is between multisets, so two identical trades on the same day are two trades, and overlapping statements import each trade once;
+- **already registered**: operations with the same date, type, ticker and price, imported before or typed by hand, in any wallet, add up to the row's quantity (fees don't count: the statement has none). What a row matches is used up, so two identical trades on the same day are two trades, and overlapping statements import each trade once;
 - **rejected**, if that ticker's trades would sell more than owned: its new rows stay out, since half a history gives an average price that matches nothing;
-- **conflict** (`CONFLICT`), when only part of the row's quantity is already registered (60 of a statement's 100 shares, say, typed into a wallet): it is never imported, and the preview lists it to be fixed by hand. Duplicates are looked for across every wallet, matching by sum, so 100 shares split as 60 + 40 between two wallets are already registered;
+- **conflict** (`CONFLICT`), when only part of the row's quantity is already registered (60 of a statement's 100 shares, say, typed into a wallet): it is never imported, and the preview lists it to be fixed by hand. Because matching is by sum, 100 shares split by hand as 60 + 40 between two wallets are already registered;
 - **skipped**, for options, forward and futures markets.
 
 The new trades go to the selected wallet (or Geral).
@@ -173,6 +180,17 @@ Fractional-lot tickers become the regular ones (`RECV3F` is `RECV3`). Imported t
 **Goal wallets.** Every operation, fixed income and manual income row lives in one bucket: a wallet, or Geral (no wallet). Geral has two roles: it is a bucket of its own, where whatever was entered without a wallet stays, and, when selected, it is the view of **everything**, every wallet included. A sale can't exceed what its own bucket holds: with 40 ITSA4 in Geral and 60 in a wallet, selling 100 from Geral is refused, and the message says where the other 60 are. Tax ignores wallets: it is due on the CPF's total.
 
 Stock events are applied by B3 to the total, with floor rounding, and rounding each bucket separately would lose shares (15 and 7 shares after a 10% bonus give 16 + 7, but 22 give 24). So the buckets **share out the total's new quantity**: each gets the floor of its exact quantity, and the shares left over go one at a time to the largest fractional parts (ties: Geral first, then the oldest wallet). In the example, 16.5 → 16 and 7.7 → 8: the buckets always add up to the total. Computed income of a wallet uses that wallet's quantity on the record date. Deleting a wallet moves everything in it to Geral.
+
+**Monthly income tax** (swing trade only; day trade is not supported) is recalculated from the trades on every request, never stored, following IN RFB 1.585/2015 and the Receita's *Perguntas e Respostas*:
+
+- Two groups, each with its own accumulated loss: **Comum** (stocks, units, ETFs, BDRs) at 15% and **FII** at 20%. Fixed-income ETFs are left out: the fund pays their tax.
+- Stock gains are exempt in a month whose stock sales total up to R$ 20,000; that month's stock losses still accumulate. Units don't count as stocks here.
+- A month's result minus the accumulated loss is taxed when positive and becomes the new loss when negative. Losses never expire.
+- The 0.005% withheld at source (IRRF) is estimated per day, since the statement doesn't carry it, and offsets the month's tax.
+- A DARF under R$ 10 is not paid: it moves to the next month. The DARF (code 6015) is due on the last business day of the following month.
+- Where to start is the user's: the first month the app calculates and the losses carried in from before it. A ticker taxed differently from its type (an ETF that is really fixed income) can be corrected per user. A DARF marked as paid keeps the amount paid, so a later edit shows "paid R$ X, recalculated R$ Y".
+
+**Annual declaration (IRPF).** The same trades give the declaration's sheets for a year: Bens e Direitos (each asset held on 31/12 at its cost, with its *discriminação* written), Rendimentos Isentos, Tributação Exclusiva and Renda Variável (the monthly results above). Each asset's CNPJ comes from B3 when it has one; funds (FIIs, ETFs) have none there, so the user types it, and a correction is kept per user. The codes come from the IRPF 2026 program and the page asks to confirm them in the next one.
 
 **Performance** is the time-weighted return (TWR), which measures how the assets did regardless of when money was put in or taken out:
 
@@ -353,6 +371,9 @@ The pages' routes (`GET /portfolio`, `/performance`, `/income`, `/income/monthly
 | `GET` | `/auth/me` | The logged-in user, and since when the account exists |
 | `POST` | `/auth/password` | Change the password (403 if the current one is wrong); ends every other session |
 | `POST` | `/auth/delete-account` | Delete the account and all of its data, after the password |
+| `GET` | `/auth/export` | Everything the account entered, as a JSON file |
+| `POST` | `/auth/password-reset` | Email a link to set a new password (always 204, so it doesn't reveal which emails have accounts; 429 after too many) |
+| `POST` | `/auth/password-reset/confirm` | Set the new password from the link; ends every session |
 | `POST` | `/operations` | Record a buy or sell (422 if selling more than owned) |
 | `GET` | `/operations` | List operations, optionally filtered by `?ticker=` |
 | `PUT` | `/operations/{id}` | Edit an operation, e.g. to add the fees of an imported trade (409 if a sale or an income would be left without shares) |
@@ -376,6 +397,7 @@ The pages' routes (`GET /portfolio`, `/performance`, `/income`, `/income/monthly
 | `DELETE` | `/fixed-income/{id}/partial-redemptions/{rid}` | Undo a partial redemption |
 | `DELETE` | `/fixed-income/{id}` | Delete an investment |
 | `PUT` | `/fixed-income/{id}/wallet` | Move an investment to a wallet or to Geral |
+| `PUT` | `/fixed-income/{id}/cnpj` | The issuing bank's CNPJ, for the annual declaration |
 | `GET` | `/wallets` | The goal wallets with each goal's progress; `?progress=false` skips the valuation and returns only names and goals |
 | `POST` | `/wallets` | Create a wallet, with an optional goal (amount and month); 409 if the name is taken, "Geral" included |
 | `PUT` | `/wallets/{id}` | Rename a wallet or change its goal |
@@ -383,6 +405,13 @@ The pages' routes (`GET /portfolio`, `/performance`, `/income`, `/income/monthly
 | `POST` | `/imports/b3/preview` | What importing a B3 trade statement (raw `.xlsx` body) would add; saves nothing |
 | `POST` | `/imports/b3` | Import the statement's new trades in one transaction |
 | `GET` | `/performance` | Daily TWR (with and without income), CDI, Ibovespa, net worth and money put in, for `?period=7D`, `1M`, `6M`, `1Y` or `ALL` (downloads missing history in the background) |
+| `GET` | `/tax/settings`, `PUT` | Where the tax starts: first month and losses carried in |
+| `PUT` | `/tax/classes/{ticker}` | Correct how a ticker is taxed |
+| `GET` | `/tax/{year}` | Each month of the year: result, tax, DARF and due date |
+| `GET` | `/tax/{year}/{month}` | The sales and calculation behind one month |
+| `PUT` | `/tax/darf/{year}/{month}` | Mark a month's DARF as paid (`DELETE` unmarks it) |
+| `GET` | `/tax/{year}/declaration` | The annual declaration's sheets for a year |
+| `PUT` | `/tax/cnpj/{ticker}` | The user's CNPJ for a ticker (`DELETE` goes back to B3's) |
 | `GET` | `/health` | Health check |
 
 ### Configuration
@@ -416,6 +445,11 @@ The pages' routes (`GET /portfolio`, `/performance`, `/income`, `/income/monthly
 - [x] **v1.0:** one Docker image with the API and the web app, session in an HttpOnly cookie
 - [x] **v1.1:** live at [investtrack.online](https://investtrack.online), free on Render with PostgreSQL on Neon; backend split into layers
 - [x] **v1.1:** redesigned screens, Patrimônio page with the gain net of deposits, return split into prices and income, product page, onboarding and import guide, price suggestions, profile with password change and account deletion, editable fixed income
+- [x] Password reset by email
+- [x] Monthly income tax with the DARF (swing trade)
+- [x] Annual income tax declaration (IRPF)
+- [x] Goal wallets (*carteiras por objetivo*) with progress towards each goal
+- [ ] Pro plan (R$ 99/year): income tax, the annual declaration, unlimited goal wallets and PDF reports
 
 ## License
 
