@@ -58,16 +58,20 @@
 def test_numeric_cnpj_is_valid():
     assert normalize_cnpj("33.000.167/0001-01") == "33000167000101"
 
+
 def test_alphanumeric_cnpj_is_valid():
     assert normalize_cnpj("12.abc.345/01de-35") == "12ABC34501DE35"
+
 
 def test_wrong_check_digit_is_rejected():
     assert not is_valid_cnpj("33.000.167/0001-02")
     with pytest.raises(ValueError):
         normalize_cnpj("33000167000102")
 
+
 def test_repeated_digits_are_rejected():
     assert not is_valid_cnpj("00000000000000")
+
 
 def test_format():
     assert format_cnpj("12ABC34501DE35") == "12.ABC.345/01DE-35"
