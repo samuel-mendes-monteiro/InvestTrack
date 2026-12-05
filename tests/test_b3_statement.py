@@ -13,7 +13,14 @@ from decimal import Decimal
 import pytest
 from openpyxl import Workbook
 
-from investtrack.core.portfolio import AssetType, Operation, OpType, StockEvent, StockEventType
+from investtrack.core.portfolio import (
+    AssetType,
+    InsufficientPositionError,
+    Operation,
+    OpType,
+    StockEvent,
+    StockEventType,
+)
 from investtrack.core.statement_import import StatementRow, Status, plan_import
 from investtrack.sources.b3_statement import (
     MAX_FILE_SIZE,
@@ -214,3 +221,36 @@ def test_splits_count_when_validating():
     split = StockEvent("PETR4", StockEventType.SPLIT, date(2026, 1, 5), Decimal("2"))
     plan = plan_import([op(qty="100")], [row(2, OpType.SELL, qty="200", day=6)], [split])
     assert statuses(plan) == [Status.NEW]
+
+
+def test_split_by_hand_is_a_duplicate():
+    # The user split "buy 100" by hand across two wallets: 60 + 40.
+    plan = plan_import([op(qty="60"), op(qty="40")], [row(2)])
+    assert statuses(plan) == [Status.DUPLICATE]
+
+
+def test_partly_entered_is_a_conflict():
+    plan = plan_import([op(qty="60")], [row(2)])
+    assert statuses(plan) == [Status.CONFLICT]
+
+
+def test_rows_after_a_conflict_in_the_same_group_are_new():
+    # The 60 is used up by the first row; the second one has nothing to match.
+    plan = plan_import([op(qty="60")], [row(2), row(3)])
+    assert statuses(plan) == [Status.CONFLICT, Status.NEW]
+
+
+def test_conflict_rows_are_not_validated():
+    # A conflicting sale is never imported, so it can't reject anything.
+    plan = plan_import([op(OpType.SELL, qty="60", day=6)], [row(2, OpType.SELL, qty="100", day=6)])
+    assert statuses(plan) == [Status.CONFLICT]
+
+
+def test_custom_validate_is_used():
+    def validate(ticker, new_ops):
+        if ticker == "ITSA4":
+            raise InsufficientPositionError("ITSA4", Decimal("0"), Decimal("1"))
+
+    rows = [row(2, ticker="ITSA4"), row(3, ticker="PETR4")]
+    plan = plan_import([], rows, validate=validate)
+    assert statuses(plan) == [Status.REJECTED, Status.NEW]
