@@ -438,6 +438,7 @@ a.button.large {
   display: grid;
   grid-template-columns: 232px minmax(0, 1fr);
   min-height: 100vh;
+  min-height: 100dvh;
 }
 
 .sidebar {
@@ -446,7 +447,11 @@ a.button.large {
   display: flex;
   flex-direction: column;
   gap: 12px;
+  /* Exactly the visible window, padding included, so the account at the foot
+     always shows. dvh: on Safari 100vh can be taller than what shows. */
+  box-sizing: border-box;
   height: 100vh;
+  height: 100dvh;
   padding: 16px 12px;
   overflow-y: auto;
   border-right: 1px solid var(--border);
