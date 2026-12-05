@@ -2020,3 +2020,61 @@ button.danger-solid {
     animation: none;
   }
 }
+
+/* Tax: the month detail dialog and the page's notes. */
+.modal.wide {
+  width: min(880px, 100%);
+}
+
+.summary {
+  margin: 0;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+
+.summary-line {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.summary-line dt {
+  color: var(--muted);
+}
+
+.summary-line dd {
+  margin: 0;
+  white-space: nowrap;
+}
+
+.summary-line.strong {
+  font-weight: 600;
+}
+
+.summary-line.strong dt {
+  color: var(--text);
+}
+
+.notes {
+  margin: 12px 0 0;
+  padding-left: 20px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.notes li + li {
+  margin-top: 4px;
+}
+
+@media (max-width: 640px) {
+  .modal.wide {
+    padding: 14px;
+  }
+
+  .summary-line {
+    flex-wrap: wrap;
+    gap: 2px 12px;
+  }
+}
