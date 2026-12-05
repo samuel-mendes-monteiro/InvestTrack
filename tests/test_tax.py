@@ -9,7 +9,7 @@ from decimal import Decimal
 
 import pytest
 
-from investtrack.core.portfolio import AssetType, Operation, OpType
+from investtrack.core.portfolio import AssetType, Operation, OpType, StockEvent, StockEventType
 from investtrack.core.tax import (
     OpeningBalance,
     TaxClass,
@@ -79,6 +79,59 @@ def test_stock_sales_above_20000_pay_15_percent():
     assert jan.comum.tax == 600
     assert jan.irrf == Decimal("1.20")
     assert jan.darf == Decimal("598.80")
+
+
+def test_fees_raise_the_average_cost_and_reduce_the_sale_result():
+    # Buy 200 x 100 + 50 fees: cost 20050. Sell 200 x 120 - 30 fees: net 23970.
+    # Result 23970 - 20050 = 3920 (4000 and tax 600 without fees).
+    # Tax 15% x 3920 = 588; IRRF 0.005% x 24000 = 1.20; DARF 586.80.
+    months = calc(
+        [b("PETR4", "2026-01-02", "200", "100", "50"), s("PETR4", "2026-01-10", "200", "120", "30")]
+    )
+    jan = m(months, "2026-01")
+    assert jan.stock_sales == 24000
+    assert jan.comum.result == Decimal("3920")
+    assert jan.comum.tax == Decimal("588")
+    assert jan.irrf == Decimal("1.20")
+    assert jan.darf == Decimal("586.80")
+
+
+def test_split_between_buy_and_sale_adjusts_the_cost():
+    # Buy 100 x 100 = 10000; 1:2 split on Jan 5 gives 200 shares at average 50.
+    # Sell 200 x 110 = 22000 (over the exemption limit): result 22000 - 10000 = 12000.
+    # Tax 15% x 12000 = 1800; IRRF 0.005% x 22000 = 1.10; DARF 1798.90.
+    split = StockEvent("PETR4", StockEventType.SPLIT, date(2026, 1, 5), Decimal("2"))
+    months = monthly_tax(
+        [b("PETR4", "2026-01-02", "100", "100"), s("PETR4", "2026-01-10", "200", "110")],
+        [split],
+        CLASSES,
+        None,
+        UNTIL,
+    )
+    jan = m(months, "2026-01")
+    assert jan.comum.result == Decimal("12000")
+    assert jan.comum.tax == Decimal("1800")
+    assert jan.irrf == Decimal("1.10")
+    assert jan.darf == Decimal("1798.90")
+
+
+def test_bonus_shares_add_their_assigned_cost():
+    # Buy 1000 x 20 = 20000; 10% bonus at R$ 10 per new share adds 100 shares
+    # and 1000 of cost: 1100 shares costing 21000. Sell 1100 x 25 = 27500:
+    # result 6500, tax 15% = 975.
+    bonus = StockEvent(
+        "PETR4", StockEventType.BONUS, date(2026, 1, 5), Decimal("1.1"), Decimal("10")
+    )
+    months = monthly_tax(
+        [b("PETR4", "2026-01-02", "1000", "20"), s("PETR4", "2026-01-10", "1100", "25")],
+        [bonus],
+        CLASSES,
+        None,
+        UNTIL,
+    )
+    jan = m(months, "2026-01")
+    assert jan.comum.result == Decimal("6500")
+    assert jan.comum.tax == Decimal("975")
 
 
 def test_loss_in_an_exempt_month_offsets_later_gains():
