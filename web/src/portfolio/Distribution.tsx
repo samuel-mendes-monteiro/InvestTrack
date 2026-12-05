@@ -8,10 +8,10 @@ const COLORS = ['#4e79a7', '#f28e2b', '#59a14f', '#e15759', '#76b7b2', '#edc948'
 const OTHERS = '#8b949e'
 const MAX_SLICES = COLORS.length
 
-const SIZE = 210
-const INNER = 70
-const OUTER = 96
-const GROW = 6 // how much the slice under the mouse sticks out
+const SIZE = 188
+const INNER = 72
+const OUTER = 86 // a thin ring: the colour is the data, the centre carries the figure
+const GROW = 4 // how much the slice under the mouse sticks out
 
 export type Slice = { name: string; value: string }
 
@@ -55,9 +55,9 @@ export function Distribution({ slices }: { slices: Slice[] }) {
             nameKey="name"
             innerRadius={INNER}
             outerRadius={OUTER}
-            paddingAngle={data.length > 1 ? 2 : 0}
-            cornerRadius={4}
-            stroke="none"
+            // Slices are parted by a hairline in the page's colour, not by gaps.
+            stroke="var(--bg)"
+            strokeWidth={data.length > 1 ? 2 : 0}
             isAnimationActive={false}
             onMouseEnter={(_, i) => setActive(i)}
             shape={(props) => (
@@ -78,18 +78,15 @@ export function Distribution({ slices }: { slices: Slice[] }) {
         <div className="donut-center" aria-hidden="true">
           {focus ? (
             <>
-              <span className="donut-label">
-                <span className="swatch" style={{ background: focus.color }} />
-                {focus.name}
-              </span>
-              <strong className="donut-share">{share(focus.size)}</strong>
-              <span className="muted">{focus.amount}</span>
+              <span className="donut-label">{focus.name}</span>
+              <strong className="donut-figure">{share(focus.size)}</strong>
+              <span className="donut-note">{focus.amount}</span>
             </>
           ) : (
             <>
-              <span className="donut-label muted">Total</span>
-              <strong>{brl(sumDecimals(slices.map((s) => s.value)))}</strong>
-              <span className="muted">
+              <span className="donut-label">Total</span>
+              <strong className="donut-figure">{brl(sumDecimals(slices.map((s) => s.value)))}</strong>
+              <span className="donut-note">
                 {slices.length} {slices.length === 1 ? 'item' : 'itens'}
               </span>
             </>
@@ -102,13 +99,10 @@ export function Distribution({ slices }: { slices: Slice[] }) {
             <tr key={d.name} className={faded(i) ? 'faded' : undefined} onMouseEnter={() => setActive(i)}>
               <td className="legend-name">
                 <span className="swatch" style={{ background: d.color }} />
-                {d.name}
-                <span className="legend-bar" aria-hidden="true">
-                  <span style={{ width: share(d.size).replace(',', '.'), background: d.color }} />
-                </span>
+                <span className="legend-text">{d.name}</span>
               </td>
               <td className="num legend-share">{share(d.size)}</td>
-              <td className="num muted">{d.amount}</td>
+              <td className="num legend-amount">{d.amount}</td>
             </tr>
           ))}
         </tbody>

@@ -196,31 +196,33 @@ table.positions .value {
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 2px;
   pointer-events: none;
   font-variant-numeric: tabular-nums;
 }
 
-.donut-center span {
-  font-size: 0.8rem;
-}
-
-.donut-center strong {
-  font-size: 0.95rem;
-}
-
-/* The label of the slice in focus: its name, with the swatch beside it. */
+/* Same small uppercase label as the figures above the charts. */
 .donut-center .donut-label {
-  display: inline-flex;
-  align-items: center;
-  max-width: 120px;
+  max-width: 128px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
 }
 
-.donut-center .donut-share {
-  font-size: 1.5rem;
-  line-height: 1.2;
+.donut-center .donut-figure {
+  font-size: 1.05rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.donut-center .donut-note {
+  color: var(--muted);
+  font-size: 12px;
 }
 
 .donut-slice {
@@ -229,14 +231,16 @@ table.positions .value {
   transition: fill-opacity 0.15s;
 }
 
+/* The legend: hairline rows, name on the left, share and amount on the right. */
 .portfolio .legend {
   width: 100%;
   border-collapse: collapse;
+  font-size: 13px;
 }
 
 .portfolio .legend td {
-  padding: 6px 0;
-  border-bottom: 1px solid var(--border);
+  padding: 7px 0;
+  border-top: 1px solid var(--border);
 }
 
 .portfolio .legend tr {
@@ -244,41 +248,33 @@ table.positions .value {
   transition: opacity 0.15s;
 }
 
+.portfolio .legend tr:hover td {
+  background: transparent;
+}
+
 .portfolio .legend tr.faded {
-  opacity: 0.45;
-}
-
-.legend-share {
-  font-weight: 600;
-}
-
-/* Thin bar under the name: the share at a glance, without reading numbers. */
-.legend-bar {
-  display: block;
-  height: 3px;
-  margin-top: 4px;
-  border-radius: 2px;
-  background: var(--border);
-  overflow: hidden;
-}
-
-.legend-bar > span {
-  display: block;
-  height: 100%;
-  border-radius: 2px;
-}
-
-.portfolio .legend tr:last-child td {
-  border-bottom: none;
+  opacity: 0.4;
 }
 
 .portfolio .legend td + td {
-  padding-left: 12px;
+  padding-left: 16px;
   white-space: nowrap;
 }
 
 .legend-name {
   width: 100%;
+  max-width: 0; /* lets a long name ellipsize instead of widening the table */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.legend-share {
+  font-weight: 500;
+}
+
+.legend-amount {
+  color: var(--muted);
 }
 
 /* --- Welcome (a new account's empty Carteira) ------------------------------ */
