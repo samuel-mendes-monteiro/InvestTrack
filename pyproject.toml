@@ -13,7 +13,7 @@ dependencies = [
     "uvicorn>=0.30",
     "requests>=2.32",
     "python-dotenv>=1.0",
-    "alembic>=1.13",
+    "alembic>=1.18.2",  # add_column(inline_references=...), migration 0008
     "argon2-cffi>=23.1",
     "openpyxl>=3.1",
     "defusedxml>=0.7",  # openpyxl uses it to parse uploaded files safely

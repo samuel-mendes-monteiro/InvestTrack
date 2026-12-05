@@ -6,6 +6,7 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from investtrack.core.buckets import BucketPositionError
 from investtrack.core.fixed_income import FixedIncome, Indexer, Product
 from investtrack.core.income import (
     Income,
@@ -25,7 +26,7 @@ from investtrack.core.portfolio import (
 from investtrack.core.tax import OpeningBalance, TaxClass
 from investtrack.storage.db import init_db
 from investtrack.storage.events import NO_EVENTS, StaticEvents
-from investtrack.storage.models import Asset, EventSync, OperationRecord, User
+from investtrack.storage.models import Asset, EventSync, OperationRecord, User, Wallet
 from investtrack.storage.repository import (
     FixedIncomeNotFoundError,
     IncomeNotFoundError,
@@ -42,9 +43,11 @@ from investtrack.storage.repository import (
     delete_income,
     delete_operation,
     first_synced,
+    get_applied_stock_events,
     get_monthly_tax,
     get_opening_balance,
     get_portfolio,
+    list_fixed_income,
     list_incomes,
     list_operations,
     mark_darf_paid,
@@ -511,3 +514,164 @@ def test_first_synced_returns_only_known_tickers(session):
     session.add(EventSync(ticker="PETR4", synced_at=first, first_synced_at=first))
     session.commit()
     assert first_synced(session, ["PETR4", "VALE3"]) == {"PETR4": first}
+
+
+# --- wallets -----------------------------------------------------------------
+
+
+def new_wallet(session, name: str = "Aposentadoria") -> int:
+    record = Wallet(user_id=USER, name=name, created_at=datetime.now(UTC))
+    session.add(record)
+    session.commit()
+    return record.id
+
+
+def cdb(name: str = "CDB Banco X") -> FixedIncome:
+    return FixedIncome(
+        name,
+        Product.CDB,
+        Indexer.CDI,
+        Decimal("100"),
+        date(2026, 1, 5),
+        date(2027, 1, 5),
+        Decimal("1000"),
+    )
+
+
+BONUS = StockEvent("PETR4", StockEventType.BONUS, date(2026, 1, 10), Decimal("1.1"))
+
+
+def test_portfolio_of_a_wallet_has_only_its_operations(session):
+    wallet = new_wallet(session)
+    add_operation(session, USER, buy(1, "40", "30"))
+    add_operation(session, USER, buy(2, "60", "40"), bucket=wallet)
+    add_operation(session, USER, buy(1, "10", "60", ticker="VALE3"))
+    add_fixed_income(session, USER, cdb("Geral"))
+    add_fixed_income(session, USER, cdb("Wallet"), bucket=wallet)
+
+    portfolio = get_portfolio(session, USER, wallet_id=wallet)
+    assert set(portfolio) == {"PETR4"}
+    assert (portfolio["PETR4"].quantity, portfolio["PETR4"].avg_price) == (
+        Decimal("60"),
+        Decimal("40"),
+    )
+    [record] = list_operations(session, USER, wallet_id=wallet)
+    assert (record.wallet_id, record.quantity) == (wallet, Decimal("60"))
+    assert [r.name for r in list_fixed_income(session, USER, wallet_id=wallet)] == ["Wallet"]
+
+
+def test_no_wallet_means_everything(session):
+    wallet = new_wallet(session)
+    add_operation(session, USER, buy(1, "40", "30"))
+    add_operation(session, USER, buy(2, "60", "40"), bucket=wallet)
+    add_income(session, USER, dividend(5, "10"))
+    add_income(session, USER, dividend(6, "15"), bucket=wallet)
+    add_fixed_income(session, USER, cdb("Geral"))
+    add_fixed_income(session, USER, cdb("Wallet"), bucket=wallet)
+
+    assert get_portfolio(session, USER)["PETR4"].quantity == Decimal("100")
+    assert [r.wallet_id for r in list_operations(session, USER)] == [None, wallet]
+    assert [r.wallet_id for r in list_incomes(session, USER)] == [None, wallet]
+    assert [r.wallet_id for r in list_incomes(session, USER, wallet_id=wallet)] == [wallet]
+    assert len(list_fixed_income(session, USER)) == 2
+
+
+def test_sale_is_checked_in_its_own_bucket(session):
+    wallet = new_wallet(session)
+    add_operation(session, USER, buy(1, "40", "30"))
+    add_operation(session, USER, buy(1, "60", "30"), bucket=wallet)
+
+    with pytest.raises(BucketPositionError) as error:
+        add_operation(session, USER, sell(2, "100", "35"))
+    assert error.value.bucket is None
+    assert error.value.elsewhere == {wallet: Decimal("60")}
+    assert len(list_operations(session, USER)) == 2
+
+    add_operation(session, USER, sell(2, "60", "35"), bucket=wallet)  # its own 60: fine
+
+
+def test_write_that_steals_a_leftover_share_is_refused(session):
+    # Geral 15 and B 7 make 16.5 and 7.7 after a 10% bonus: the total's
+    # leftover share goes to B (8), and B sells those 8 after the bonus.
+    events = StaticEvents(stock=[BONUS])
+    b = new_wallet(session, "B")
+    add_operation(session, USER, buy(1, "15", "30"), events=events)
+    add_operation(session, USER, buy(1, "7", "30"), events=events, bucket=b)
+    add_operation(session, USER, sell(20, "8", "35"), events=events, bucket=b)
+
+    # A buy of 2 in Geral before the bonus makes 18.7 and 7.7: a tie, so the
+    # leftover goes to Geral and B is left with 7, less than its sale.
+    with pytest.raises(BucketPositionError) as error:
+        add_operation(session, USER, buy(5, "2", "30"), events=events)
+    assert error.value.bucket == b
+    assert len(list_operations(session, USER)) == 3
+
+
+def test_wallet_positions_add_up_to_geral_after_a_bonus(session):
+    events = StaticEvents(stock=[BONUS])
+    a = new_wallet(session, "A")
+    b = new_wallet(session, "B")
+    add_operation(session, USER, buy(1, "15", "30"), events=events, bucket=a)
+    add_operation(session, USER, buy(1, "7", "30"), events=events, bucket=b)
+
+    total = get_portfolio(session, USER, events)["PETR4"].quantity
+    in_a = get_portfolio(session, USER, events, wallet_id=a)["PETR4"].quantity
+    in_b = get_portfolio(session, USER, events, wallet_id=b)["PETR4"].quantity
+    assert (total, in_a, in_b) == (Decimal("24"), Decimal("16"), Decimal("8"))
+    [applied] = get_applied_stock_events(session, USER, events, wallet_id=b)
+    assert applied.quantity_after - applied.quantity_before == Decimal("1")
+
+
+def test_computed_income_of_a_wallet_uses_its_quantity(session):
+    wallet = new_wallet(session)
+    add_operation(session, USER, buy(1, "40", "30"))
+    add_operation(session, USER, buy(1, "60", "30"), bucket=wallet)
+    add_operation(session, USER, buy(1, "10", "60", ticker="VALE3"))
+    event = IncomeEvent(
+        "PETR4", IncomeType.DIVIDEND, date(2026, 1, 2), date(2026, 1, 9), Decimal(1)
+    )
+    events = StaticEvents(income=[event])
+
+    [income] = computed_incomes(session, USER, events, wallet_id=wallet)
+    assert income.amount == Decimal("60")
+    [total] = computed_incomes(session, USER, events)
+    assert total.amount == Decimal("100")
+
+
+def test_manual_income_needs_a_position_in_its_bucket(session):
+    wallet = new_wallet(session)
+    add_operation(session, USER, buy(1, "60", "30"), bucket=wallet)
+
+    with pytest.raises(IncomeWithoutPositionError):
+        add_income(session, USER, dividend(5, "10"))  # Geral's own has no PETR4
+    record = add_income(session, USER, dividend(5, "10"), bucket=wallet)
+    assert record.wallet_id == wallet
+
+
+def test_update_keeps_the_bucket_unless_moved_and_checks_both(session):
+    wallet = new_wallet(session)
+    first = add_operation(session, USER, buy(1, "100", "30"), bucket=wallet)
+    update_operation(session, USER, first.id, buy(1, "100", "31"))
+    assert first.wallet_id == wallet
+
+    add_operation(session, USER, sell(2, "50", "35"), bucket=wallet)
+    with pytest.raises(BucketPositionError) as error:  # the wallet's sale would lose its buy
+        update_operation(session, USER, first.id, buy(1, "100", "31"), bucket=None)
+    assert error.value.bucket == wallet
+    session.expire_all()
+    assert first.wallet_id == wallet
+
+    lone = add_operation(session, USER, buy(1, "10", "20", ticker="ITSA4"), bucket=wallet)
+    update_operation(session, USER, lone.id, buy(1, "10", "20", ticker="ITSA4"), bucket=None)
+    assert lone.wallet_id is None
+
+
+def test_delete_checks_the_operations_bucket(session):
+    wallet = new_wallet(session)
+    geral_buy = add_operation(session, USER, buy(1, "100", "30"))
+    add_operation(session, USER, buy(1, "100", "30"), bucket=wallet)
+    add_operation(session, USER, sell(2, "50", "35"))
+
+    with pytest.raises(BucketPositionError) as error:  # the wallet's 100 don't cover it
+        delete_operation(session, USER, geral_buy.id)
+    assert (error.value.bucket, error.value.elsewhere) == (None, {wallet: Decimal("100")})

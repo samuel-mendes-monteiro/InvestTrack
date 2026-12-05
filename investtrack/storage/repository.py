@@ -9,19 +9,29 @@ Every function that touches a user's data takes `user_id` right after the
 session, and every query filters by it. Reading another user's row by id
 behaves exactly like a missing row (NotFound), so ids reveal nothing.
 Market data (assets, quotes, B3 events) is shared by everyone.
+
+Goal wallets use two meanings of "Geral", kept apart by name:
+- a read scope, `wallet_id: int | None`: a wallet, or None for everything;
+- a bucket, `bucket: int | None`: where a row lives, None being Geral's own
+  rows (wallet_id IS NULL). Writes are validated per bucket.
+Callers check that a wallet id belongs to the user; storage trusts it.
 """
 
-from collections.abc import Iterable
+import math
+from collections.abc import Collection, Iterable
 from dataclasses import replace
 from datetime import UTC, date, datetime
 from decimal import Decimal
+from enum import Enum
+from typing import Literal
 
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session, contains_eager
 
+from investtrack.core.buckets import check_buckets, share_out
 from investtrack.core.cnpj import normalize_cnpj
 from investtrack.core.fixed_income import FixedIncome, PartialRedemption, gross_values
-from investtrack.core.income import Income, check_incomes, incomes_from_events
+from investtrack.core.income import Income, TickerEvents, check_incomes, incomes_from_events
 from investtrack.core.portfolio import (
     AppliedStockEvent,
     Operation,
@@ -30,7 +40,6 @@ from investtrack.core.portfolio import (
     StockEventType,
     applied_stock_events,
     calculate_portfolio,
-    calculate_position,
 )
 from investtrack.core.statement_import import PlannedRow, StatementRow, Status, plan_import
 from investtrack.core.tax import OpeningBalance, TaxClass, TaxMonth, monthly_tax, tax_class
@@ -90,9 +99,12 @@ def to_domain(record: OperationRecord) -> Operation:
 
 
 def list_operations(
-    session: Session, user_id: int, ticker: str | None = None
+    session: Session, user_id: int, ticker: str | None = None, *, wallet_id: int | None = None
 ) -> list[OperationRecord]:
-    """Operations ordered by (date, id): same-day operations keep entry order."""
+    """Operations ordered by (date, id): same-day operations keep entry order.
+
+    Only that wallet's with `wallet_id`; every bucket's without it.
+    """
     stmt = (
         select(OperationRecord)
         .join(OperationRecord.asset)
@@ -102,6 +114,8 @@ def list_operations(
     )
     if ticker is not None:
         stmt = stmt.where(Asset.ticker == ticker.strip().upper())
+    if wallet_id is not None:
+        stmt = stmt.where(OperationRecord.wallet_id == wallet_id)
     return list(session.scalars(stmt))
 
 
@@ -123,7 +137,12 @@ def bonus_costs(session: Session, user_id: int) -> dict[tuple[str, date], Decima
 
 def _with_bonus_costs(session: Session, user_id: int, stock: list[StockEvent]) -> list[StockEvent]:
     """Stock events with the attributed costs typed by this user filled in."""
-    costs = bonus_costs(session, user_id)
+    return _apply_bonus_costs(bonus_costs(session, user_id), stock)
+
+
+def _apply_bonus_costs(
+    costs: dict[tuple[str, date], Decimal], stock: list[StockEvent]
+) -> list[StockEvent]:
     return [
         replace(e, unit_cost=costs[(e.ticker, e.record_date)])
         if e.event_type is StockEventType.BONUS and (e.ticker, e.record_date) in costs
@@ -150,25 +169,111 @@ def _operations_by_ticker(
     return by_ticker
 
 
+# --- buckets -----------------------------------------------------------------
+
+type Bucket = int | None  # a wallet's id, or None for Geral's own rows
+
+
+class _Keep(Enum):
+    KEEP = "keep"
+
+
+# update_operation's default bucket: the operation stays where it is.
+KEEP = _Keep.KEEP
+
+
+def _bucket_order(bucket: Bucket) -> tuple[bool, int]:
+    """Geral's own first, then the wallets by id: share_out breaks ties this way."""
+    return (bucket is not None, bucket or 0)
+
+
+def _by_bucket(
+    records: Iterable[OperationRecord],
+    *,
+    without: Collection[int] = (),
+    placed: Iterable[tuple[Bucket, int | None, Operation]] = (),
+) -> dict[Bucket, list[Operation]]:
+    """One ticker's operations grouped by bucket, each in (date, id) order.
+
+    `without` leaves operations out by id (deleted, or about to change).
+    `placed` adds (bucket, id, operation): an edited operation keeps its id,
+    and so its place among same-day ones; a new one (id None) goes after
+    them, as the database will give it the largest id. Empty buckets are
+    left out.
+    """
+    timeline = [(r.date, r.id, r.wallet_id, to_domain(r)) for r in records if r.id not in without]
+    timeline += [
+        (op.date, math.inf if op_id is None else op_id, bucket, op) for bucket, op_id, op in placed
+    ]
+    timeline.sort(key=lambda t: (t[0], t[1]))
+    grouped: dict[Bucket, list[Operation]] = {}
+    for _, _, bucket, op in timeline:
+        grouped.setdefault(bucket, []).append(op)
+    return dict(sorted(grouped.items(), key=lambda item: _bucket_order(item[0])))
+
+
+def _ticker_buckets(
+    session: Session,
+    user_id: int,
+    ticker: str,
+    *,
+    without: Collection[int] = (),
+    placed: Iterable[tuple[Bucket, int | None, Operation]] = (),
+) -> dict[Bucket, list[Operation]]:
+    """This ticker's operations in every bucket, as a write would leave them."""
+    return _by_bucket(list_operations(session, user_id, ticker), without=without, placed=placed)
+
+
+def _check_ticker(
+    session: Session,
+    user_id: int,
+    ticker: str,
+    buckets: dict[Bucket, list[Operation]],
+    events: EventSource,
+    new_asset_type: AssetType = AssetType.STOCK,
+) -> None:
+    """Raise if any bucket of the ticker would sell more than it holds
+    (BucketPositionError) or have manual income before its own first buy
+    (IncomeWithoutPositionError).
+
+    Every bucket is checked, not only the written one: a bucket's share of
+    a stock event depends on the others' quantities.
+    """
+    if buckets:
+        check_buckets(buckets, _stock_events(session, user_id, events, ticker, new_asset_type))
+    incomes: dict[Bucket, list[Income]] = {}
+    for record in list_incomes(session, user_id, ticker):
+        incomes.setdefault(record.wallet_id, []).append(income_to_domain(record))
+    for bucket, bucket_incomes in incomes.items():
+        check_incomes(buckets.get(bucket, []), bucket_incomes)
+
+
+# --- operations ----------------------------------------------------------------
+
+
 def add_operation(
     session: Session,
     user_id: int,
     op: Operation,
     asset_type: AssetType = AssetType.STOCK,
     events: EventSource = NO_EVENTS,
+    *,
+    bucket: int | None = None,
 ) -> OperationRecord:
-    """Save an operation, refusing it if it would sell more than the position.
+    """Save an operation in `bucket`, refusing it if it would sell more than
+    the bucket holds.
 
     asset_type is only used when the ticker is new. Splits and bonus shares
     from `events` count: after a 1:2 split, selling the doubled amount is fine.
-    Raises InsufficientPositionError (nothing is saved in that case).
+    Raises InsufficientPositionError (a BucketPositionError, nothing saved),
+    also when a buy before a bonus takes another bucket's leftover share.
     """
-    existing = [to_domain(r) for r in list_operations(session, user_id, op.ticker)]
-    stock = _stock_events(session, user_id, events, op.ticker, asset_type)
-    calculate_position(existing + [op], stock)  # raises if the new list is invalid
+    buckets = _ticker_buckets(session, user_id, op.ticker, placed=[(bucket, None, op)])
+    _check_ticker(session, user_id, op.ticker, buckets, events, asset_type)
 
     record = OperationRecord(
         user_id=user_id,
+        wallet_id=bucket,
         asset=get_or_create_asset(session, op.ticker, asset_type),
         op_type=op.op_type,
         date=op.date,
@@ -204,38 +309,33 @@ def update_operation(
     op: Operation,
     asset_type: AssetType = AssetType.STOCK,
     events: EventSource = NO_EVENTS,
+    *,
+    bucket: int | None | Literal[_Keep.KEEP] = KEEP,
 ) -> OperationRecord:
     """Replace an operation, keeping its id, if the history stays valid.
 
     An edit is a delete plus an add, so it is checked like both: the new
     values must not sell more than owned at any point, and, if the ticker
     changed, the old ticker must stay valid without it (later sales and
-    income included). Raises the same errors; nothing changes if it fails.
+    income included). With `bucket`, the operation also moves there; every
+    bucket of the ticker is checked, so the one it leaves too. Raises the
+    same errors; nothing changes if it fails.
     """
     record = _owned(session, OperationRecord, operation_id, user_id)
     if record is None:
         raise OperationNotFoundError(operation_id)
+    target = record.wallet_id if bucket is KEEP else bucket
 
-    old_ticker = record.asset.ticker
-    if op.ticker != old_ticker:
+    if op.ticker != record.asset.ticker:
         _check_without(session, user_id, record, events)
 
-    # Checked in the order the database will return them, (date, id): the
-    # edited operation keeps its id, so it keeps its place among same-day ones.
-    others = [
-        (r.date, r.id, to_domain(r))
-        for r in list_operations(session, user_id, op.ticker)
-        if r.id != operation_id
-    ]
-    timeline = sorted(others + [(op.date, operation_id, op)], key=lambda t: (t[0], t[1]))
-    operations = [o for _, _, o in timeline]
-    stock = _stock_events(session, user_id, events, op.ticker, asset_type)
-    calculate_position(operations, stock)  # raises if the edited list is invalid
-    # Moving the first buy later may leave earlier income without shares.
-    check_incomes(
-        operations, [income_to_domain(r) for r in list_incomes(session, user_id, op.ticker)]
+    # The edited operation keeps its id, so its place among same-day ones.
+    buckets = _ticker_buckets(
+        session, user_id, op.ticker, without={operation_id}, placed=[(target, operation_id, op)]
     )
+    _check_ticker(session, user_id, op.ticker, buckets, events, asset_type)
 
+    record.wallet_id = target
     record.asset = get_or_create_asset(session, op.ticker, asset_type)
     record.op_type = op.op_type
     record.date = op.date
@@ -251,38 +351,65 @@ def _check_without(
 ) -> None:
     """Raise if removing this operation would break its ticker's history."""
     ticker = record.asset.ticker
-    remaining = [
-        to_domain(r) for r in list_operations(session, user_id, ticker) if r.id != record.id
-    ]
-    if remaining:
-        stock = _stock_events(session, user_id, events, ticker, record.asset.asset_type)
-        calculate_position(remaining, stock)  # raises if the remaining list is invalid
-    # Deleting the first buy may leave income paid before any remaining buy.
-    incomes = [income_to_domain(r) for r in list_incomes(session, user_id, ticker)]
-    check_incomes(remaining, incomes)
+    buckets = _ticker_buckets(session, user_id, ticker, without={record.id})
+    _check_ticker(session, user_id, ticker, buckets, events, record.asset.asset_type)
+
+
+def _scoped_tickers(
+    session: Session, user_id: int, events: EventSource, wallet_id: int | None
+) -> list[tuple[list[Operation], list[StockEvent], TickerEvents]]:
+    """Per ticker in scope: its operations, its stock events (with this
+    user's bonus costs) and everything B3 published for it.
+
+    In a wallet these are the wallet's operations and its share of each
+    event (share_out over every bucket of the ticker); B3 is only asked
+    about the wallet's tickers.
+    """
+    by_ticker: dict[str, tuple[AssetType, list[OperationRecord]]] = {}
+    for record in list_operations(session, user_id):
+        by_ticker.setdefault(record.asset.ticker, (record.asset.asset_type, []))[1].append(record)
+    costs = bonus_costs(session, user_id)
+
+    scoped = []
+    for ticker, (asset_type, records) in by_ticker.items():
+        if wallet_id is not None and all(r.wallet_id != wallet_id for r in records):
+            continue
+        ticker_events = events.events_for(ticker, asset_type)
+        stock = _apply_bonus_costs(costs, ticker_events.stock)
+        if wallet_id is None:
+            scoped.append(([to_domain(r) for r in records], stock, ticker_events))
+        else:
+            buckets = _by_bucket(records)
+            shared = share_out(buckets, stock)
+            scoped.append((buckets[wallet_id], shared[wallet_id], ticker_events))
+    return scoped
 
 
 def operations_and_stock_events(
-    session: Session, user_id: int, events: EventSource
+    session: Session, user_id: int, events: EventSource, *, wallet_id: int | None = None
 ) -> tuple[list[Operation], list[StockEvent]]:
     operations: list[Operation] = []
     stock: list[StockEvent] = []
-    for ticker, (asset_type, ops) in _operations_by_ticker(session, user_id).items():
+    for ops, ticker_stock, _ in _scoped_tickers(session, user_id, events, wallet_id):
         operations += ops
-        stock += events.events_for(ticker, asset_type).stock
-    return operations, _with_bonus_costs(session, user_id, stock)
+        stock += ticker_stock
+    return operations, stock
 
 
 def get_portfolio(
-    session: Session, user_id: int, events: EventSource = NO_EVENTS
+    session: Session, user_id: int, events: EventSource = NO_EVENTS, *, wallet_id: int | None = None
 ) -> dict[str, Position]:
-    return calculate_portfolio(*operations_and_stock_events(session, user_id, events))
+    return calculate_portfolio(
+        *operations_and_stock_events(session, user_id, events, wallet_id=wallet_id)
+    )
 
 
 def get_applied_stock_events(
-    session: Session, user_id: int, events: EventSource
+    session: Session, user_id: int, events: EventSource, *, wallet_id: int | None = None
 ) -> list[AppliedStockEvent]:
-    return applied_stock_events(*operations_and_stock_events(session, user_id, events))
+    return applied_stock_events(
+        *operations_and_stock_events(session, user_id, events, wallet_id=wallet_id)
+    )
 
 
 def set_bonus_cost(
@@ -348,9 +475,14 @@ def income_to_domain(record: IncomeRecord) -> Income:
 
 
 def list_incomes(
-    session: Session, user_id: int, ticker: str | None = None, year: int | None = None
+    session: Session,
+    user_id: int,
+    ticker: str | None = None,
+    year: int | None = None,
+    *,
+    wallet_id: int | None = None,
 ) -> list[IncomeRecord]:
-    """Income ordered by (date, id), optionally filtered by ticker and year."""
+    """Income ordered by (date, id), optionally filtered by ticker, year and wallet."""
     stmt = (
         select(IncomeRecord)
         .join(IncomeRecord.asset)
@@ -365,21 +497,27 @@ def list_incomes(
         stmt = stmt.where(
             IncomeRecord.date >= date(year, 1, 1), IncomeRecord.date < date(year + 1, 1, 1)
         )
+    if wallet_id is not None:
+        stmt = stmt.where(IncomeRecord.wallet_id == wallet_id)
     return list(session.scalars(stmt))
 
 
-def add_income(session: Session, user_id: int, income: Income) -> IncomeRecord:
-    """Save income, refusing it if this user hadn't bought the ticker by then.
+def add_income(
+    session: Session, user_id: int, income: Income, *, bucket: int | None = None
+) -> IncomeRecord:
+    """Save income in `bucket`, refusing it if the bucket hadn't bought the
+    ticker by then.
 
     Raises IncomeWithoutPositionError (nothing is saved in that case). The
     asset is never created here: an unknown ticker is almost always a typo.
     """
-    operations = [to_domain(r) for r in list_operations(session, user_id, income.ticker)]
-    check_incomes(operations, [income])
+    buckets = _ticker_buckets(session, user_id, income.ticker)
+    check_incomes(buckets.get(bucket, []), [income])
 
     asset = session.scalar(select(Asset).where(Asset.ticker == income.ticker))
     record = IncomeRecord(
         user_id=user_id,
+        wallet_id=bucket,
         asset=asset,
         income_type=income.income_type,
         date=income.date,
@@ -400,12 +538,16 @@ def delete_income(session: Session, user_id: int, income_id: int) -> None:
     session.commit()
 
 
-def computed_incomes(session: Session, user_id: int, events: EventSource) -> list[Income]:
-    """Income from published events, given the operations. Never stored."""
+def computed_incomes(
+    session: Session, user_id: int, events: EventSource, *, wallet_id: int | None = None
+) -> list[Income]:
+    """Income from published events, given the operations. Never stored.
+
+    In a wallet, from the wallet's quantity on each record date.
+    """
     incomes = []
-    for ticker, (asset_type, ops) in _operations_by_ticker(session, user_id).items():
-        ticker_events = events.events_for(ticker, asset_type)
-        incomes += incomes_from_events(ops, ticker_events.income, stock_events=ticker_events.stock)
+    for ops, stock, ticker_events in _scoped_tickers(session, user_id, events, wallet_id):
+        incomes += incomes_from_events(ops, ticker_events.income, stock_events=stock)
     return incomes
 
 
@@ -432,18 +574,25 @@ def fixed_income_to_domain(record: FixedIncomeRecord) -> FixedIncome:
     )
 
 
-def list_fixed_income(session: Session, user_id: int) -> list[FixedIncomeRecord]:
+def list_fixed_income(
+    session: Session, user_id: int, *, wallet_id: int | None = None
+) -> list[FixedIncomeRecord]:
     stmt = (
         select(FixedIncomeRecord)
         .where(FixedIncomeRecord.user_id == user_id)
         .order_by(FixedIncomeRecord.start, FixedIncomeRecord.id)
     )
+    if wallet_id is not None:
+        stmt = stmt.where(FixedIncomeRecord.wallet_id == wallet_id)
     return list(session.scalars(stmt))
 
 
-def add_fixed_income(session: Session, user_id: int, investment: FixedIncome) -> FixedIncomeRecord:
+def add_fixed_income(
+    session: Session, user_id: int, investment: FixedIncome, *, bucket: int | None = None
+) -> FixedIncomeRecord:
     record = FixedIncomeRecord(
         user_id=user_id,
+        wallet_id=bucket,
         name=investment.name,
         product=investment.product,
         indexer=investment.indexer,

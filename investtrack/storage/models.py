@@ -62,6 +62,29 @@ def owner_column() -> Mapped[int | None]:
     return mapped_column(ForeignKey("users.id"), index=True)
 
 
+class Wallet(Base):
+    """A goal wallet (carteira por objetivo): a named slice of the user's data.
+
+    Geral is not a row: a row whose wallet_id is NULL is in Geral. A goal
+    is optional, and has both an amount and a month (stored as its 1st).
+    """
+
+    __tablename__ = "wallets"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    name: Mapped[str] = mapped_column(String(40))
+    goal_amount: Mapped[Decimal | None] = mapped_column(SafeDecimal)
+    goal_date: Mapped[date | None] = mapped_column(Date)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+# The wallet of an operation, income or fixed income row; NULL = Geral. The
+# application checks that the wallet has the row's owner.
+def wallet_column() -> Mapped[int | None]:
+    return mapped_column(ForeignKey("wallets.id"), index=True)
+
+
 class Asset(Base):
     __tablename__ = "assets"
 
@@ -88,6 +111,7 @@ class OperationRecord(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int | None] = owner_column()
+    wallet_id: Mapped[int | None] = wallet_column()
     asset_id: Mapped[int] = mapped_column(ForeignKey("assets.id"))
     op_type: Mapped[OpType] = mapped_column(Enum(OpType, native_enum=False, length=10))
     date: Mapped[date] = mapped_column(Date)
@@ -118,6 +142,7 @@ class IncomeRecord(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int | None] = owner_column()
+    wallet_id: Mapped[int | None] = wallet_column()
     asset_id: Mapped[int] = mapped_column(ForeignKey("assets.id"))
     income_type: Mapped[IncomeType] = mapped_column(Enum(IncomeType, native_enum=False, length=20))
     date: Mapped[date] = mapped_column(Date)
@@ -270,6 +295,7 @@ class FixedIncomeRecord(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int | None] = owner_column()
+    wallet_id: Mapped[int | None] = wallet_column()
     name: Mapped[str] = mapped_column(String(100))
     product: Mapped[Product] = mapped_column(Enum(Product, native_enum=False, length=10))
     indexer: Mapped[Indexer] = mapped_column(Enum(Indexer, native_enum=False, length=10))
