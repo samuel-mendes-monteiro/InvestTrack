@@ -20,6 +20,17 @@
   --warning: #9a6700;
   /* The charts' own blue (the Carteira line), kept from before the redesign. */
   --chart-1: #0969da;
+  /* The Distribuição donut: sober hues, checked for colour-blind separation
+     between neighbours and against the page. Darker steps here, lighter in dark mode. */
+  --cat-1: #1f5fbf; /* blue */
+  --cat-2: #d08a1e; /* amber */
+  --cat-3: #0a9482; /* teal */
+  --cat-4: #7a5bc7; /* violet */
+  --cat-5: #c2475e; /* rose */
+  --cat-6: #3d9bd6; /* sky */
+  --cat-7: #6b8e23; /* olive */
+  --cat-8: #b85c9e; /* plum */
+  --cat-other: #9198a1;
 
   --radius: 6px;
   --radius-panel: 8px;
@@ -50,6 +61,15 @@
     --negative: #f85149;
     --warning: #d29922;
     --chart-1: #4493f8;
+    --cat-1: #3b7fe0;
+    --cat-2: #cf8a24;
+    --cat-3: #14a893;
+    --cat-4: #9179dd;
+    --cat-5: #d65d74;
+    --cat-6: #3f9ad3;
+    --cat-7: #7fa83a;
+    --cat-8: #c873b0;
+    --cat-other: #5c636b;
     --shadow-float: 0 4px 16px rgb(0 0 0 / 0.6), 0 0 0 1px var(--border);
   }
 }

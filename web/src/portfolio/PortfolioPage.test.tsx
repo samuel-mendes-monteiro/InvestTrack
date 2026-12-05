@@ -90,11 +90,11 @@ test('groups the smallest slices of the distribution as "Outros"', async () => {
   fakeApi({ 'GET /portfolio': { body: portfolio(many) } })
   renderWithApp(<PortfolioPage />)
 
-  // 8 biggest with their own color, then the 4 smallest (100.10 + 200.10 + 300.10 + 400.10).
-  expect(await screen.findByText('Outros (4)')).toBeInTheDocument()
+  // 7 biggest with their own color, then the 5 smallest (100.10 + … + 500.10).
+  expect(await screen.findByText('Outros (5)')).toBeInTheDocument()
   const legend = screen.getByRole('table', { name: 'Distribuição' })
-  expect(within(legend).getByRole('row', { name: /Outros/ })).toHaveTextContent('R$ 1.000,40')
-  expect(within(legend).getAllByRole('row')).toHaveLength(9)
+  expect(within(legend).getByRole('row', { name: /Outros/ })).toHaveTextContent('R$ 1.500,50')
+  expect(within(legend).getAllByRole('row')).toHaveLength(8)
 })
 
 test('a new account sees the ways to start, each opening its dialog', async () => {

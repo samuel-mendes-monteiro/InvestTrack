@@ -3,9 +3,11 @@ import { Cell, Pie, PieChart, Sector } from 'recharts'
 import { sumDecimals } from '../format'
 import { usePrivateFormat } from '../privacy'
 
-// Categorical palette, ordered so neighbours in the donut stay distinguishable.
-const COLORS = ['#4e79a7', '#f28e2b', '#59a14f', '#e15759', '#76b7b2', '#edc948', '#b07aa1', '#ff9da7', '#9c755f']
-const OTHERS = '#8b949e'
+// The donut's own palette (--cat-1…8 in tokens.css, stepped for light and dark).
+// Order matters: each neighbour, the last and first included, stays apart for
+// colour-blind readers. A 9th item never gets a new hue: it goes into "Outros".
+const COLORS = Array.from({ length: 8 }, (_, i) => `var(--cat-${i + 1})`)
+const OTHERS = 'var(--cat-other)'
 const MAX_SLICES = COLORS.length
 
 const SIZE = 188
