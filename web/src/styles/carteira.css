@@ -1,15 +1,16 @@
 /* --- Carteira -------------------------------------------------------------- */
 
+/* A page's sections: no box, a hairline above and room around. The numbers
+   and charts carry the page; the frame around them stays out of the way. */
 .card {
-  padding: 16px 18px;
-  border: 1px solid var(--border);
-  border-radius: 12px;
-  background: var(--surface);
-  box-shadow: var(--shadow);
+  padding: 16px 0 0;
+  border-top: 1px solid var(--border);
 }
 
 .card h2 {
   margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 600;
 }
 
 .card-head {
@@ -101,22 +102,16 @@
   margin-top: 4px;
 }
 
-/* Result percentages as small tinted pills. */
+/* Small text badges (results, "Meta atingida"): the colour is in the text and
+   a faint outline, never a filled pill. */
 .chip {
   display: inline-block;
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: color-mix(in srgb, var(--muted) 14%, transparent);
+  padding: 0 6px;
+  border: 1px solid color-mix(in srgb, currentColor 35%, transparent);
+  border-radius: 4px;
   font-size: 0.8rem;
-  font-weight: 600;
-}
-
-.chip.positive {
-  background: color-mix(in srgb, var(--positive) 14%, transparent);
-}
-
-.chip.negative {
-  background: color-mix(in srgb, var(--negative) 14%, transparent);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
 }
 
 table.positions tbody tr:last-child > * {

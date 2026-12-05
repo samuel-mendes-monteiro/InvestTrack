@@ -129,11 +129,16 @@ button.primary:hover:not(:disabled) {
   font-weight: 600;
 }
 
+/* A notice: a coloured rule on the left over a quiet background; the text
+   keeps the page's colour, so a long warning stays easy to read. */
 .alert {
   margin: 0 0 16px;
   padding: 10px 12px;
-  border-radius: 6px;
-  border: 1px solid;
+  border: none;
+  border-left: 3px solid var(--muted);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: var(--surface);
+  color: var(--text);
 }
 
 .stack .alert {
@@ -142,12 +147,10 @@ button.primary:hover:not(:disabled) {
 
 .alert.error {
   border-color: var(--negative);
-  color: var(--negative);
 }
 
 .alert.warning {
   border-color: var(--warning);
-  color: var(--warning);
 }
 
 .spacer {

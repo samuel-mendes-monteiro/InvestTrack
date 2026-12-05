@@ -1,19 +1,12 @@
 /* --- Operações -------------------------------------------------------------- */
 
+/* Compra and Venda told apart by weight, not colour: green and red mean gain and loss. */
 .chip.buy {
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
-  color: var(--accent);
+  color: var(--text);
 }
 
 .chip.sell {
-  background: color-mix(in srgb, #f28e2b 18%, transparent);
-  color: #c4610a;
-}
-
-@media (prefers-color-scheme: dark) {
-  .chip.sell {
-    color: #f5a35c;
-  }
+  color: var(--muted);
 }
 
 .ops-head {
