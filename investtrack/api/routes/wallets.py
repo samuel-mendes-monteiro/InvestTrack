@@ -55,6 +55,22 @@ def wallet_out(wallet: Wallet, current: Decimal | None, today: date) -> WalletOu
     )
 
 
+def name_only(wallet: Wallet) -> WalletOut:
+    """The wallet without valuing it: progress fields null, the tags false."""
+    return WalletOut(
+        id=wallet.id,
+        name=wallet.name,
+        goal_amount=wallet.goal_amount,
+        goal_month=wallet.goal_date,
+        current=None,
+        left=None,
+        progress=None,
+        months_left=None,
+        reached=False,
+        past_deadline=False,
+    )
+
+
 @router.get("")
 def list_wallets(
     session: SessionDep,
@@ -64,13 +80,23 @@ def list_wallets(
     market: MarketDep,
     background: BackgroundTasks,
     today: TodayDep,
+    progress: bool = True,
 ) -> list[WalletOut]:
-    """Every wallet in creation order, each with what it is worth today."""
+    """Every wallet in creation order, each with what it is worth today.
+
+    Valuing a wallet replays its whole history at today's quotes. Screens that
+    only need the names (the picker, the "move to" lists) ask with
+    `progress=false`: nothing is valued, `current`, `left`, `progress` and
+    `months_left` come back null and `reached` and `past_deadline` false.
+    """
+    found = wallets.list_wallets(session, user.id)
+    if not progress:
+        return [name_only(w) for w in found]
     return [
         wallet_out(
             w, current_value(session, user.id, prices, events, market, background, w.id), today
         )
-        for w in wallets.list_wallets(session, user.id)
+        for w in found
     ]
 
 

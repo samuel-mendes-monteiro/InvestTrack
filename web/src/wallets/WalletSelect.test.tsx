@@ -2,7 +2,7 @@ import { act, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test } from 'vitest'
 import { toApiError } from '../api/errors'
-import { useCreateOperation, usePortfolio, useWallets } from '../api/queries'
+import { useCreateOperation, usePortfolio, useWalletNames } from '../api/queries'
 import { fakeApi } from '../test/fakeApi'
 import { renderWithApp } from '../test/render'
 import { portfolio } from '../test/samples'
@@ -54,6 +54,15 @@ test('sends the selected wallet and keeps caches apart', async () => {
   expect(query(portfolioCalls(api).at(-1)!)).toBeNull()
 })
 
+test('asks only for the names, without valuing the wallets', async () => {
+  const api = fakeApi({ 'GET /wallets': { body: WALLETS }, 'GET /portfolio': { body: portfolio([]) } })
+  renderWithApp(<Harness />)
+  await screen.findByRole('option', { name: 'Viagem' })
+  const lists = api.requests.filter((r) => new URL(r.url).pathname === '/api/wallets')
+  expect(lists.length).toBeGreaterThan(0)
+  for (const r of lists) expect(new URL(r.url).searchParams.get('progress')).toBe('false')
+})
+
 test('falls back to Geral when the saved wallet is gone', async () => {
   fakeApi({ 'GET /wallets': { body: [] }, 'GET /portfolio': { body: portfolio([]) } })
   renderWithApp(<Harness />, { wallet: 9 })
@@ -84,7 +93,7 @@ test('creates operations in the selected wallet', async () => {
 })
 
 function Names() {
-  useWallets() // the wallet names the error messages look up
+  useWalletNames() // the wallet names the error messages look up
   return null
 }
 

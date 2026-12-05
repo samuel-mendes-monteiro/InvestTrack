@@ -796,6 +796,11 @@ export interface paths {
         /**
          * List Wallets
          * @description Every wallet in creation order, each with what it is worth today.
+         *
+         *     Valuing a wallet replays its whole history at today's quotes. Screens that
+         *     only need the names (the picker, the "move to" lists) ask with
+         *     `progress=false`: nothing is valued, `current`, `left`, `progress` and
+         *     `months_left` come back null and `reached` and `past_deadline` false.
          */
         get: operations["list_wallets_api_wallets_get"];
         put?: never;
@@ -1339,6 +1344,11 @@ export interface components {
         };
         /** ImportOut */
         ImportOut: {
+            /**
+             * Conflicts
+             * @description Rows already in the history, but in another wallet
+             */
+            conflicts: number;
             /** Duplicates */
             duplicates: number;
             /**
@@ -2239,7 +2249,7 @@ export interface components {
         WalletOut: {
             /**
              * Current
-             * @description Open positions at the quote plus active fixed income, net; null while a quote or a fixed income value is unknown
+             * @description Open positions at the quote plus active fixed income, net; null while a quote or a fixed income value is unknown, and with progress=false
              */
             current: string | null;
             /** Goal Amount */
@@ -2253,27 +2263,30 @@ export interface components {
             id: number;
             /**
              * Left
-             * @description What is missing to the goal, never below 0
+             * @description What is missing to the goal, never below 0; null with progress=false
              */
             left: string | null;
             /**
              * Months Left
-             * @description Months until the goal month, both counted; 0 once it has passed
+             * @description Months until the goal month, both counted; 0 once it has passed; null with progress=false
              */
             months_left: number | null;
             /** Name */
             name: string;
             /**
              * Past Deadline
-             * @description The goal month has passed, not reached
+             * @description The goal month has passed, not reached; false with progress=false
              */
             past_deadline: boolean | null;
             /**
              * Progress
-             * @description current / goal, %; may pass 100
+             * @description current / goal, %; may pass 100; null with progress=false
              */
             progress: string | null;
-            /** Reached */
+            /**
+             * Reached
+             * @description false with progress=false
+             */
             reached: boolean | null;
         };
         /** WalletTargetIn */
@@ -4107,7 +4120,9 @@ export interface operations {
     };
     list_wallets_api_wallets_get: {
         parameters: {
-            query?: never;
+            query?: {
+                progress?: boolean;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -4121,6 +4136,15 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["WalletOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

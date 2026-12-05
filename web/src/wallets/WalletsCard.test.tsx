@@ -1,6 +1,6 @@
-import { screen, within } from '@testing-library/react'
+import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { expect, test } from 'vitest'
+import { expect, test, vi } from 'vitest'
 import { PortfolioPage } from '../portfolio/PortfolioPage'
 import { fakeApi } from '../test/fakeApi'
 import { renderWithApp } from '../test/render'
@@ -19,7 +19,7 @@ test('lists wallets with progress, time left and tags', async () => {
         wallet(),
         wallet({ id: 4, name: 'Viagem', goal_amount: '5000.00', goal_month: '2026-12-01', current: '6000.00', left: '0.00', progress: '120.00', months_left: 1, reached: true }),
         wallet({ id: 5, name: 'Reserva', goal_amount: '1000.00', goal_month: '2026-06-01', current: '100.00', left: '900.00', progress: '10.00', months_left: 0, past_deadline: true }),
-        wallet({ id: 6, name: 'Livre', goal_amount: null, goal_month: null, left: null, progress: null, months_left: null }),
+        wallet({ id: 6, name: 'Livre', goal_amount: null, goal_month: null, current: '40000.00', left: null, progress: null, months_left: null }),
       ],
     },
   })
@@ -41,7 +41,27 @@ test('lists wallets with progress, time left and tags', async () => {
   expect(reserve).toHaveTextContent('Prazo vencido')
   expect(reserve).toHaveTextContent('até jun/2026')
 
-  expect(screen.getByRole('button', { name: /Livre/ }).closest('li')).toHaveTextContent('sem meta')
+  expect(screen.getByRole('button', { name: /Livre/ }).closest('li')).toHaveTextContent('R$ 40.000,00 · sem meta')
+})
+
+test('asks again while a value is unknown', async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true })
+  try {
+    let calls = 0
+    fakeApi({
+      'GET /wallets': () => {
+        calls++
+        return { body: [wallet(calls === 1 ? { current: null, left: null, progress: null } : {})] }
+      },
+    })
+    renderWithApp(<WalletsCard />)
+    expect(await screen.findByText(/atualizando…/)).toBeInTheDocument()
+    await act(() => vi.advanceTimersByTimeAsync(5000))
+    expect(await screen.findByText(/R\$ 50.000,00 de R\$ 100.000,00/)).toBeInTheDocument()
+    expect(calls).toBe(2)
+  } finally {
+    vi.useRealTimers()
+  }
 })
 
 test('shows "atualizando" when the value is unknown', async () => {
@@ -101,6 +121,7 @@ test('a wallet without goal offers to set one, on that wallet', async () => {
     'GET /portfolio': { body: portfolio([position()]) },
   })
   renderWithApp(<PortfolioPage />, { wallet: 3 })
+  expect(await screen.findByRole('region', { name: 'Meta de Aposentadoria' })).toHaveTextContent('R$ 50.000,00 · sem meta')
   await userEvent.click(await screen.findByRole('button', { name: 'Definir meta' }))
   expect(screen.getByRole('dialog', { name: 'Carteiras' })).toBeInTheDocument()
   expect(screen.getByLabelText('Nome')).toHaveValue('Aposentadoria')

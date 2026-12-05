@@ -44,8 +44,9 @@ export function TaxPage() {
   const tabsId = useId()
   const year = chosenYear ?? thisYear
   const taxYear = useTaxYear(year)
-  const operations = useOperations()
-  const fixedIncome = useFixedIncome()
+  // Tax covers every wallet: these never follow the selection.
+  const operations = useOperations({ all: true })
+  const fixedIncome = useFixedIncome({ all: true })
   const markPaid = useMarkDarfPaid()
   const unmark = useUnmarkDarfPaid()
   const confirm = useConfirm()

@@ -27,6 +27,7 @@ from investtrack.storage.models import (
     OperationRecord,
     PasswordResetToken,
     User,
+    Wallet,
 )
 from tests.conftest import fresh_engine
 
@@ -174,9 +175,13 @@ def test_delete_account_leaves_other_accounts_alone(session, auth):
     asset = Asset(ticker="PETR4", asset_type=AssetType.STOCK)
     session.add(asset)
     for user in (ana, bia):
+        wallet = Wallet(user_id=user.id, name="Viagem", created_at=T0)
+        session.add(wallet)
+        session.flush()
         session.add(
             OperationRecord(
                 user_id=user.id,
+                wallet_id=wallet.id,
                 asset=asset,
                 op_type=OpType.BUY,
                 date=date(2026, 1, 5),
@@ -193,6 +198,7 @@ def test_delete_account_leaves_other_accounts_alone(session, auth):
 
     assert session.scalars(select(User.email)).all() == ["bia@x.com"]
     assert session.scalars(select(OperationRecord.user_id)).all() == [bia.id]
+    assert session.scalars(select(Wallet.user_id)).all() == [bia.id]
     assert session.scalars(select(AuthSession.user_id)).all() == [bia.id]
     assert auth.user_for_token(session, bia_token) == bia
 

@@ -105,7 +105,7 @@ test('a missing field is caught before the API', async () => {
 
   expect(screen.getByRole('alert')).toHaveTextContent('Preencha o campo Preço.')
   // Only the wallet names were asked for.
-  expect(api.requests.filter((r) => !r.url.endsWith('/api/wallets'))).toHaveLength(0)
+  expect(api.requests.filter((r) => new URL(r.url).pathname !== '/api/wallets')).toHaveLength(0)
 })
 
 test("the API's refusal is shown in Portuguese and the form stays open", async () => {

@@ -34,6 +34,7 @@ InvestTrack is a web app where each person, with their own account, records thei
 - your **net worth over time** and the **gain** in each period: how much it grew beyond the money you put in, fees included
 - the **monthly income tax** on swing-trade sales of stocks, ETFs, BDRs and FIIs: the R$ 20,000 stock exemption, loss offsetting, the DARF (code 6015) with its due date, and the detail behind each month
 - a price suggested as you type a trade: the current quote for today, or B3's official close for an earlier day
+- **goal wallets** (*carteiras por objetivo*): separate trades, fixed income and income by goal (retirement, a trip), each with an optional target amount and month and its progress
 
 ![Rentabilidade: return split into prices and income, with the income switch](docs/performance.jpg)
 
@@ -162,9 +163,16 @@ IPCA+:      value = pre-fixed value × IPCA accumulated since the start
 - **new**, to be added;
 - **already registered**: an operation with the same date, type, ticker, quantity and price exists, imported before or typed by hand (fees don't count: the statement has none). The comparison is between multisets, so two identical trades on the same day are two trades, and overlapping statements import each trade once;
 - **rejected**, if that ticker's trades would sell more than owned: its new rows stay out, since half a history gives an average price that matches nothing;
+- **conflict** (`CONFLICT`), when only part of the row's quantity is already registered (60 of a statement's 100 shares, say, typed into a wallet): it is never imported, and the preview lists it to be fixed by hand. Duplicates are looked for across every wallet, matching by sum, so 100 shares split as 60 + 40 between two wallets are already registered;
 - **skipped**, for options, forward and futures markets.
 
+The new trades go to the selected wallet (or Geral).
+
 Fractional-lot tickers become the regular ones (`RECV3F` is `RECV3`). Imported trades have no fees, because the statement doesn't have them.
+
+**Goal wallets.** Every operation, fixed income and manual income row lives in one bucket: a wallet, or Geral (no wallet). Geral has two roles: it is a bucket of its own, where whatever was entered without a wallet stays, and, when selected, it is the view of **everything**, every wallet included. A sale can't exceed what its own bucket holds: with 40 ITSA4 in Geral and 60 in a wallet, selling 100 from Geral is refused, and the message says where the other 60 are. Tax ignores wallets: it is due on the CPF's total.
+
+Stock events are applied by B3 to the total, with floor rounding, and rounding each bucket separately would lose shares (15 and 7 shares after a 10% bonus give 16 + 7, but 22 give 24). So the buckets **share out the total's new quantity**: each gets the floor of its exact quantity, and the shares left over go one at a time to the largest fractional parts (ties: Geral first, then the oldest wallet). In the example, 16.5 → 16 and 7.7 → 8: the buckets always add up to the total. Computed income of a wallet uses that wallet's quantity on the record date. Deleting a wallet moves everything in it to Geral.
 
 **Performance** is the time-weighted return (TWR), which measures how the assets did regardless of when money was put in or taken out:
 
@@ -239,13 +247,13 @@ Over the whole history it starts from nothing, so the first purchase, fees inclu
 pytest --cov
 ```
 
-445 tests, 98% coverage. Tests never touch the internet: the HTTP session, the quote source and even the clock are replaced by fakes, so they are fast, deterministic and don't spend the API quota. They run on an in-memory SQLite database, and on PostgreSQL when `TEST_DATABASE_URL` is set.
+713 tests, 98% coverage. Tests never touch the internet: the HTTP session, the quote source and even the clock are replaced by fakes, so they are fast, deterministic and don't spend the API quota. They run on an in-memory SQLite database, and on PostgreSQL when `TEST_DATABASE_URL` is set.
 
 ```bash
 cd web && npm test
 ```
 
-108 frontend tests ([Vitest](https://vitest.dev) and Testing Library) drive the screens like a user (typing, clicking, uploading a statement) against a fake API, and check what is shown and what is sent.
+191 frontend tests ([Vitest](https://vitest.dev) and Testing Library) drive the screens like a user (typing, clicking, uploading a statement) against a fake API, and check what is shown and what is sent.
 
 Every push runs, with [GitHub Actions](.github/workflows/ci.yml), the linter, the formatter check and the tests on Python 3.12 and 3.14, the tests again on PostgreSQL, the frontend's linter, type check, tests and build, and builds the Docker image.
 
@@ -335,6 +343,8 @@ The service's `onrender.com` address gets a random suffix and keeps it: renaming
 
 Every route is under `/api`. All except `/api/health`, `/api/auth/register` and `/api/auth/login` need the session cookie that `/api/auth/login` sets (with curl: `-c cookies.txt` on the login, `-b cookies.txt` afterwards).
 
+The pages' routes (`GET /portfolio`, `/performance`, `/income`, `/income/monthly`, `/operations`, `/stock-events` and `/fixed-income`) take an optional `?wallet=` id: only that wallet; absent, everything. The B3 import and its preview take the same parameter as where the trades go (absent: Geral), and `POST /operations`, `/fixed-income` and `/income` a `wallet_id` in the body (null: Geral). Tax routes ignore wallets.
+
 | Method | Route | Description |
 |---|---|---|
 | `POST` | `/auth/register` | Create an account (409 if the email is taken) |
@@ -347,10 +357,12 @@ Every route is under `/api`. All except `/api/health`, `/api/auth/register` and 
 | `GET` | `/operations` | List operations, optionally filtered by `?ticker=` |
 | `PUT` | `/operations/{id}` | Edit an operation, e.g. to add the fees of an imported trade (409 if a sale or an income would be left without shares) |
 | `DELETE` | `/operations/{id}` | Delete an operation (409 if a later sale or an income depends on it) |
+| `POST` | `/operations/move` | Move operations to a wallet or to Geral (`wallet_id` null), all or none (422 if a bucket would sell more than it holds) |
 | `GET` | `/income` | Computed and manual income, including pending; filter by `?ticker=` and `?year=` |
 | `GET` | `/income/monthly` | Net income received per month and type, optionally for one `?year=` |
 | `POST` | `/income` | Record income manually (422 if the ticker wasn't bought by then) |
 | `DELETE` | `/income/{id}` | Delete a manual income |
+| `PUT` | `/income/{id}/wallet` | Move a manual income to a wallet or to Geral (422 if that bucket had not bought the ticker by then) |
 | `GET` | `/stock-events` | Splits, reverse splits and bonus shares that changed one of your positions |
 | `PUT` | `/stock-events/{ticker}/{date}/unit-cost` | Attributed cost of a bonus event (404 if there is no bonus on that date) |
 | `DELETE` | `/stock-events/{ticker}/{date}/unit-cost` | Back to zero cost |
@@ -363,6 +375,11 @@ Every route is under `/api`. All except `/api/health`, `/api/auth/register` and 
 | `POST` | `/fixed-income/{id}/partial-redemptions` | Withdraw part of an investment (422 if not less than its value that day) |
 | `DELETE` | `/fixed-income/{id}/partial-redemptions/{rid}` | Undo a partial redemption |
 | `DELETE` | `/fixed-income/{id}` | Delete an investment |
+| `PUT` | `/fixed-income/{id}/wallet` | Move an investment to a wallet or to Geral |
+| `GET` | `/wallets` | The goal wallets with each goal's progress; `?progress=false` skips the valuation and returns only names and goals |
+| `POST` | `/wallets` | Create a wallet, with an optional goal (amount and month); 409 if the name is taken, "Geral" included |
+| `PUT` | `/wallets/{id}` | Rename a wallet or change its goal |
+| `DELETE` | `/wallets/{id}` | Delete a wallet; everything in it moves to Geral |
 | `POST` | `/imports/b3/preview` | What importing a B3 trade statement (raw `.xlsx` body) would add; saves nothing |
 | `POST` | `/imports/b3` | Import the statement's new trades in one transaction |
 | `GET` | `/performance` | Daily TWR (with and without income), CDI, Ibovespa, net worth and money put in, for `?period=7D`, `1M`, `6M`, `1Y` or `ALL` (downloads missing history in the background) |

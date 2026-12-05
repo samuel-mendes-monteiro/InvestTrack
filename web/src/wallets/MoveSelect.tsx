@@ -1,4 +1,4 @@
-import { useWallets } from '../api/queries'
+import { useWalletNames } from '../api/queries'
 
 const GERAL = 'geral' // not a wallet id, and not the empty title option
 
@@ -18,7 +18,7 @@ export function MoveSelect({
   disabled?: boolean
   label?: string
 }) {
-  const wallets = useWallets()
+  const wallets = useWalletNames()
   const shared = current.length > 0 && current.every((c) => c === current[0]) ? current[0] : undefined
   return (
     <select

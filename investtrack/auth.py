@@ -41,6 +41,7 @@ from investtrack.storage.models import (
     PasswordResetToken,
     TaxSettings,
     User,
+    Wallet,
 )
 
 MIN_PASSWORD = 8  # NIST SP 800-63B: at least 8, and allow long passphrases
@@ -346,6 +347,7 @@ class Auth:
             DarfPaymentRecord,
             AssetTypeOverride,
             CnpjOverride,
+            Wallet,  # after the operations, incomes and fixed income that point at it
         ):
             session.execute(delete(model).where(model.user_id == user.id))
         session.delete(user)

@@ -14,6 +14,7 @@ const PREVIEW: ImportResult = {
   new: 2,
   duplicates: 1,
   rejected: 1,
+  conflicts: 0,
   skipped: 1,
   rows: [
     { ...row, line: 2, status: 'NEW' },
@@ -111,7 +112,7 @@ test('lists conflict rows apart in the import preview', async () => {
   fakeApi({
     'GET /wallets': { body: [] },
     'POST /imports/b3/preview': {
-      body: { ...PREVIEW, rows: [...PREVIEW.rows, { ...row, line: 7, status: 'CONFLICT', ticker: 'BBAS3' }] },
+      body: { ...PREVIEW, conflicts: 1, rows: [...PREVIEW.rows, { ...row, line: 7, status: 'CONFLICT', ticker: 'BBAS3' }] },
     },
   })
   renderWithApp(<ImportDialog onClose={() => {}} />)

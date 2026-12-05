@@ -373,6 +373,7 @@ class ImportOut(BaseModel):
     new: int
     duplicates: int
     rejected: int
+    conflicts: int = Field(description="Rows already in the history, but in another wallet")
     skipped: int
     rows: list[ImportRowOut]
     skipped_rows: list[SkippedRowOut]
@@ -398,15 +399,22 @@ class WalletOut(BaseModel):
     goal_month: date | None = Field(description="First day of the goal's month")
     current: Money | None = Field(
         description="Open positions at the quote plus active fixed income, net; "
-        "null while a quote or a fixed income value is unknown"
+        "null while a quote or a fixed income value is unknown, and with progress=false"
     )
-    left: Money | None = Field(description="What is missing to the goal, never below 0")
-    progress: Money | None = Field(description="current / goal, %; may pass 100")
+    left: Money | None = Field(
+        description="What is missing to the goal, never below 0; null with progress=false"
+    )
+    progress: Money | None = Field(
+        description="current / goal, %; may pass 100; null with progress=false"
+    )
     months_left: int | None = Field(
-        description="Months until the goal month, both counted; 0 once it has passed"
+        description="Months until the goal month, both counted; 0 once it has passed; "
+        "null with progress=false"
     )
-    reached: bool | None
-    past_deadline: bool | None = Field(description="The goal month has passed, not reached")
+    reached: bool | None = Field(description="false with progress=false")
+    past_deadline: bool | None = Field(
+        description="The goal month has passed, not reached; false with progress=false"
+    )
 
 
 class MoveIn(BaseModel):

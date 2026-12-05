@@ -1262,6 +1262,11 @@
       },
       "ImportOut": {
         "properties": {
+          "conflicts": {
+            "description": "Rows already in the history, but in another wallet",
+            "title": "Conflicts",
+            "type": "integer"
+          },
           "duplicates": {
             "title": "Duplicates",
             "type": "integer"
@@ -1303,6 +1308,7 @@
           "new",
           "duplicates",
           "rejected",
+          "conflicts",
           "skipped",
           "rows",
           "skipped_rows"
@@ -3400,7 +3406,7 @@
                 "type": "null"
               }
             ],
-            "description": "Open positions at the quote plus active fixed income, net; null while a quote or a fixed income value is unknown",
+            "description": "Open positions at the quote plus active fixed income, net; null while a quote or a fixed income value is unknown, and with progress=false",
             "title": "Current"
           },
           "goal_amount": {
@@ -3440,7 +3446,7 @@
                 "type": "null"
               }
             ],
-            "description": "What is missing to the goal, never below 0",
+            "description": "What is missing to the goal, never below 0; null with progress=false",
             "title": "Left"
           },
           "months_left": {
@@ -3452,7 +3458,7 @@
                 "type": "null"
               }
             ],
-            "description": "Months until the goal month, both counted; 0 once it has passed",
+            "description": "Months until the goal month, both counted; 0 once it has passed; null with progress=false",
             "title": "Months Left"
           },
           "name": {
@@ -3468,7 +3474,7 @@
                 "type": "null"
               }
             ],
-            "description": "The goal month has passed, not reached",
+            "description": "The goal month has passed, not reached; false with progress=false",
             "title": "Past Deadline"
           },
           "progress": {
@@ -3480,7 +3486,7 @@
                 "type": "null"
               }
             ],
-            "description": "current / goal, %; may pass 100",
+            "description": "current / goal, %; may pass 100; null with progress=false",
             "title": "Progress"
           },
           "reached": {
@@ -3492,6 +3498,7 @@
                 "type": "null"
               }
             ],
+            "description": "false with progress=false",
             "title": "Reached"
           }
         },
@@ -6093,8 +6100,20 @@
     },
     "/api/wallets": {
       "get": {
-        "description": "Every wallet in creation order, each with what it is worth today.",
+        "description": "Every wallet in creation order, each with what it is worth today.\n\nValuing a wallet replays its whole history at today's quotes. Screens that\nonly need the names (the picker, the \"move to\" lists) ask with\n`progress=false`: nothing is valued, `current`, `left`, `progress` and\n`months_left` come back null and `reached` and `past_deadline` false.",
         "operationId": "list_wallets_api_wallets_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "progress",
+            "required": false,
+            "schema": {
+              "default": true,
+              "title": "Progress",
+              "type": "boolean"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -6109,6 +6128,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "List Wallets",

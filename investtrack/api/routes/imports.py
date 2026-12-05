@@ -72,6 +72,7 @@ def statement_result(
         new=count("NEW"),
         duplicates=count("DUPLICATE"),
         rejected=count("REJECTED"),
+        conflicts=count("CONFLICT"),
         skipped=len(skipped),
         rows=[out(p) for p in plan],
         skipped_rows=[

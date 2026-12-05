@@ -342,3 +342,24 @@ test('tells that tax covers every wallet', async () => {
   await screen.findByText('Imposto de Renda')
   expect(screen.queryByText('O imposto considera todas as carteiras.')).not.toBeInTheDocument()
 })
+
+test('asks for operations and fixed income of every wallet, whichever is selected', async () => {
+  const api = routes({
+    'GET /wallets': { body: [] },
+    'GET /operations': { body: [] },
+    'GET /fixed-income': { body: [] },
+    [`GET /tax/${THIS_YEAR}/declaration`]: { status: 422, body: { detail: { code: 'YEAR_NOT_STARTED', message: 'x' } } },
+  })
+  renderWithApp(<TaxPage />, { wallet: 3 })
+  // The annual tab looks the investments up too.
+  await userEvent.click(await screen.findByRole('tab', { name: 'Declaração anual' }))
+  const calls = (path: string) => api.requests.filter((r) => new URL(r.url).pathname === path)
+  await vi.waitFor(() => expect(calls(`/api/tax/${THIS_YEAR}/declaration`).length).toBeGreaterThan(0))
+  await vi.waitFor(() => {
+    expect(calls('/api/operations').length).toBeGreaterThan(0)
+    expect(calls('/api/fixed-income').length).toBeGreaterThan(1) // the page's and the tab's
+  })
+  for (const r of [...calls('/api/operations'), ...calls('/api/fixed-income')]) {
+    expect(new URL(r.url).searchParams.has('wallet')).toBe(false)
+  }
+})

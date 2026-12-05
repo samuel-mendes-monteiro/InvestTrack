@@ -12,7 +12,10 @@ import { barPercent, deadlineText } from './progress'
  */
 export function GoalProgress({ wallet }: { wallet: Wallet }) {
   const { brl } = usePrivateFormat()
-  if (wallet.goal_amount == null) return <span className="muted goal-line">sem meta</span>
+  if (wallet.goal_amount == null) {
+    // No goal to measure against: just what it is worth, when known.
+    return <span className="muted goal-line">{wallet.current == null ? 'sem meta' : `${brl(wallet.current)} · sem meta`}</span>
+  }
 
   const deadline = deadlineText(wallet)
   return (
@@ -60,7 +63,7 @@ export function GoalCard({ wallet }: { wallet: Wallet }) {
           {hasGoal ? 'Editar meta' : 'Definir meta'}
         </button>
       </div>
-      {hasGoal && <GoalProgress wallet={wallet} />}
+      <GoalProgress wallet={wallet} />
       {editing && <ManageWalletsDialog initialId={wallet.id} onClose={() => setEditing(false)} />}
     </section>
   )

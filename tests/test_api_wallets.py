@@ -256,6 +256,35 @@ def test_wallet_progress_unknown_while_quote_missing(client):
     assert (other["reached"], other["past_deadline"]) == (None, None)
 
 
+def test_wallet_names_without_progress():
+    """progress=false lists the wallets without valuing them: no quote is asked for."""
+
+    asked: list[str] = []
+
+    class CountingPrices(StaticPriceProvider):
+        def get_quote(self, ticker):
+            asked.append(ticker)
+            return super().get_quote(ticker)
+
+    with api_client(price_provider=CountingPrices({"PETR4": Decimal("41")})) as c:
+        fix_today(c, date(2026, 12, 5))
+        wallet = new_wallet(c, goal_amount="1000", goal_month="2027-12-01")
+        c.post("/operations", json=op(qty="20", day="2026-01-05", wallet_id=wallet))
+        asked.clear()
+        [w] = c.get("/wallets", params={"progress": "false"}).json()
+        assert asked == []
+        c.get("/wallets")  # the full list does value it
+        assert asked
+    assert (w["id"], w["name"], w["goal_amount"], w["goal_month"]) == (
+        wallet,
+        "Viagem",
+        "1000.00",
+        "2027-12-01",
+    )
+    assert (w["current"], w["left"], w["progress"], w["months_left"]) == (None,) * 4
+    assert (w["reached"], w["past_deadline"]) == (False, False)
+
+
 # --- writing and moving ---------------------------------------------------------
 
 
@@ -333,7 +362,7 @@ def test_import_conflict_row(client):
     )
     preview = client.post("/imports/b3/preview", content=file, headers=XLSX).json()
     assert [r["status"] for r in preview["rows"]] == ["CONFLICT", "NEW"]
-    assert preview["new"] == 1
+    assert (preview["new"], preview["conflicts"]) == (1, 1)
 
     done = client.post("/imports/b3", params={"wallet": wallet}, content=file, headers=XLSX)
     assert [r["status"] for r in done.json()["rows"]] == ["CONFLICT", "IMPORTED"]

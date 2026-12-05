@@ -38,6 +38,11 @@ test('creates a wallet with a goal', async () => {
   expect((await api.sent('POST /wallets'))[0]).toEqual({ name: 'Casa', goal_amount: '250000.50', goal_month: '2030-12-01' })
 })
 
+test('the name stops at the API limit of 40 characters', async () => {
+  open([])
+  expect(await screen.findByLabelText('Nome')).toHaveAttribute('maxLength', '40')
+})
+
 test('creates a wallet without goal', async () => {
   const api = open([])
   await userEvent.type(await screen.findByLabelText('Nome'), 'Casa')
@@ -83,7 +88,7 @@ test('deleting asks first and says where the operations go', async () => {
   const api = open()
   await userEvent.click(await screen.findByRole('button', { name: 'Apagar Aposentadoria' }))
   const confirm = screen.getByRole('dialog', { name: 'Apagar carteira' })
-  expect(confirm).toHaveTextContent('As operações desta carteira vão para a Geral.')
+  expect(confirm).toHaveTextContent('Tudo desta carteira (operações, renda fixa e proventos) vai para a Geral.')
   await userEvent.click(within(confirm).getByRole('button', { name: 'Apagar' }))
   await waitFor(() => expect(api.requests.some((r) => r.method === 'DELETE')).toBe(true))
 })

@@ -55,7 +55,7 @@ const qty = (value: string | null | undefined) => quantity(value ?? '0')
 const day = (value: string | null | undefined) => (value ? brDate(value) : '?')
 
 // Wallet names for the messages below. The error translation runs outside
-// React, so useWallets() leaves the names it fetched here.
+// React, so useWalletNames() leaves the names it fetched here.
 let walletNames = new Map<number, string>()
 
 export function rememberWallets(wallets: { id: number; name: string }[]): void {

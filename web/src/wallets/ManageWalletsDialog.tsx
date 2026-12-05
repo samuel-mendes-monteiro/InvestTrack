@@ -73,7 +73,7 @@ export function ManageWalletsDialog({ initialId, onClose }: { initialId?: number
   async function askDelete(w: Wallet) {
     const yes = await confirm({
       title: 'Apagar carteira',
-      message: 'As operações desta carteira vão para a Geral.',
+      message: 'Tudo desta carteira (operações, renda fixa e proventos) vai para a Geral.',
     })
     if (!yes) return
     try {
@@ -120,7 +120,7 @@ export function ManageWalletsDialog({ initialId, onClose }: { initialId?: number
           <h3>{editing === null ? 'Nova carteira' : 'Editar carteira'}</h3>
           <label>
             Nome
-            <input value={shown.name} onChange={set('name')} placeholder="Aposentadoria" maxLength={60} />
+            <input value={shown.name} onChange={set('name')} placeholder="Aposentadoria" maxLength={40} />
           </label>
           <div className="grid2">
             <label>

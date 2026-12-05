@@ -32,7 +32,7 @@ export function DeclarationTab({ year, onEditOpening }: { year: number; onEditOp
   const settings = useTaxSettings()
   // Every investment, by id: MISSING_CNPJ also names those redeemed within the
   // year, which have no Bens e Direitos item to take the name from.
-  const allFixedIncome = useFixedIncome()
+  const allFixedIncome = useFixedIncome({ all: true }) // every wallet's, like the tax
   const [editing, setEditing] = useState<CnpjTarget | null>(null)
   const data = declaration.data
 

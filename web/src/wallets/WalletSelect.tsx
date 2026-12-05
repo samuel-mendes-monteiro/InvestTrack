@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import { useWallets } from '../api/queries'
+import { useWalletNames } from '../api/queries'
 import { selectWallet, useSelectedWallet } from './selection'
 
 const MANAGE = 'manage'
@@ -7,7 +7,7 @@ const MANAGE = 'manage'
 /** The top bar's wallet picker: Geral, each wallet, and the way into managing them. */
 export function WalletSelect({ onManage }: { onManage: () => void }) {
   const selected = useSelectedWallet()
-  const wallets = useWallets()
+  const wallets = useWalletNames()
 
   // A saved id that is gone (deleted elsewhere, or another account's on this
   // browser) would ask the API for a wallet that isn't there: back to Geral.

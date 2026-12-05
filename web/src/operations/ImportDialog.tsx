@@ -104,7 +104,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
               </div>
             )}
 
-            {conflicts.length > 0 && (
+            {result.conflicts > 0 && (
               <section className="stack">
                 <p className="alert warning">Parte desta operação já está lançada; confira à mão.</p>
                 <div className="table-wrap scroll-y">

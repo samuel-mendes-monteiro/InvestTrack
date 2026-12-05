@@ -26,11 +26,26 @@ const scope = (wallet: number | null) => (wallet === null ? {} : { wallet })
 export type Wallet = Schemas['WalletOut']
 export type WalletInput = Schemas['WalletIn']
 
+/**
+ * The wallets with their goal's progress. Valuing them replays each one's
+ * history, so only the screens that show the progress ask for it.
+ */
 export function useWallets() {
   return useQuery({
     queryKey: keys.wallets,
+    queryFn: () => call(api.GET('/api/wallets')),
+    // A value is unknown (null) while a quote or the CDI loads: ask again
+    // until every wallet has one, like the portfolio does while syncing.
+    refetchInterval: (query) => (query.state.data?.some((w) => w.current == null) ? 5000 : false),
+  })
+}
+
+/** Just the wallets' names and goals, nothing valued: the picker, the forms and "Mover para…". */
+export function useWalletNames() {
+  return useQuery({
+    queryKey: [...keys.wallets, 'names'],
     queryFn: async () => {
-      const wallets = await call(api.GET('/api/wallets'))
+      const wallets = await call(api.GET('/api/wallets', { params: { query: { progress: false } } }))
       rememberWallets(wallets)
       return wallets
     },
@@ -54,10 +69,18 @@ export function usePortfolio() {
   })
 }
 
-export function useOperations() {
-  const wallet = useSelectedWallet()
+type Scope = {
+  /** Every wallet's rows, whatever is selected: for tax, which ignores wallets. */
+  all?: boolean
+}
+
+export function useOperations({ all = false }: Scope = {}) {
+  const selected = useSelectedWallet()
+  const wallet = all ? null : selected
   return useQuery({
-    queryKey: [...keys.operations, wallet],
+    // 'all' is its own cache: Geral's key holds the same rows, but this one
+    // never follows the selection.
+    queryKey: all ? [...keys.operations, 'all'] : [...keys.operations, wallet],
     queryFn: () => call(api.GET('/api/operations', { params: { query: scope(wallet) } })),
   })
 }
@@ -188,10 +211,11 @@ export function usePriceOn(ticker: string, day: string) {
   })
 }
 
-export function useFixedIncome() {
-  const wallet = useSelectedWallet()
+export function useFixedIncome({ all = false }: Scope = {}) {
+  const selected = useSelectedWallet()
+  const wallet = all ? null : selected
   return useQuery({
-    queryKey: ['fixed-income', wallet],
+    queryKey: all ? ['fixed-income', 'all'] : ['fixed-income', wallet],
     queryFn: () => call(api.GET('/api/fixed-income', { params: { query: scope(wallet) } })),
     // The API syncs the CDI in the background; until it lands, values are
     // unknown (as_of null). Ask again every few seconds instead of telling the
