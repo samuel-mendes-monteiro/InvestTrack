@@ -92,6 +92,11 @@ _GROUP = {
 }
 
 
+def tax_group(cls: TaxClass) -> TaxGroup | None:
+    """The loss group of a tax class; None when it is taxed at source."""
+    return _GROUP.get(cls)
+
+
 @dataclass(frozen=True)
 class OpeningBalance:
     start: date  # first day of a month

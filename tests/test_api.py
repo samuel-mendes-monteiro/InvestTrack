@@ -10,7 +10,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from investtrack.api import create_app
-from investtrack.api.deps import SESSION_COOKIE
+from investtrack.api.deps import SESSION_COOKIE, get_today
 from investtrack.core.income import IncomeEvent, IncomeType
 from investtrack.core.portfolio import StockEvent, StockEventType
 from investtrack.core.tax import OpeningBalance, TaxClass
@@ -1528,3 +1528,232 @@ def test_no_file_outside_the_build_is_served(web_client, path):
 
 def test_without_a_build_only_the_api_answers(client):
     assert client.get("http://testserver/").status_code == 404
+
+
+# --- /tax --------------------------------------------------------------------
+
+
+def sell_for_gain(
+    c, ticker="PETR4", month="2026-01", buy_price="30", sell_price="50", qty="1000", **extra
+):
+    """Buy on the 2nd and sell on the 10th: a R$ 20,000 gain by default."""
+    buy = c.post(
+        "/operations",
+        json=op(
+            qty=qty,
+            price=buy_price,
+            ticker=ticker,
+            day=f"{month}-02",
+            asset_type="FII" if ticker.endswith("11") else "STOCK",
+            **extra,
+        ),
+    )
+    sale = c.post(
+        "/operations",
+        json=op("SELL", qty=qty, price=sell_price, ticker=ticker, day=f"{month}-10"),
+    )
+    assert buy.status_code == 201 and sale.status_code == 201
+    return sale.json()["id"]
+
+
+def fix_today(c, day: date):
+    c.app.dependency_overrides[get_today] = lambda: day
+
+
+def months_by_start(c, year=2026):
+    return {m["month"]: m for m in c.get(f"/tax/{year}").json()["months"]}
+
+
+def test_tax_needs_login():
+    with api_client() as c:
+        c.cookies.clear()
+        assert c.get("/tax/2026").status_code == 401
+        assert c.get("/tax/settings").status_code == 401
+        assert c.put("/tax/darf/2026/1", json={"paid_on": "2026-02-20"}).status_code == 401
+
+
+def test_tax_year_without_sales_is_empty(client):
+    r = client.get("/tax/2026")
+    assert r.status_code == 200
+    assert r.json() == {
+        "year": 2026,
+        "months": [],
+        "comum_loss_end": "0.00",
+        "fii_loss_end": "0.00",
+        "start_month": None,
+    }
+
+
+def test_tax_year_months_and_status(client):
+    fix_today(client, date(2026, 3, 15))
+    sell_for_gain(client, month="2026-01")  # R$ 3,000 tax, due 2026-02-27
+    # FII gain of R$ 20: R$ 4 of tax, under R$ 10, carried to March.
+    sell_for_gain(
+        client, ticker="HGLG11", month="2026-02", buy_price="100", sell_price="100.2", qty="100"
+    )
+    sell_for_gain(client, month="2026-03")  # still within its due date
+    body = client.get("/tax/2026").json()
+    assert body["start_month"] == "2026-01-01"
+    jan, feb, mar = body["months"]
+    assert (jan["month"], jan["status"], jan["due_date"]) == ("2026-01-01", "OVERDUE", "2026-02-27")
+    assert (jan["stock_sales"], jan["comum_result"], jan["comum_tax"]) == (
+        "50000.00",
+        "20000.00",
+        "3000.00",
+    )
+    assert (jan["irrf"], jan["darf"], jan["carried_out"]) == ("2.50", "2997.50", "0.00")
+    assert (feb["status"], feb["fii_result"], feb["fii_tax"]) == ("CARRIED", "20.00", "4.00")
+    assert (feb["darf"], feb["carried_out"]) == ("0.00", "4.00")
+    assert (mar["status"], mar["darf"]) == ("DUE", "3001.50")  # R$ 4 carried in
+    assert all(m["paid_on"] is None and m["paid_amount"] is None for m in body["months"])
+
+
+def test_months_are_limited_to_the_requested_year(client):
+    fix_today(client, date(2026, 1, 31))
+    sell_for_gain(client, month="2025-12")
+    sell_for_gain(client, month="2026-01")
+    assert [m["month"] for m in client.get("/tax/2025").json()["months"]] == ["2025-12-01"]
+    assert [m["month"] for m in client.get("/tax/2026").json()["months"]] == ["2026-01-01"]
+
+
+def test_mark_paid_then_edit_trade_shows_paid_amount_differs(client):
+    fix_today(client, date(2026, 2, 1))
+    sale_id = sell_for_gain(client)
+    r = client.put("/tax/darf/2026/1", json={"paid_on": "2026-02-20"})
+    assert r.status_code == 200
+    jan = months_by_start(client)["2026-01-01"]
+    assert (jan["status"], jan["paid_on"], jan["paid_amount"]) == ("PAID", "2026-02-20", "2997.50")
+    assert jan["warnings"] == ["SALES_WITHOUT_FEES"]
+
+    # Selling for less afterwards: the DARF is now smaller than what was paid.
+    edit = client.put(
+        f"/operations/{sale_id}", json=op("SELL", qty="1000", price="45", day="2026-01-10")
+    )
+    assert edit.status_code == 200
+    jan = months_by_start(client)["2026-01-01"]
+    assert jan["status"] == "PAID"
+    assert jan["darf"] == "2247.75"
+    assert jan["paid_amount"] == "2997.50"
+    assert jan["warnings"] == ["SALES_WITHOUT_FEES", "PAID_AMOUNT_DIFFERS"]
+
+    assert client.delete("/tax/darf/2026/1").status_code == 204
+    jan = months_by_start(client)["2026-01-01"]
+    assert (jan["status"], jan["paid_on"]) == ("DUE", None)
+    assert jan["warnings"] == ["SALES_WITHOUT_FEES"]
+
+
+def test_cannot_mark_paid_a_month_with_nothing_to_pay(client):
+    fix_today(client, date(2026, 3, 1))
+    sell_for_gain(
+        client, ticker="HGLG11", month="2026-02", buy_price="100", sell_price="100.2", qty="100"
+    )
+    r = client.put("/tax/darf/2026/2", json={"paid_on": "2026-03-10"})
+    assert (r.status_code, r.json()["detail"]["code"]) == (422, "NOTHING_TO_PAY")
+    r = client.put("/tax/darf/2026/6", json={"paid_on": "2026-07-10"})
+    assert (r.status_code, r.json()["detail"]["code"]) == (404, "MONTH_NOT_CALCULATED")
+    assert client.put("/tax/darf/2026/13", json={"paid_on": "2026-07-10"}).status_code == 422
+
+
+def test_tax_detail_lists_sales_with_group(client):
+    fix_today(client, date(2026, 2, 1))
+    sell_for_gain(client)
+    sell_for_gain(client, ticker="HGLG11", buy_price="100", sell_price="110")
+    r = client.get("/tax/2026/1")
+    assert r.status_code == 200
+    body = r.json()
+    assert body["status"] == "DUE"
+    sales = {s["ticker"]: s for s in body["sales"]}
+    assert sales["PETR4"] == {
+        "ticker": "PETR4",
+        "tax_class": "STOCK",
+        "date": "2026-01-10",
+        "quantity": "1000",
+        "sale_value": "50000.00",
+        "cost": "30000.00",
+        "fees": "0.00",
+        "result": "20000.00",
+        "group": "COMUM",
+    }
+    assert (sales["HGLG11"]["tax_class"], sales["HGLG11"]["group"]) == ("FII", "FII")
+    assert body["comum"] == {
+        "result": "20000.00",
+        "loss_before": "0.00",
+        "loss_used": "0.00",
+        "loss_after": "0.00",
+        "tax": "3000.00",
+    }
+    assert body["fii"]["result"] == "10000.00"
+    assert body["stock_exempt"] is False
+    assert {"irrf_used", "irrf_carry", "carried_in"} <= body.keys()
+
+
+def test_tax_detail_outside_calculated_months_is_404(client):
+    fix_today(client, date(2026, 3, 1))
+    sell_for_gain(client)
+    for url in ("/tax/2025/12", "/tax/2026/6", "/tax/2026/1"):
+        expected = 200 if url.endswith("/1") else 404
+        r = client.get(url)
+        assert r.status_code == expected, url
+        if expected == 404:
+            assert r.json()["detail"]["code"] == "MONTH_NOT_CALCULATED"
+    assert client.get("/tax/2026/13").status_code == 422
+
+
+def test_settings_round_trip_and_validation(client):
+    r = client.get("/tax/settings")
+    assert r.json() == {"start_month": None, "comum_loss": "0.00", "fii_loss": "0.00"}
+    body = {"start_month": "2026-02-01", "comum_loss": "100.50", "fii_loss": "7"}
+    r = client.put("/tax/settings", json=body)
+    assert r.status_code == 200
+    expected = {"start_month": "2026-02-01", "comum_loss": "100.50", "fii_loss": "7.00"}
+    assert r.json() == expected
+    assert client.get("/tax/settings").json() == expected
+    # The opening loss shows in the year.
+    fix_today(client, date(2026, 3, 1))
+    year = client.get("/tax/2026").json()
+    assert year["comum_loss_end"] == "100.50"
+    assert [m["month"] for m in year["months"]] == ["2026-02-01", "2026-03-01"]
+
+    for bad in (
+        {**body, "start_month": "2026-02-15"},
+        {**body, "comum_loss": "-1"},
+        {**body, "fii_loss": "-0.01"},
+    ):
+        r = client.put("/tax/settings", json=bad)
+        assert (r.status_code, r.json()["detail"]["code"]) == (422, "INVALID_TAX_SETTINGS")
+    assert client.get("/tax/settings").json() == expected
+
+
+def test_tax_class_correction_changes_the_tax(client):
+    fix_today(client, date(2026, 2, 1))
+    sell_for_gain(client)
+    assert months_by_start(client)["2026-01-01"]["darf"] == "2997.50"
+
+    r = client.put("/tax/classes/petr4", json={"tax_class": "FII"})
+    assert r.status_code == 200
+    assert r.json() == {"ticker": "PETR4", "tax_class": "FII"}
+    jan = months_by_start(client)["2026-01-01"]
+    assert (jan["fii_tax"], jan["comum_tax"], jan["darf"]) == ("4000.00", "0.00", "3997.50")
+
+    # Fixed-income ETFs are taxed by the fund: out of the calculation, with a warning.
+    client.put("/tax/classes/PETR4", json={"tax_class": "FIXED_INCOME_ETF"})
+    jan = months_by_start(client)["2026-01-01"]
+    assert (jan["status"], jan["darf"]) == ("NO_TAX", "0.00")
+    assert "EXCLUDED_ASSETS" in jan["warnings"]
+
+    # Back to its type: the correction is gone.
+    client.put("/tax/classes/PETR4", json={"tax_class": "STOCK"})
+    assert months_by_start(client)["2026-01-01"]["darf"] == "2997.50"
+
+
+def test_tax_class_of_a_ticker_never_traded_is_404(client):
+    r = client.put("/tax/classes/VALE3", json={"tax_class": "ETF"})
+    assert (r.status_code, r.json()["detail"]["code"]) == (404, "TICKER_NOT_TRADED")
+
+
+def test_warnings_for_same_day_trades_and_sales_without_fees(client):
+    fix_today(client, date(2026, 2, 1))
+    client.post("/operations", json=op(qty="100", price="30", day="2026-01-10"))
+    client.post("/operations", json=op("SELL", qty="100", price="31", day="2026-01-10"))
+    jan = months_by_start(client)["2026-01-01"]
+    assert set(jan["warnings"]) == {"SAME_DAY_TRADES", "SALES_WITHOUT_FEES"}

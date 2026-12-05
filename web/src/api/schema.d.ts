@@ -551,6 +551,96 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/tax/classes/{ticker}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Put Tax Class
+         * @description Correct how a ticker is taxed, e.g. an ETF that is really fixed income.
+         */
+        put: operations["put_tax_class_api_tax_classes__ticker__put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tax/darf/{year}/{month}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Mark Darf Paid */
+        put: operations["mark_darf_paid_api_tax_darf__year___month__put"];
+        post?: never;
+        /** Unmark Darf Paid */
+        delete: operations["unmark_darf_paid_api_tax_darf__year___month__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tax/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Tax Settings */
+        get: operations["get_tax_settings_api_tax_settings_get"];
+        /** Put Tax Settings */
+        put: operations["put_tax_settings_api_tax_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tax/{year}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tax Year */
+        get: operations["tax_year_api_tax__year__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/tax/{year}/{month}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Tax Month Detail */
+        get: operations["tax_month_detail_api_tax__year___month__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -583,6 +673,14 @@ export interface components {
             email: string;
             /** Password */
             password: string;
+        };
+        /** DarfPaymentIn */
+        DarfPaymentIn: {
+            /**
+             * Paid On
+             * Format: date
+             */
+            paid_on: string;
         };
         /** DataExport */
         DataExport: {
@@ -1362,6 +1460,233 @@ export interface components {
          * @enum {string}
          */
         StockEventType: "SPLIT" | "REVERSE_SPLIT" | "BONUS";
+        /**
+         * TaxClass
+         * @enum {string}
+         */
+        TaxClass: "STOCK" | "ETF" | "BDR" | "FII" | "FIXED_INCOME_ETF";
+        /** TaxClassIn */
+        TaxClassIn: {
+            tax_class: components["schemas"]["TaxClass"];
+        };
+        /** TaxClassOut */
+        TaxClassOut: {
+            tax_class: components["schemas"]["TaxClass"];
+            /** Ticker */
+            ticker: string;
+        };
+        /**
+         * TaxGroup
+         * @enum {string}
+         */
+        TaxGroup: "COMUM" | "FII";
+        /** TaxGroupOut */
+        TaxGroupOut: {
+            /** Loss After */
+            loss_after: string;
+            /** Loss Before */
+            loss_before: string;
+            /** Loss Used */
+            loss_used: string;
+            /** Result */
+            result: string;
+            /** Tax */
+            tax: string;
+        };
+        /** TaxMonthDetailOut */
+        TaxMonthDetailOut: {
+            /**
+             * Carried In
+             * @description DARF under R$ 10,00 from earlier months
+             */
+            carried_in: string;
+            /**
+             * Carried Out
+             * @description DARF under R$ 10,00 passed to the next month
+             */
+            carried_out: string;
+            comum: components["schemas"]["TaxGroupOut"];
+            /** Comum Result */
+            comum_result: string;
+            /** Comum Tax */
+            comum_tax: string;
+            /**
+             * Darf
+             * @description To pay, 0 when under R$ 10,00
+             */
+            darf: string;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            fii: components["schemas"]["TaxGroupOut"];
+            /** Fii Result */
+            fii_result: string;
+            /** Fii Tax */
+            fii_tax: string;
+            /**
+             * Irrf
+             * @description Estimated IRRF of the month
+             */
+            irrf: string;
+            /**
+             * Irrf Carry
+             * @description IRRF left for later months of the same year
+             */
+            irrf_carry: string;
+            /** Irrf Used */
+            irrf_used: string;
+            /**
+             * Month
+             * Format: date
+             * @description First day of the month the sales were made in
+             */
+            month: string;
+            /** Paid Amount */
+            paid_amount: string | null;
+            /** Paid On */
+            paid_on: string | null;
+            /** Sales */
+            sales: components["schemas"]["TaxSaleOut"][];
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "NO_TAX" | "CARRIED" | "PAID" | "OVERDUE" | "DUE";
+            /** Stock Exempt */
+            stock_exempt: boolean;
+            /**
+             * Stock Sales
+             * @description Value of stock sales, for the R$ 20,000 exemption
+             */
+            stock_sales: string;
+            /** Warnings */
+            warnings: ("SAME_DAY_TRADES" | "SALES_WITHOUT_FEES" | "PAID_AMOUNT_DIFFERS" | "EXCLUDED_ASSETS")[];
+        };
+        /** TaxMonthOut */
+        TaxMonthOut: {
+            /**
+             * Carried Out
+             * @description DARF under R$ 10,00 passed to the next month
+             */
+            carried_out: string;
+            /** Comum Result */
+            comum_result: string;
+            /** Comum Tax */
+            comum_tax: string;
+            /**
+             * Darf
+             * @description To pay, 0 when under R$ 10,00
+             */
+            darf: string;
+            /**
+             * Due Date
+             * Format: date
+             */
+            due_date: string;
+            /** Fii Result */
+            fii_result: string;
+            /** Fii Tax */
+            fii_tax: string;
+            /**
+             * Irrf
+             * @description Estimated IRRF of the month
+             */
+            irrf: string;
+            /**
+             * Month
+             * Format: date
+             * @description First day of the month the sales were made in
+             */
+            month: string;
+            /** Paid Amount */
+            paid_amount: string | null;
+            /** Paid On */
+            paid_on: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "NO_TAX" | "CARRIED" | "PAID" | "OVERDUE" | "DUE";
+            /**
+             * Stock Sales
+             * @description Value of stock sales, for the R$ 20,000 exemption
+             */
+            stock_sales: string;
+            /** Warnings */
+            warnings: ("SAME_DAY_TRADES" | "SALES_WITHOUT_FEES" | "PAID_AMOUNT_DIFFERS" | "EXCLUDED_ASSETS")[];
+        };
+        /** TaxSaleOut */
+        TaxSaleOut: {
+            /** Cost */
+            cost: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Fees */
+            fees: string;
+            /** @description None for assets taxed at source */
+            group: components["schemas"]["TaxGroup"] | null;
+            /** Quantity */
+            quantity: string;
+            /** Result */
+            result: string;
+            /** Sale Value */
+            sale_value: string;
+            tax_class: components["schemas"]["TaxClass"];
+            /** Ticker */
+            ticker: string;
+        };
+        /** TaxSettingsIO */
+        TaxSettingsIO: {
+            /**
+             * Comum Loss
+             * @description Loss to offset at the start, stocks/ETFs/BDRs
+             */
+            comum_loss: number | string;
+            /**
+             * Fii Loss
+             * @description Loss to offset at the start, FIIs
+             */
+            fii_loss: number | string;
+            /**
+             * Start Month
+             * Format: date
+             * @description First day of the month the calculation starts
+             */
+            start_month: string;
+        };
+        /** TaxSettingsOut */
+        TaxSettingsOut: {
+            /** Comum Loss */
+            comum_loss: string;
+            /** Fii Loss */
+            fii_loss: string;
+            /** Start Month */
+            start_month: string | null;
+        };
+        /** TaxYearOut */
+        TaxYearOut: {
+            /**
+             * Comum Loss End
+             * @description Accumulated Comum loss at the end of the year
+             */
+            comum_loss_end: string;
+            /** Fii Loss End */
+            fii_loss_end: string;
+            /** Months */
+            months: components["schemas"]["TaxMonthOut"][];
+            /**
+             * Start Month
+             * @description First month calculated, None without data
+             */
+            start_month: string | null;
+            /** Year */
+            year: number;
+        };
         /** UserOut */
         UserOut: {
             /**
@@ -2584,6 +2909,250 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    put_tax_class_api_tax_classes__ticker__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                ticker: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaxClassIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxClassOut"];
+                };
+            };
+            /** @description Ticker never traded */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    mark_darf_paid_api_tax_darf__year___month__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                year: number;
+                month: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DarfPaymentIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxMonthOut"];
+                };
+            };
+            /** @description Month not calculated */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Nothing to pay in that month */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    unmark_darf_paid_api_tax_darf__year___month__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                year: number;
+                month: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_tax_settings_api_tax_settings_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxSettingsOut"];
+                };
+            };
+        };
+    };
+    put_tax_settings_api_tax_settings_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TaxSettingsIO"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxSettingsOut"];
+                };
+            };
+            /** @description Invalid start month or loss */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    tax_year_api_tax__year__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                year: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxYearOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    tax_month_detail_api_tax__year___month__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                year: number;
+                month: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TaxMonthDetailOut"];
+                };
+            };
+            /** @description Month not calculated */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
             };
             /** @description Validation Error */
             422: {

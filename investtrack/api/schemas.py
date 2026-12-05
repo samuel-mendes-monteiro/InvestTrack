@@ -20,6 +20,7 @@ from pydantic import (
 from investtrack.core.fixed_income import Indexer, Product
 from investtrack.core.income import IncomeSource, IncomeType
 from investtrack.core.portfolio import AssetType, OpType, StockEventType
+from investtrack.core.tax import TaxClass, TaxGroup
 
 # For classes with a field named "date": inside them that name means the
 # field's default, not the type, once annotations are evaluated.
@@ -419,3 +420,89 @@ class DataExport(BaseModel):
     tax_settings: ExportTaxSettings | None
     darf_payments: list[ExportDarfPayment]
     asset_type_overrides: list[ExportAssetTypeOverride]
+
+
+TaxStatus = Literal["NO_TAX", "CARRIED", "PAID", "OVERDUE", "DUE"]
+TaxWarning = Literal[
+    "SAME_DAY_TRADES", "SALES_WITHOUT_FEES", "PAID_AMOUNT_DIFFERS", "EXCLUDED_ASSETS"
+]
+
+
+class TaxMonthOut(BaseModel):
+    month: date = Field(description="First day of the month the sales were made in")
+    stock_sales: Money = Field(description="Value of stock sales, for the R$ 20,000 exemption")
+    comum_result: Money
+    comum_tax: Money
+    fii_result: Money
+    fii_tax: Money
+    irrf: Money = Field(description="Estimated IRRF of the month")
+    darf: Money = Field(description="To pay, 0 when under R$ 10,00")
+    carried_out: Money = Field(description="DARF under R$ 10,00 passed to the next month")
+    due_date: date
+    status: TaxStatus
+    paid_on: date | None
+    paid_amount: Money | None
+    warnings: list[TaxWarning]
+
+
+class TaxYearOut(BaseModel):
+    year: int
+    months: list[TaxMonthOut]
+    comum_loss_end: Money = Field(description="Accumulated Comum loss at the end of the year")
+    fii_loss_end: Money
+    start_month: date | None = Field(description="First month calculated, None without data")
+
+
+class TaxSaleOut(BaseModel):
+    ticker: str
+    tax_class: TaxClass
+    date: Day
+    quantity: Decimal
+    sale_value: Money
+    cost: Money
+    fees: Money
+    result: Money
+    group: TaxGroup | None = Field(description="None for assets taxed at source")
+
+
+class TaxGroupOut(BaseModel):
+    result: Money
+    loss_before: Money
+    loss_used: Money
+    loss_after: Money
+    tax: Money
+
+
+class TaxMonthDetailOut(TaxMonthOut):
+    sales: list[TaxSaleOut]
+    comum: TaxGroupOut
+    fii: TaxGroupOut
+    irrf_used: Money
+    irrf_carry: Money = Field(description="IRRF left for later months of the same year")
+    carried_in: Money = Field(description="DARF under R$ 10,00 from earlier months")
+    stock_exempt: bool
+
+
+class TaxSettingsIO(BaseModel):
+    start_month: Day = Field(description="First day of the month the calculation starts")
+    comum_loss: Decimal = Field(description="Loss to offset at the start, stocks/ETFs/BDRs")
+    fii_loss: Decimal = Field(description="Loss to offset at the start, FIIs")
+
+
+class TaxSettingsOut(BaseModel):
+    start_month: Day | None
+    comum_loss: Money
+    fii_loss: Money
+
+
+class DarfPaymentIn(BaseModel):
+    paid_on: PastDate
+
+
+class TaxClassIn(BaseModel):
+    tax_class: TaxClass
+
+
+class TaxClassOut(BaseModel):
+    ticker: str
+    tax_class: TaxClass

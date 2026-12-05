@@ -73,6 +73,20 @@
         "title": "Credentials",
         "type": "object"
       },
+      "DarfPaymentIn": {
+        "properties": {
+          "paid_on": {
+            "format": "date",
+            "title": "Paid On",
+            "type": "string"
+          }
+        },
+        "required": [
+          "paid_on"
+        ],
+        "title": "DarfPaymentIn",
+        "type": "object"
+      },
       "DataExport": {
         "properties": {
           "account": {
@@ -1963,6 +1977,535 @@
         "title": "StockEventType",
         "type": "string"
       },
+      "TaxClass": {
+        "enum": [
+          "STOCK",
+          "ETF",
+          "BDR",
+          "FII",
+          "FIXED_INCOME_ETF"
+        ],
+        "title": "TaxClass",
+        "type": "string"
+      },
+      "TaxClassIn": {
+        "properties": {
+          "tax_class": {
+            "$ref": "#/components/schemas/TaxClass"
+          }
+        },
+        "required": [
+          "tax_class"
+        ],
+        "title": "TaxClassIn",
+        "type": "object"
+      },
+      "TaxClassOut": {
+        "properties": {
+          "tax_class": {
+            "$ref": "#/components/schemas/TaxClass"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker",
+          "tax_class"
+        ],
+        "title": "TaxClassOut",
+        "type": "object"
+      },
+      "TaxGroup": {
+        "enum": [
+          "COMUM",
+          "FII"
+        ],
+        "title": "TaxGroup",
+        "type": "string"
+      },
+      "TaxGroupOut": {
+        "properties": {
+          "loss_after": {
+            "title": "Loss After",
+            "type": "string"
+          },
+          "loss_before": {
+            "title": "Loss Before",
+            "type": "string"
+          },
+          "loss_used": {
+            "title": "Loss Used",
+            "type": "string"
+          },
+          "result": {
+            "title": "Result",
+            "type": "string"
+          },
+          "tax": {
+            "title": "Tax",
+            "type": "string"
+          }
+        },
+        "required": [
+          "result",
+          "loss_before",
+          "loss_used",
+          "loss_after",
+          "tax"
+        ],
+        "title": "TaxGroupOut",
+        "type": "object"
+      },
+      "TaxMonthDetailOut": {
+        "properties": {
+          "carried_in": {
+            "description": "DARF under R$ 10,00 from earlier months",
+            "title": "Carried In",
+            "type": "string"
+          },
+          "carried_out": {
+            "description": "DARF under R$ 10,00 passed to the next month",
+            "title": "Carried Out",
+            "type": "string"
+          },
+          "comum": {
+            "$ref": "#/components/schemas/TaxGroupOut"
+          },
+          "comum_result": {
+            "title": "Comum Result",
+            "type": "string"
+          },
+          "comum_tax": {
+            "title": "Comum Tax",
+            "type": "string"
+          },
+          "darf": {
+            "description": "To pay, 0 when under R$ 10,00",
+            "title": "Darf",
+            "type": "string"
+          },
+          "due_date": {
+            "format": "date",
+            "title": "Due Date",
+            "type": "string"
+          },
+          "fii": {
+            "$ref": "#/components/schemas/TaxGroupOut"
+          },
+          "fii_result": {
+            "title": "Fii Result",
+            "type": "string"
+          },
+          "fii_tax": {
+            "title": "Fii Tax",
+            "type": "string"
+          },
+          "irrf": {
+            "description": "Estimated IRRF of the month",
+            "title": "Irrf",
+            "type": "string"
+          },
+          "irrf_carry": {
+            "description": "IRRF left for later months of the same year",
+            "title": "Irrf Carry",
+            "type": "string"
+          },
+          "irrf_used": {
+            "title": "Irrf Used",
+            "type": "string"
+          },
+          "month": {
+            "description": "First day of the month the sales were made in",
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          },
+          "paid_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid Amount"
+          },
+          "paid_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid On"
+          },
+          "sales": {
+            "items": {
+              "$ref": "#/components/schemas/TaxSaleOut"
+            },
+            "title": "Sales",
+            "type": "array"
+          },
+          "status": {
+            "enum": [
+              "NO_TAX",
+              "CARRIED",
+              "PAID",
+              "OVERDUE",
+              "DUE"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "stock_exempt": {
+            "title": "Stock Exempt",
+            "type": "boolean"
+          },
+          "stock_sales": {
+            "description": "Value of stock sales, for the R$ 20,000 exemption",
+            "title": "Stock Sales",
+            "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "enum": [
+                "SAME_DAY_TRADES",
+                "SALES_WITHOUT_FEES",
+                "PAID_AMOUNT_DIFFERS",
+                "EXCLUDED_ASSETS"
+              ],
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "month",
+          "stock_sales",
+          "comum_result",
+          "comum_tax",
+          "fii_result",
+          "fii_tax",
+          "irrf",
+          "darf",
+          "carried_out",
+          "due_date",
+          "status",
+          "paid_on",
+          "paid_amount",
+          "warnings",
+          "sales",
+          "comum",
+          "fii",
+          "irrf_used",
+          "irrf_carry",
+          "carried_in",
+          "stock_exempt"
+        ],
+        "title": "TaxMonthDetailOut",
+        "type": "object"
+      },
+      "TaxMonthOut": {
+        "properties": {
+          "carried_out": {
+            "description": "DARF under R$ 10,00 passed to the next month",
+            "title": "Carried Out",
+            "type": "string"
+          },
+          "comum_result": {
+            "title": "Comum Result",
+            "type": "string"
+          },
+          "comum_tax": {
+            "title": "Comum Tax",
+            "type": "string"
+          },
+          "darf": {
+            "description": "To pay, 0 when under R$ 10,00",
+            "title": "Darf",
+            "type": "string"
+          },
+          "due_date": {
+            "format": "date",
+            "title": "Due Date",
+            "type": "string"
+          },
+          "fii_result": {
+            "title": "Fii Result",
+            "type": "string"
+          },
+          "fii_tax": {
+            "title": "Fii Tax",
+            "type": "string"
+          },
+          "irrf": {
+            "description": "Estimated IRRF of the month",
+            "title": "Irrf",
+            "type": "string"
+          },
+          "month": {
+            "description": "First day of the month the sales were made in",
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          },
+          "paid_amount": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid Amount"
+          },
+          "paid_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid On"
+          },
+          "status": {
+            "enum": [
+              "NO_TAX",
+              "CARRIED",
+              "PAID",
+              "OVERDUE",
+              "DUE"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "stock_sales": {
+            "description": "Value of stock sales, for the R$ 20,000 exemption",
+            "title": "Stock Sales",
+            "type": "string"
+          },
+          "warnings": {
+            "items": {
+              "enum": [
+                "SAME_DAY_TRADES",
+                "SALES_WITHOUT_FEES",
+                "PAID_AMOUNT_DIFFERS",
+                "EXCLUDED_ASSETS"
+              ],
+              "type": "string"
+            },
+            "title": "Warnings",
+            "type": "array"
+          }
+        },
+        "required": [
+          "month",
+          "stock_sales",
+          "comum_result",
+          "comum_tax",
+          "fii_result",
+          "fii_tax",
+          "irrf",
+          "darf",
+          "carried_out",
+          "due_date",
+          "status",
+          "paid_on",
+          "paid_amount",
+          "warnings"
+        ],
+        "title": "TaxMonthOut",
+        "type": "object"
+      },
+      "TaxSaleOut": {
+        "properties": {
+          "cost": {
+            "title": "Cost",
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "fees": {
+            "title": "Fees",
+            "type": "string"
+          },
+          "group": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/TaxGroup"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None for assets taxed at source"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "string"
+          },
+          "result": {
+            "title": "Result",
+            "type": "string"
+          },
+          "sale_value": {
+            "title": "Sale Value",
+            "type": "string"
+          },
+          "tax_class": {
+            "$ref": "#/components/schemas/TaxClass"
+          },
+          "ticker": {
+            "title": "Ticker",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ticker",
+          "tax_class",
+          "date",
+          "quantity",
+          "sale_value",
+          "cost",
+          "fees",
+          "result",
+          "group"
+        ],
+        "title": "TaxSaleOut",
+        "type": "object"
+      },
+      "TaxSettingsIO": {
+        "properties": {
+          "comum_loss": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Loss to offset at the start, stocks/ETFs/BDRs",
+            "title": "Comum Loss"
+          },
+          "fii_loss": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Loss to offset at the start, FIIs",
+            "title": "Fii Loss"
+          },
+          "start_month": {
+            "description": "First day of the month the calculation starts",
+            "format": "date",
+            "title": "Start Month",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start_month",
+          "comum_loss",
+          "fii_loss"
+        ],
+        "title": "TaxSettingsIO",
+        "type": "object"
+      },
+      "TaxSettingsOut": {
+        "properties": {
+          "comum_loss": {
+            "title": "Comum Loss",
+            "type": "string"
+          },
+          "fii_loss": {
+            "title": "Fii Loss",
+            "type": "string"
+          },
+          "start_month": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Start Month"
+          }
+        },
+        "required": [
+          "start_month",
+          "comum_loss",
+          "fii_loss"
+        ],
+        "title": "TaxSettingsOut",
+        "type": "object"
+      },
+      "TaxYearOut": {
+        "properties": {
+          "comum_loss_end": {
+            "description": "Accumulated Comum loss at the end of the year",
+            "title": "Comum Loss End",
+            "type": "string"
+          },
+          "fii_loss_end": {
+            "title": "Fii Loss End",
+            "type": "string"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/TaxMonthOut"
+            },
+            "title": "Months",
+            "type": "array"
+          },
+          "start_month": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "First month calculated, None without data",
+            "title": "Start Month"
+          },
+          "year": {
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "year",
+          "months",
+          "comum_loss_end",
+          "fii_loss_end",
+          "start_month"
+        ],
+        "title": "TaxYearOut",
+        "type": "object"
+      },
       "UserOut": {
         "properties": {
           "created_at": {
@@ -3610,6 +4153,359 @@
         "summary": "Set Bonus Cost",
         "tags": [
           "operations"
+        ]
+      }
+    },
+    "/api/tax/classes/{ticker}": {
+      "put": {
+        "description": "Correct how a ticker is taxed, e.g. an ETF that is really fixed income.",
+        "operationId": "put_tax_class_api_tax_classes__ticker__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "ticker",
+            "required": true,
+            "schema": {
+              "title": "Ticker",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaxClassIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxClassOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Ticker never traded"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Tax Class",
+        "tags": [
+          "tax"
+        ]
+      }
+    },
+    "/api/tax/darf/{year}/{month}": {
+      "delete": {
+        "operationId": "unmark_darf_paid_api_tax_darf__year___month__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "maximum": 9999,
+              "minimum": 1900,
+              "title": "Year",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "maximum": 12,
+              "minimum": 1,
+              "title": "Month",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unmark Darf Paid",
+        "tags": [
+          "tax"
+        ]
+      },
+      "put": {
+        "operationId": "mark_darf_paid_api_tax_darf__year___month__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "maximum": 9999,
+              "minimum": 1900,
+              "title": "Year",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "maximum": 12,
+              "minimum": 1,
+              "title": "Month",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DarfPaymentIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxMonthOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Month not calculated"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Nothing to pay in that month"
+          }
+        },
+        "summary": "Mark Darf Paid",
+        "tags": [
+          "tax"
+        ]
+      }
+    },
+    "/api/tax/settings": {
+      "get": {
+        "operationId": "get_tax_settings_api_tax_settings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Tax Settings",
+        "tags": [
+          "tax"
+        ]
+      },
+      "put": {
+        "operationId": "put_tax_settings_api_tax_settings_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TaxSettingsIO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxSettingsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid start month or loss"
+          }
+        },
+        "summary": "Put Tax Settings",
+        "tags": [
+          "tax"
+        ]
+      }
+    },
+    "/api/tax/{year}": {
+      "get": {
+        "operationId": "tax_year_api_tax__year__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "maximum": 9999,
+              "minimum": 1900,
+              "title": "Year",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxYearOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Tax Year",
+        "tags": [
+          "tax"
+        ]
+      }
+    },
+    "/api/tax/{year}/{month}": {
+      "get": {
+        "operationId": "tax_month_detail_api_tax__year___month__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "year",
+            "required": true,
+            "schema": {
+              "maximum": 9999,
+              "minimum": 1900,
+              "title": "Year",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "maximum": 12,
+              "minimum": 1,
+              "title": "Month",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaxMonthDetailOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Month not calculated"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Tax Month Detail",
+        "tags": [
+          "tax"
         ]
       }
     }

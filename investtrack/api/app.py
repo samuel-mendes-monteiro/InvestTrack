@@ -22,6 +22,7 @@ from investtrack.api.routes import (
     operations,
     performance,
     portfolio,
+    tax,
 )
 from investtrack.api.web import serve_web
 from investtrack.auth import Auth
@@ -38,6 +39,7 @@ ROUTERS = [
     auth.router,
     operations.router,
     income.router,
+    tax.router,
     portfolio.router,
     fixed_income.router,
     imports.router,

@@ -6,6 +6,7 @@ the app fakes and every route still asks for them the same way.
 """
 
 from collections.abc import Iterator
+from datetime import date
 from typing import Annotated
 
 from fastapi import Depends, HTTPException, Request, status
@@ -43,6 +44,11 @@ def get_events(request: Request) -> EventSource:
 
 def get_market_data(request: Request) -> MarketDataSource:
     return request.app.state.market_data
+
+
+def get_today() -> date:
+    """Today, behind a dependency so tests can fix it."""
+    return date.today()
 
 
 def session_token(request: Request) -> str | None:
@@ -92,3 +98,4 @@ UserDep = Annotated[User, Depends(get_current_user)]
 MarketDep = Annotated[MarketDataSource, Depends(get_market_data)]
 PricesDep = Annotated[PriceProvider, Depends(get_price_provider)]
 EventsDep = Annotated[EventSource, Depends(get_events)]
+TodayDep = Annotated[date, Depends(get_today)]
