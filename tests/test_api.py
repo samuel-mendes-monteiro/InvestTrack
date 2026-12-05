@@ -6,6 +6,7 @@ from decimal import Decimal
 import pytest
 from argon2 import PasswordHasher
 from fastapi.testclient import TestClient
+from sqlalchemy import event as sa_event
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -2128,3 +2129,37 @@ def test_declaration_of_a_year_not_started_is_refused(client):
         r = client.get(f"/tax/{year}/declaration")
         assert (r.status_code, r.json()["detail"]["code"]) == (422, "YEAR_NOT_STARTED")
     assert client.get("/tax/2026/declaration").status_code == 200
+
+
+def declaration_queries(tickers: int) -> int:
+    """SQL statements of one opening of the declaration, CNPJs already looked up."""
+    engine = fresh_engine()
+    count = 0
+
+    def counted(*_):
+        nonlocal count
+        count += 1
+
+    def fetch(ticker, is_fund):
+        return PETROBRAS
+
+    try:
+        issuers = lambda e: StoredIssuers(e, fetch)  # noqa: E731
+        with api_client(engine=engine, issuers_for=issuers) as c:
+            fix_today(c, date(2027, 1, 15))
+            for i in range(tickers):
+                buy = op(ticker=f"TST{i}3", day="2025-06-01")
+                assert c.post("/operations", json=buy).status_code == 201
+            assert c.get("/tax/2026/declaration").status_code == 200  # looks the CNPJs up
+            sa_event.listen(engine, "before_cursor_execute", counted)
+            assert c.get("/tax/2026/declaration").status_code == 200
+            sa_event.remove(engine, "before_cursor_execute", counted)
+    finally:
+        engine.dispose()
+    return count
+
+
+def test_declaration_queries_do_not_grow_with_the_portfolio():
+    # Each statement is a round trip to the hosted database: one per asset
+    # would make a large portfolio's report slow to open.
+    assert declaration_queries(12) == declaration_queries(2)

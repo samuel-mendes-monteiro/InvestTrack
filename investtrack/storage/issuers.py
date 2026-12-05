@@ -40,6 +40,14 @@ class IssuerSource(Protocol):
 MAX_NAME = Asset.__table__.c.name.type.length
 
 
+def _assets(session: Session, tickers: Iterable[str]) -> dict[str, Asset]:
+    """The known assets among `tickers`, in their order, in one query: each
+    query is a round trip to the hosted database."""
+    wanted = list(dict.fromkeys(t.upper() for t in tickers))
+    found = {a.ticker: a for a in session.scalars(select(Asset).where(Asset.ticker.in_(wanted)))}
+    return {t: found[t] for t in wanted if t in found}
+
+
 def _fill(asset: Asset, issuer: Issuer) -> None:
     asset.cnpj = issuer.cnpj
     if not asset.name and issuer.name:
@@ -55,9 +63,9 @@ class StaticIssuers:
 
     def ensure(self, tickers: Iterable[str]) -> None:
         with Session(self._engine) as session:
-            for ticker in {t.upper() for t in tickers}:
-                asset = session.scalar(select(Asset).where(Asset.ticker == ticker))
-                if asset is not None and not asset.cnpj and ticker in self._issuers:
+            assets = _assets(session, tickers)
+            for ticker, asset in assets.items():
+                if not asset.cnpj and ticker in self._issuers:
                     _fill(asset, self._issuers[ticker])
             session.commit()
 
@@ -89,9 +97,9 @@ class StoredIssuers:
         today = self._today()
         started = self._monotonic()
         with Session(self._engine) as session:
-            for ticker in dict.fromkeys(t.upper() for t in tickers):  # in order, once each
-                asset = session.scalar(select(Asset).where(Asset.ticker == ticker))
-                if asset is None or asset.cnpj or asset.asset_type is AssetType.BDR:
+            assets = _assets(session, tickers)
+            for asset in assets.values():  # in the order given
+                if asset.cnpj or asset.asset_type is AssetType.BDR:
                     continue  # unknown, done, or not published by B3 (BDRs: typed by the user)
                 if asset.cnpj_checked_on is not None and asset.cnpj_checked_on >= today:
                     continue

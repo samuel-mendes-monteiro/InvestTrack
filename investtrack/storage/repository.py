@@ -659,14 +659,11 @@ def cnpjs(session: Session, user_id: int) -> dict[str, str | None]:
     Has every traded ticker, so the report can list the ones still missing.
     """
     overrides = cnpj_overrides(session, user_id)
-    return {
-        ticker: overrides.get(ticker) or _asset_cnpj(session, ticker)
-        for ticker in _operations_by_ticker(session, user_id)
-    }
-
-
-def _asset_cnpj(session: Session, ticker: str) -> str | None:
-    return session.scalar(select(Asset.cnpj).where(Asset.ticker == ticker))
+    traded = list(_operations_by_ticker(session, user_id))
+    # One query for every ticker: each is a round trip to the hosted database.
+    rows = session.execute(select(Asset.ticker, Asset.cnpj).where(Asset.ticker.in_(traded)))
+    found = {ticker: cnpj for ticker, cnpj in rows}
+    return {ticker: overrides.get(ticker) or found.get(ticker) for ticker in traded}
 
 
 def asset_names(session: Session, tickers: Iterable[str]) -> dict[str, str]:
