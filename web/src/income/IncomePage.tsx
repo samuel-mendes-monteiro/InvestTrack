@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useDeleteIncome, useIncomes, useMonthlyIncome, useOperations, type Income } from '../api/queries'
+import { useDeleteIncome, useMoveIncome, useIncomes, useMonthlyIncome, useOperations, type Income } from '../api/queries'
 import { useConfirm } from '../components/useConfirm'
 import { Metric } from '../components/Metric'
 import { brDate, divideDecimal, sumDecimals } from '../format'
@@ -14,6 +14,7 @@ export function IncomePage() {
   const incomes = useIncomes()
   const operations = useOperations()
   const remove = useDeleteIncome()
+  const move = useMoveIncome()
   const confirm = useConfirm()
   const [chosenYear, setChosenYear] = useState<number | null>(null)
   const [adding, setAdding] = useState(false)
@@ -51,6 +52,11 @@ export function IncomePage() {
 
   return (
     <div className="page">
+      {move.isError && (
+        <p className="alert error" role="alert">
+          Não foi possível mover: {move.error.message}
+        </p>
+      )}
       {remove.isError && (
         <p className="alert error" role="alert">
           Não foi possível apagar: {remove.error.message}
@@ -120,7 +126,7 @@ export function IncomePage() {
           {addButton}
         </div>
         {shown.length > 0 ? (
-          <IncomeTable label="Recebidos" items={shown} onDelete={confirmDelete} deleting={remove.isPending} />
+          <IncomeTable label="Recebidos" items={shown} onDelete={confirmDelete} onMove={(i, walletId) => move.mutate({ id: i.id!, walletId })} deleting={remove.isPending || move.isPending} />
         ) : (
           <p className="muted">Nada recebido nesse período.</p>
         )}

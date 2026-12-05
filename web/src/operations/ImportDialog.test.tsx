@@ -54,7 +54,7 @@ test('previews the file, then imports only when asked', async () => {
   )
   expect(screen.getByText(/Linha 6 ignorada: mercado não suportado/)).toBeInTheDocument()
   expect(screen.getByText(/As linhas recusadas venderiam mais/)).toBeInTheDocument()
-  expect(api.requests.map((r) => new URL(r.url).pathname)).toEqual(['/api/imports/b3/preview'])
+  expect(api.requests.map((r) => new URL(r.url).pathname).filter((p) => p !== '/api/wallets')).toEqual(['/api/imports/b3/preview'])
 
   await user.click(screen.getByRole('button', { name: 'Importar 2 operações' }))
 
@@ -70,7 +70,7 @@ test('the raw spreadsheet is the request body', async () => {
   await userEvent.upload(screen.getByLabelText('Extrato de Negociação (.xlsx)'), statement())
   await screen.findByRole('table')
 
-  const sent = api.requests[0]
+  const sent = api.requests.find((r) => r.url.includes('/imports/b3'))!
   expect(sent.headers.get('Content-Type')).toBe(XLSX)
   expect(new Uint8Array(await sent.arrayBuffer())).toEqual(new Uint8Array([0x50, 0x4b, 3, 4]))
 })
@@ -105,4 +105,21 @@ test('an empty operations page offers the import first', async () => {
   await userEvent.click(await screen.findByRole('button', { name: 'Importar extrato da B3' }))
   expect(screen.getByRole('dialog', { name: 'Importar extrato da B3' })).toBeInTheDocument()
   vi.restoreAllMocks()
+})
+
+test('lists conflict rows apart in the import preview', async () => {
+  fakeApi({
+    'GET /wallets': { body: [] },
+    'POST /imports/b3/preview': {
+      body: { ...PREVIEW, rows: [...PREVIEW.rows, { ...row, line: 7, status: 'CONFLICT', ticker: 'BBAS3' }] },
+    },
+  })
+  renderWithApp(<ImportDialog onClose={() => {}} />)
+  expect(screen.getByText('Carteira: Geral')).toBeInTheDocument()
+
+  await userEvent.upload(screen.getByLabelText('Extrato de Negociação (.xlsx)'), statement())
+  const conflicts = await screen.findByRole('table', { name: 'Linhas em conflito' })
+  expect(within(conflicts).getByRole('row', { name: /BBAS3/ })).toBeInTheDocument()
+  expect(screen.getByText('Parte desta operação já está lançada; confira à mão.')).toBeInTheDocument()
+  expect(within(screen.getByRole('table', { name: 'Linhas do extrato' })).queryByText('BBAS3')).not.toBeInTheDocument()
 })

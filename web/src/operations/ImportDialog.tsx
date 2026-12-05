@@ -6,6 +6,7 @@ import { Modal } from '../components/Modal'
 import { Metric } from '../components/Metric'
 import { brDate, brl, quantity } from '../format'
 import { IMPORT_STATUS, OP_TYPES, SKIP_REASONS } from '../labels'
+import { WalletLine } from '../wallets/WalletLine'
 
 /**
  * Import B3's trade statement in two steps: choosing the file asks the API
@@ -24,11 +25,14 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
   }
 
   const result = save.data ?? preview.data // after importing, rows say IMPORTED
+  const conflicts = result?.rows.filter((r) => r.status === 'CONFLICT') ?? []
+  const regular = result?.rows.filter((r) => r.status !== 'CONFLICT') ?? []
   const imported = save.data?.rows.filter((r) => r.status === 'IMPORTED').length
 
   return (
     <Modal title="Importar extrato da B3" onClose={onClose}>
       <div className="stack">
+        <WalletLine />
         <p className="muted">
           Na Área do Investidor da B3 (investidor.b3.com.br), abra Extratos → Negociação, escolha o período e exporte em
           Excel. Operações já registradas são reconhecidas e não se repetem. O extrato não traz as taxas: as operações
@@ -67,7 +71,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
               <Metric label="Ignoradas" value={String(result.skipped)} />
             </div>
 
-            {result.rows.length > 0 && (
+            {regular.length > 0 && (
               <div className="table-wrap scroll-y">
                 <table className="data" aria-label="Linhas do extrato">
                   <thead>
@@ -83,7 +87,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {result.rows.map((r) => (
+                    {regular.map((r) => (
                       <tr key={r.line} className={r.status === 'REJECTED' ? 'negative' : r.status === 'DUPLICATE' ? 'muted' : ''}>
                         <td className="num">{r.line}</td>
                         <td>{IMPORT_STATUS[r.status]}</td>
@@ -98,6 +102,38 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
                   </tbody>
                 </table>
               </div>
+            )}
+
+            {conflicts.length > 0 && (
+              <section className="stack">
+                <p className="alert warning">Parte desta operação já está lançada; confira à mão.</p>
+                <div className="table-wrap scroll-y">
+                  <table className="data" aria-label="Linhas em conflito">
+                    <thead>
+                      <tr>
+                        <th className="num">Linha</th>
+                        <th>Data</th>
+                        <th>Tipo</th>
+                        <th>Ticker</th>
+                        <th className="num">Qtd</th>
+                        <th className="num">Preço</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {conflicts.map((r) => (
+                        <tr key={r.line}>
+                          <td className="num">{r.line}</td>
+                          <td>{brDate(r.date)}</td>
+                          <td>{OP_TYPES[r.op_type]}</td>
+                          <td>{r.ticker}</td>
+                          <td className="num">{quantity(r.quantity)}</td>
+                          <td className="num">{brl(r.price)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </section>
             )}
 
             {result.skipped_rows.length > 0 && (

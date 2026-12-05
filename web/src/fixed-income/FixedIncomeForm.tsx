@@ -11,6 +11,7 @@ import {
 import { useConfirm } from '../components/useConfirm'
 import { decimalField, quantity, todayIso } from '../format'
 import { FI_INDEXERS, FI_PRODUCTS } from '../labels'
+import { WalletLine } from '../wallets/WalletLine'
 
 const RATE_HELP: Record<Schemas['Indexer'], string> = {
   CDI: 'Percentual do CDI, por exemplo 110.',
@@ -90,6 +91,7 @@ export function FixedIncomeForm({ investment, onClose }: { investment?: FixedInc
 
   return (
     <form onSubmit={submit} className="stack">
+      {!investment && <WalletLine />}
       <div className="grid2">
         <label>
           Nome

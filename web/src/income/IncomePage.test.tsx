@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { fakeApi } from '../test/fakeApi'
 import { renderWithApp } from '../test/render'
-import { income, month, operation } from '../test/samples'
+import { income, month, operation, wallet } from '../test/samples'
 import { IncomePage } from './IncomePage'
 
 const INCOMES = [
@@ -100,4 +100,17 @@ test('with nothing received yet it says so', async () => {
   renderWithApp(<IncomePage />)
   expect(await screen.findByText('Nenhum provento recebido ainda.')).toBeInTheDocument()
   expect(screen.getByRole('button', { name: 'Registrar provento manual' })).toBeDisabled()
+})
+
+test('moves a manual income to another wallet', async () => {
+  const api = routes({
+    'GET /wallets': { body: [wallet()] },
+    'PUT /income/7/wallet': { body: INCOMES[1] },
+  })
+  renderWithApp(<IncomePage />)
+
+  const received = await screen.findByRole('table', { name: 'Recebidos' })
+  await userEvent.selectOptions(await within(received).findByLabelText('Mover provento #7 para…'), 'Aposentadoria')
+  await vi.waitFor(() => expect(api.requests.some((r) => r.url.endsWith('/income/7/wallet'))).toBe(true))
+  expect(await api.sent('PUT /income/7/wallet')).toEqual([{ wallet_id: 3 }])
 })

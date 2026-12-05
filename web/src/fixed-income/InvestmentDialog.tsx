@@ -2,12 +2,15 @@ import { useState, type FormEvent } from 'react'
 import {
   useAddPartialRedemption,
   useDeletePartialRedemption,
+  useMoveFixedIncome,
   useRedeem,
   type FixedIncome,
 } from '../api/queries'
 import { Modal } from '../components/Modal'
 import { brDate, brl, decimalField, sumDecimals, todayIso } from '../format'
 import { FI_STATUS } from '../labels'
+import { MoveSelect } from '../wallets/MoveSelect'
+import { useWalletName } from '../wallets/useWalletName'
 import { rateLabel } from './rate'
 
 /**
@@ -25,8 +28,10 @@ export function InvestmentDialog({ investment: f, onClose }: { investment: Fixed
   const addPartial = useAddPartialRedemption()
   const deletePartial = useDeletePartialRedemption()
   const redeem = useRedeem()
+  const move = useMoveFixedIncome()
+  const walletName = useWalletName()
 
-  const mutations = [addPartial, deletePartial, redeem]
+  const mutations = [addPartial, deletePartial, redeem, move]
   const busy = mutations.some((m) => m.isPending)
   const error = invalid ?? mutations.find((m) => m.isError)?.error?.message ?? null
   const active = f.status === 'ACTIVE'
@@ -161,6 +166,8 @@ export function InvestmentDialog({ investment: f, onClose }: { investment: Fixed
         </section>
 
         <div className="actions">
+          <span className="muted">Carteira: {walletName(f.wallet_id)}</span>
+          <MoveSelect current={[f.wallet_id]} disabled={busy} onMove={(walletId) => move.mutate({ id: f.id, walletId })} />
           <button onClick={onClose}>Fechar</button>
         </div>
       </div>

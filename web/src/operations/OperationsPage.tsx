@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { useDeleteOperation, useFixedIncome, useOperations, type FixedIncome, type Operation } from '../api/queries'
+import { useDeleteOperation, useFixedIncome, useMoveOperations, useOperations, type FixedIncome, type Operation } from '../api/queries'
 import { useConfirm } from '../components/useConfirm'
 import { ListIcon } from '../components/Icons'
 import { Metric } from '../components/Metric'
@@ -12,6 +12,9 @@ import { usePrivateFormat } from '../privacy'
 import { OP_TYPES } from '../labels'
 import { ImportDialog } from './ImportDialog'
 import { OperationForm } from './OperationForm'
+import { MoveSelect } from '../wallets/MoveSelect'
+import { useWalletName } from '../wallets/useWalletName'
+import { useSelectedWallet } from '../wallets/selection'
 import { StockEvents } from './StockEvents'
 
 /** Money that went in (a buy, with fees) or came out (a sale, net of fees). */
@@ -32,6 +35,7 @@ type Row = {
   asset: string
   tag?: string
   total: string | null
+  walletId: number | null
   op?: Operation
   fi?: { investment: FixedIncome; redemption: boolean }
 }
@@ -44,6 +48,7 @@ function operationRow(o: Operation): Row {
     moneyIn: o.op_type === 'BUY',
     asset: o.ticker,
     total: total(o),
+    walletId: o.wallet_id,
     op: o,
   }
 }
@@ -62,6 +67,7 @@ function fixedIncomeRows(f: FixedIncome): Row[] {
     type,
     moneyIn: false,
     total: value,
+    walletId: f.wallet_id,
     fi: { investment: f, redemption: true },
   })
   const rows: Row[] = [
@@ -72,6 +78,7 @@ function fixedIncomeRows(f: FixedIncome): Row[] {
       type: 'Aplicação',
       moneyIn: true,
       total: f.amount,
+      walletId: f.wallet_id,
       fi: { investment: f, redemption: false },
     },
     ...f.partial_redemptions.map((p) => out(`partial-${p.id}`, p.date, 'Resgate', p.gross)),
@@ -87,6 +94,10 @@ export function OperationsPage() {
   // Not waited for: the trades show at once, and fixed income joins them when it arrives.
   const fixedIncome = useFixedIncome()
   const remove = useDeleteOperation()
+  const move = useMoveOperations()
+  const selectedWallet = useSelectedWallet()
+  const walletName = useWalletName()
+  const [checked, setChecked] = useState<number[]>([])
   const confirm = useConfirm()
   const [asset, setAsset] = useState('')
   const [editing, setEditing] = useState<Operation | null>(null)
@@ -140,6 +151,7 @@ export function OperationsPage() {
     sumDecimals(shown.filter((r) => r.moneyIn === moneyIn && r.total != null).map((r) => r.total!))
   const fees = sumDecimals(shown.flatMap((r) => (r.op ? [r.op.fees] : [])))
   const fiEditing = investments.find((f) => f.id === editingFi)
+  const checkedOps = shown.flatMap((r) => (r.op && checked.includes(r.op.id) ? [r.op] : []))
   const fiRedeeming = investments.find((f) => f.id === redeemingFi)
 
   async function confirmDelete(o: Operation) {
@@ -149,6 +161,11 @@ export function OperationsPage() {
 
   return (
     <div className="page">
+      {move.isError && (
+        <p className="alert error" role="alert">
+          Não foi possível mover: {move.error.message}
+        </p>
+      )}
       {remove.isError && (
         <p className="alert error" role="alert">
           Não foi possível apagar: {remove.error.message}
@@ -188,6 +205,15 @@ export function OperationsPage() {
                 ))}
               </select>
             </label>
+            {checkedOps.length > 0 && (
+              <MoveSelect
+                current={checkedOps.map((o) => o.wallet_id)}
+                disabled={move.isPending}
+                onMove={(walletId) =>
+                  move.mutate({ ids: checkedOps.map((o) => o.id).sort((a, b) => a - b), walletId }, { onSuccess: () => setChecked([]) })
+                }
+              />
+            )}
             {importButton}
           </div>
         </div>
@@ -196,6 +222,9 @@ export function OperationsPage() {
           <table className="data ops" aria-label="Operações">
             <thead>
               <tr>
+                <th>
+                  <span className="sr-only">Selecionar</span>
+                </th>
                 <th>Data</th>
                 <th>Tipo</th>
                 <th>Ativo</th>
@@ -203,6 +232,7 @@ export function OperationsPage() {
                 <th className="num">Preço</th>
                 <th className="num">Taxas</th>
                 <th className="num">Total</th>
+                {selectedWallet === null && <th>Carteira</th>}
                 <th>
                   <span className="sr-only">Ações</span>
                 </th>
@@ -211,6 +241,19 @@ export function OperationsPage() {
             <tbody>
               {shown.map((r) => (
                 <tr key={r.key}>
+                  <td className="op-select">
+                    {r.op && (
+                      <input
+                        type="checkbox"
+                        aria-label={`Selecionar operação #${r.op.id}`}
+                        checked={checked.includes(r.op.id)}
+                        onChange={(e) => {
+                          const id = r.op!.id
+                          setChecked((c) => (e.target.checked ? [...c, id] : c.filter((x) => x !== id)))
+                        }}
+                      />
+                    )}
+                  </td>
                   <td className="op-date">{brDate(r.date)}</td>
                   <td className="op-type">
                     <span className={`chip ${r.moneyIn ? 'buy' : 'sell'}`}>{r.type}</span>
@@ -229,6 +272,11 @@ export function OperationsPage() {
                     {r.op ? brl(r.op.fees) : '—'}
                   </td>
                   <td className="num op-total">{brl(r.total)}</td>
+                  {selectedWallet === null && (
+                    <td className="op-wallet" data-label="Carteira">
+                      {walletName(r.walletId)}
+                    </td>
+                  )}
                   <td className="op-actions">
                     <div className="row-actions">
                       {r.op && (

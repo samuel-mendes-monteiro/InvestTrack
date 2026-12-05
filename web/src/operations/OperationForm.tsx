@@ -10,6 +10,7 @@ import {
 import { Modal } from '../components/Modal'
 import { brDate, brl, decimalField, quantity, todayIso } from '../format'
 import { ASSET_TYPES, OP_TYPES } from '../labels'
+import { WalletLine } from '../wallets/WalletLine'
 
 type Fields = {
   op_type: Schemas['OpType']
@@ -133,6 +134,7 @@ export function OperationFields({ operation, onClose }: { operation?: Operation;
 
   return (
     <form onSubmit={submit} className="stack">
+      {!operation && <WalletLine />}
       <fieldset className="segmented">
         <legend>Tipo</legend>
         {(Object.keys(OP_TYPES) as Schemas['OpType'][]).map((t) => (

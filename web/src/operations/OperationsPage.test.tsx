@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { fakeApi } from '../test/fakeApi'
 import { renderWithApp } from '../test/render'
-import { fixedIncome, operation } from '../test/samples'
+import { fixedIncome, operation, wallet } from '../test/samples'
 import { OperationForm } from './OperationForm'
 import { OperationsPage } from './OperationsPage'
 
@@ -104,7 +104,8 @@ test('a missing field is caught before the API', async () => {
   await user.click(screen.getByRole('button', { name: 'Registrar' }))
 
   expect(screen.getByRole('alert')).toHaveTextContent('Preencha o campo Preço.')
-  expect(api.requests).toHaveLength(0)
+  // Only the wallet names were asked for.
+  expect(api.requests.filter((r) => !r.url.endsWith('/api/wallets'))).toHaveLength(0)
 })
 
 test("the API's refusal is shown in Portuguese and the form stays open", async () => {
@@ -300,4 +301,54 @@ test("editing with a new date follows that day's close, unless a price was typed
   await user.type(screen.getByLabelText('Data'), '2026-03-11')
   await new Promise((r) => setTimeout(r, 500))
   expect(price).toHaveValue('42,50')
+})
+
+const WALLETS = [wallet(), wallet({ id: 4, name: 'Viagem' })]
+
+test('shows where a new operation goes', async () => {
+  fakeApi({ 'GET /wallets': { body: WALLETS } })
+  const { unmount } = renderWithApp(<OperationForm onClose={() => {}} />, { wallet: 3 })
+  expect(await screen.findByText('Carteira: Aposentadoria')).toBeInTheDocument()
+  unmount()
+  renderWithApp(<OperationForm onClose={() => {}} />)
+  expect(screen.getByText('Carteira: Geral')).toBeInTheDocument()
+})
+
+test('moves the checked operations', async () => {
+  const api = fakeApi({
+    'GET /operations': { body: [operation({ wallet_id: 4 }), operation({ id: 2, wallet_id: 4 })] },
+    'GET /wallets': { body: WALLETS },
+    'GET /stock-events': { body: [] },
+    'POST /operations/move': { body: [] },
+  })
+  renderWithApp(<OperationsPage />)
+  const user = userEvent.setup()
+
+  await user.click(await screen.findByRole('checkbox', { name: 'Selecionar operação #1' }))
+  await user.click(screen.getByRole('checkbox', { name: 'Selecionar operação #2' }))
+  const target = screen.getByLabelText('Mover para…')
+  // Both are in Viagem: that bucket is not an option.
+  expect(within(target).queryByRole('option', { name: 'Viagem' })).not.toBeInTheDocument()
+  await user.selectOptions(target, 'Aposentadoria')
+
+  await vi.waitFor(() => expect(api.requests.some((r) => r.url.endsWith('/operations/move'))).toBe(true))
+  expect(await api.sent('POST /operations/move')).toEqual([{ ids: [1, 2], wallet_id: 3 }])
+  await vi.waitFor(() => expect(screen.getByRole('checkbox', { name: 'Selecionar operação #1' })).not.toBeChecked())
+})
+
+test('shows the wallet column only under Geral', async () => {
+  fakeApi({
+    'GET /operations': { body: [operation({ wallet_id: 4 })] },
+    'GET /wallets': { body: WALLETS },
+    'GET /stock-events': { body: [] },
+  })
+  const { unmount } = renderWithApp(<OperationsPage />)
+  const table = await screen.findByRole('table', { name: 'Operações' })
+  expect(within(table).getByRole('columnheader', { name: 'Carteira' })).toBeInTheDocument()
+  expect(await within(table).findByRole('cell', { name: 'Viagem' })).toBeInTheDocument()
+  unmount()
+
+  renderWithApp(<OperationsPage />, { wallet: 4 })
+  const inWallet = await screen.findByRole('table', { name: 'Operações' })
+  expect(within(inWallet).queryByRole('columnheader', { name: 'Carteira' })).not.toBeInTheDocument()
 })

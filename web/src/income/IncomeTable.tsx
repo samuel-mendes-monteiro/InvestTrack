@@ -2,17 +2,21 @@ import type { Income } from '../api/queries'
 import { brDate, perShare } from '../format'
 import { usePrivateFormat } from '../privacy'
 import { INCOME_TYPES } from '../labels'
+import { MoveSelect } from '../wallets/MoveSelect'
 
 /** Income items; `onDelete` adds a button to the manual ones (B3's come from the trades). */
 export function IncomeTable({
   label,
   items,
   onDelete,
+  onMove,
   deleting,
 }: {
   label: string
   items: Income[]
   onDelete?: (income: Income) => void
+  /** A move select on the manual items; computed (B3) ones have no bucket of their own. */
+  onMove?: (income: Income, walletId: number | null) => void
   deleting?: boolean
 }) {
   const { brl, quantity } = usePrivateFormat()
@@ -55,6 +59,14 @@ export function IncomeTable({
               {onDelete && (
                 <td>
                   <div className="row-actions">
+                    {onMove && i.source === 'MANUAL' && i.id != null && (
+                      <MoveSelect
+                        label={`Mover provento #${i.id} para…`}
+                        current={[i.wallet_id]}
+                        disabled={deleting}
+                        onMove={(walletId) => onMove(i, walletId)}
+                      />
+                    )}
                     {i.source === 'MANUAL' && i.id != null && (
                       <button onClick={() => onDelete(i)} disabled={deleting} aria-label={`Apagar provento #${i.id}`}>
                         Apagar

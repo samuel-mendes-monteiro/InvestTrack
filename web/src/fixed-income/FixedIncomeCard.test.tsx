@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { fakeApi } from '../test/fakeApi'
 import { renderWithApp } from '../test/render'
-import { fixedIncome } from '../test/samples'
+import { fixedIncome, wallet } from '../test/samples'
 import { NewOperationDialog } from '../operations/NewOperationDialog'
 import { FixedIncomeCard } from './FixedIncomeCard'
 
@@ -207,4 +207,19 @@ test('Esc on the delete question closes only the question, not the form under it
   await user.click(screen.getByRole('button', { name: 'Apagar aplicação' }))
   await user.click(within(screen.getByRole('dialog', { name: 'Apagar aplicação?' })).getByRole('button', { name: 'Cancelar' }))
   expect(api.requests.some((r) => r.method === 'DELETE')).toBe(false)
+})
+
+test('moves an investment to another wallet from its dialog', async () => {
+  const api = fakeApi({
+    'GET /fixed-income': { body: [fixedIncome()] },
+    'GET /wallets': { body: [wallet()] },
+    'PUT /fixed-income/1/wallet': { body: fixedIncome() },
+  })
+  renderWithApp(<FixedIncomeCard />)
+
+  await userEvent.click(await screen.findByRole('button', { name: 'Resgatar CDB Banco X' }))
+  const dialog = screen.getByRole('dialog')
+  await userEvent.selectOptions(await within(dialog).findByLabelText('Mover para…'), 'Aposentadoria')
+  await vi.waitFor(() => expect(api.requests.some((r) => r.url.endsWith('/fixed-income/1/wallet'))).toBe(true))
+  expect(await api.sent('PUT /fixed-income/1/wallet')).toEqual([{ wallet_id: 3 }])
 })

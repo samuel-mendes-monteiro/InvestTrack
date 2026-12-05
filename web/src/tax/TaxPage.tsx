@@ -3,6 +3,7 @@ import { useFixedIncome, useMarkDarfPaid, useOperations, useTaxSettings, useTaxY
 import { useConfirm } from '../components/useConfirm'
 import { brDate, isZero, sumDecimals, todayIso } from '../format'
 import { usePrivateFormat } from '../privacy'
+import { useSelectedWallet } from '../wallets/selection'
 import { DeclarationTab } from './DeclarationTab'
 import { OpeningBalanceDialog } from './OpeningBalanceDialog'
 import { TaxMonthDetail } from './TaxMonthDetail'
@@ -34,6 +35,7 @@ const hasActivity = (m: TaxMonth) => [m.stock_sales, m.comum_result, m.fii_resul
 export function TaxPage() {
   const { brl } = usePrivateFormat()
   const thisYear = new Date().getFullYear()
+  const wallet = useSelectedWallet()
   const settings = useTaxSettings()
   const [chosenYear, setChosenYear] = useState<number | null>(null)
   const [openMonth, setOpenMonth] = useState<number | null>(null)
@@ -97,6 +99,7 @@ export function TaxPage() {
           </label>
           <button onClick={() => setEditingBalance(true)}>Prejuízos iniciais</button>
         </div>
+        {wallet !== null && <p className="muted">O imposto considera todas as carteiras.</p>}
         <div role="tablist" className="tabs tax-tabs">
           {TABS.map((t) => (
             <button

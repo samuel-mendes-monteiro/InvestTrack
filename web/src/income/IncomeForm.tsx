@@ -3,6 +3,7 @@ import { useCreateIncome, type IncomeInput, type Schemas } from '../api/queries'
 import { Modal } from '../components/Modal'
 import { decimalField, todayIso } from '../format'
 import { INCOME_TYPES } from '../labels'
+import { WalletLine } from '../wallets/WalletLine'
 
 /** Manual income: only for what B3 doesn't publish (BDRs, older than a year). */
 export function IncomeForm({ tickers, onClose }: { tickers: string[]; onClose: () => void }) {
@@ -42,6 +43,7 @@ export function IncomeForm({ tickers, onClose }: { tickers: string[]; onClose: (
           Só para o que a B3 não publica, como BDRs ou proventos com mais de um ano. Um provento que já aparece na
           lista seria contado duas vezes.
         </p>
+        <WalletLine />
         <fieldset className="segmented">
           <legend>Tipo</legend>
           {(Object.keys(INCOME_TYPES) as Schemas['IncomeType'][]).map((t) => (
