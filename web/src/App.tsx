@@ -8,6 +8,7 @@ import { api, call } from './api/client'
 import { useMe } from './api/queries'
 import { ApiError, rememberWallets } from './api/errors'
 import { markLoggedIn, markLoggedOut, useSession } from './api/session'
+import { AccountMenu } from './auth/AccountMenu'
 import { LoginPage } from './auth/LoginPage'
 import { ForgotPasswordPage, ResetPasswordPage } from './auth/PasswordReset'
 import { BarsIcon, ChartIcon, CoinsIcon, EyeIcon, EyeOffIcon, ListIcon, LogoMark, ReceiptIcon, PlusIcon, WalletIcon } from './components/Icons'
@@ -173,17 +174,7 @@ function Shell() {
           <PlusIcon />
           <span>Nova operação</span>
         </button>
-        {me.data && (
-          <NavLink to="/perfil" className="profile-button" title="Perfil" aria-label={`Perfil de ${me.data.email}`}>
-            <span className="avatar" aria-hidden="true">
-              {me.data.email[0].toUpperCase()}
-            </span>
-            <span className="email">{me.data.email}</span>
-          </NavLink>
-        )}
-        <button onClick={logout} disabled={leaving} title={me.data ? `Sair de ${me.data.email}` : undefined}>
-          Sair
-        </button>
+        <AccountMenu email={me.data?.email} onLogout={logout} leaving={leaving} />
       </header>
       <main>
         <Suspense fallback={<p className="muted">Carregando…</p>}>

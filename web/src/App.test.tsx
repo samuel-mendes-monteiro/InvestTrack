@@ -18,7 +18,7 @@ beforeEach(() => resetSession())
 test('a cookie that is still valid goes straight to the app', async () => {
   fakeApi({ 'GET /auth/me': ME })
   renderWithApp(<App />)
-  expect(await screen.findByRole('button', { name: 'Sair' })).toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: 'Conta de ana@example.com' })).toBeInTheDocument()
   expect(getSession().status).toBe('in')
 })
 
@@ -68,7 +68,7 @@ test('an unreachable API is said plainly, with a retry', async () => {
 
   up = true
   await userEvent.click(screen.getByRole('button', { name: 'Tentar de novo' }))
-  expect(await screen.findByRole('button', { name: 'Sair' })).toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: 'Conta de ana@example.com' })).toBeInTheDocument()
 })
 
 test('logging in opens the app', async () => {
@@ -86,7 +86,7 @@ test('logging in opens the app', async () => {
   await user.type(screen.getByLabelText('Senha'), 'segredo123')
   await user.click(screen.getByRole('button', { name: 'Entrar' }))
 
-  expect(await screen.findByText('ana@example.com')).toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: 'Conta de ana@example.com' })).toBeInTheDocument()
   expect(await api.sent('POST /auth/login')).toEqual([{ email: 'ana@example.com', password: 'segredo123' }])
 })
 
@@ -122,7 +122,7 @@ test('creating an account logs straight in', async () => {
   await user.type(screen.getByLabelText('Repita a senha'), 'segredo123')
   await user.click(screen.getByRole('button', { name: 'Criar conta' }))
 
-  expect(await screen.findByText('ana@example.com')).toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: 'Conta de ana@example.com' })).toBeInTheDocument()
   expect(await api.sent('POST /auth/register')).toHaveLength(1)
 })
 
@@ -145,8 +145,7 @@ test('different passwords never reach the API', async () => {
 test('logging out ends the session on the server and empties the cache', async () => {
   const api = fakeApi({ 'GET /auth/me': ME, 'POST /auth/logout': { status: 204 } })
   const { client } = renderWithApp(<App />)
-  await screen.findByText('ana@example.com')
-
+  await userEvent.click(await screen.findByRole('button', { name: 'Conta de ana@example.com' }))
   await userEvent.click(screen.getByRole('button', { name: 'Sair' }))
 
   expect(await screen.findByRole('link', { name: 'Entrar' })).toBeInTheDocument()
@@ -157,7 +156,7 @@ test('logging out ends the session on the server and empties the cache', async (
 test('an expired session goes back to the login screen with a notice', async () => {
   fakeApi({ 'GET /auth/me': ME })
   renderWithApp(<App />)
-  await screen.findByRole('button', { name: 'Sair' })
+  await screen.findByRole('button', { name: 'Conta de ana@example.com' })
 
   act(() => expireSession()) // what a 401 from any call does
   expect(await screen.findByText('Sua sessão expirou. Entre de novo.')).toBeInTheDocument()
@@ -177,10 +176,33 @@ test('an expired session forgets the selected wallet and the wallet names', asyn
   expect(toApiError(409, { detail: { code: 'INSUFFICIENT_POSITION', message: 'x', ticker: 'A', available: '0', requested: '1', elsewhere } }).message).toContain('na carteira outra')
 })
 
-test('the account button in the bar opens the profile', async () => {
+test('the avatar in the bar opens a panel with the e-mail and the profile', async () => {
   fakeApi({ 'GET /auth/me': ME })
   renderWithApp(<App />)
-  await userEvent.click(await screen.findByRole('link', { name: 'Perfil de ana@example.com' }))
+  const account = await screen.findByRole('button', { name: 'Conta de ana@example.com' })
+  expect(screen.queryByRole('link', { name: 'Perfil' })).not.toBeInTheDocument()
+
+  await userEvent.click(account)
+  expect(account).toHaveAttribute('aria-expanded', 'true')
+  expect(screen.getByText('ana@example.com')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('link', { name: 'Perfil' }))
+
   expect(await screen.findByRole('heading', { name: 'Perfil' })).toBeInTheDocument()
   expect(screen.getByRole('heading', { name: 'Trocar senha' })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: 'Sair' })).not.toBeInTheDocument() // choosing closes it
+})
+
+test('Escape and a click outside close the account panel', async () => {
+  fakeApi({ 'GET /auth/me': ME })
+  renderWithApp(<App />)
+  const account = await screen.findByRole('button', { name: 'Conta de ana@example.com' })
+
+  await userEvent.click(account)
+  await userEvent.keyboard('{Escape}')
+  expect(screen.queryByRole('button', { name: 'Sair' })).not.toBeInTheDocument()
+  expect(account).toHaveFocus()
+
+  await userEvent.click(account)
+  await userEvent.click(screen.getByRole('main'))
+  expect(screen.queryByRole('button', { name: 'Sair' })).not.toBeInTheDocument()
 })

@@ -224,16 +224,9 @@ h2 {
 }
 
 /* Six tabs plus the actions don't fit on one line below about 1460px. As the
-   window narrows, in this order: the e-mail goes (it stays in the Sair
-   button's tooltip) below 1480px, the "Nova operação" text below 1320px, the
+   window narrows, in this order: the "Nova operação" text below 1320px, the
    tab icons below 1180px, and below 960px the tabs move to the bottom bar.
    Each step was measured: change a tab's label and measure again. */
-@media (max-width: 1480px) {
-  .topbar .email {
-    display: none;
-  }
-}
-
 @media (max-width: 720px) {
   .topbar nav {
     order: 10;
@@ -1365,25 +1358,23 @@ a.button:focus-visible {
   font-size: 1.5rem;
 }
 
-/* The account button in the bar: avatar, plus the e-mail while there's room. */
+/* The account button in the bar: the round avatar, opening the account panel. */
+.account-menu {
+  position: relative;
+}
+
 .topbar .profile-button {
   display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 3px 10px 3px 3px;
+  padding: 3px;
   border: 1px solid var(--border);
   border-radius: 999px;
-  color: var(--text);
-  text-decoration: none;
-  font-size: 0.9rem;
+  background: none;
+  cursor: pointer;
 }
 
-.topbar .profile-button:hover {
+.topbar .profile-button:hover,
+.topbar .profile-button[aria-expanded='true'] {
   border-color: var(--muted);
-}
-
-.topbar .profile-button.active {
-  border-color: var(--accent);
 }
 
 .topbar .profile-button:focus-visible {
@@ -1391,10 +1382,64 @@ a.button:focus-visible {
   outline-offset: 2px;
 }
 
-/* No e-mail beside it (see .topbar .email): just the round avatar. */
-@media (max-width: 1480px) {
-  .topbar .profile-button {
-    padding: 3px;
+/* Hangs below the avatar, flush with its right edge so it never leaves the screen. */
+.account-panel {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-width: 200px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.account-panel .account-email {
+  margin: 0 0 6px;
+  padding: 6px 10px 10px;
+  border-bottom: 1px solid var(--border);
+  color: var(--muted);
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.account-panel a,
+.account-panel button {
+  padding: 8px 10px;
+  border: none;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.account-panel a:hover,
+.account-panel button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+
+.account-panel a.active {
+  color: var(--accent);
+}
+
+/* On phones the bar wraps and the avatar can land on the left, where a panel
+   hung from its right edge would leave the screen. The sticky bar becomes the
+   panel's anchor instead: it opens below the bar, against its right side. */
+@media (max-width: 960px) {
+  .account-menu {
+    position: static;
+  }
+
+  .account-panel {
+    top: 100%;
+    right: 12px;
   }
 }
 
