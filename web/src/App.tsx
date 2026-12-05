@@ -1,5 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { lazy, Suspense, useEffect, useState } from 'react'
+import { WalletSelect } from './wallets/WalletSelect'
+import { selectWallet } from './wallets/selection'
 import { NavLink, Navigate, Route, Routes } from 'react-router'
 import { api, call } from './api/client'
 import { useMe } from './api/queries'
@@ -112,6 +114,7 @@ function Shell() {
   const me = useMe()
   const [leaving, setLeaving] = useState(false)
   const [creating, setCreating] = useState(false)
+  const [, setManaging] = useState(false) // the manage dialog arrives with the wallets screen
   const hidden = useHideValues()
 
   // Leaving the shell (logout or expired session) empties the cache, so the
@@ -126,6 +129,7 @@ function Shell() {
       // API unreachable: the screen still goes back to the login. The cookie
       // may then outlive this tab, but the next start asks the API again.
     }
+    selectWallet(null) // the next account on this browser starts in Geral, not in a foreign wallet id
     markLoggedOut()
   }
 
@@ -136,6 +140,7 @@ function Shell() {
           <LogoMark />
           InvestTrack
         </strong>
+        <WalletSelect onManage={() => setManaging(true)} />
         {/* On phones this same nav becomes a tab bar fixed to the bottom of the screen. */}
         <nav className="app-nav" aria-label="Áreas">
           {PAGES.map((p) => (

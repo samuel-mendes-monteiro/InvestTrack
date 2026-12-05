@@ -50,6 +50,7 @@ export function operation(overrides: Partial<Schemas['OperationOut']> = {}): Sch
     quantity: '100.00000000',
     price: '30.00',
     fees: '4.90',
+    wallet_id: null,
     ...overrides,
   }
 }
@@ -68,6 +69,7 @@ export function income(overrides: Partial<Schemas['IncomeOut']> = {}): Schemas['
     net: '45.12',
     source: 'B3',
     pending: false,
+    wallet_id: null,
     ...overrides,
   }
 }
@@ -111,6 +113,7 @@ export function fixedIncome(overrides: Partial<Schemas['FixedIncomeOut']> = {}):
     status: 'ACTIVE',
     partial_redemptions: [],
     issuer_cnpj: null,
+    wallet_id: null,
     ...overrides,
   }
 }

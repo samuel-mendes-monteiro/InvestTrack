@@ -1,5 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useSelectedWallet } from '../wallets/selection'
 import { api, call } from './client'
+import { rememberWallets } from './errors'
 import type { components } from './schema'
 
 export type Schemas = components['schemas']
@@ -12,7 +14,28 @@ export const keys = {
   me: ['me'],
   portfolio: ['portfolio'],
   operations: ['operations'],
+  wallets: ['wallets'],
 } as const
+
+// Every scoped query carries the selected wallet in its key (null = Geral), so
+// switching never shows one wallet's numbers under another's name, and going
+// back finds the cache of the one you left. `wallet` is sent only when picked:
+// absent means everything.
+const scope = (wallet: number | null) => (wallet === null ? {} : { wallet })
+
+export type Wallet = Schemas['WalletOut']
+export type WalletInput = Schemas['WalletIn']
+
+export function useWallets() {
+  return useQuery({
+    queryKey: keys.wallets,
+    queryFn: async () => {
+      const wallets = await call(api.GET('/api/wallets'))
+      rememberWallets(wallets)
+      return wallets
+    },
+  })
+}
 
 /** The logged-in account: e-mail and since when. */
 export function useMe() {
@@ -20,9 +43,10 @@ export function useMe() {
 }
 
 export function usePortfolio() {
+  const wallet = useSelectedWallet()
   return useQuery({
-    queryKey: keys.portfolio,
-    queryFn: () => call(api.GET('/api/portfolio')),
+    queryKey: [...keys.portfolio, wallet],
+    queryFn: () => call(api.GET('/api/portfolio', { params: { query: scope(wallet) } })),
     // While the API downloads the CDI history, fixed income may be unknown or
     // a day behind. Ask again until it's done, instead of keeping those numbers
     // until the page is reloaded.
@@ -31,7 +55,11 @@ export function usePortfolio() {
 }
 
 export function useOperations() {
-  return useQuery({ queryKey: keys.operations, queryFn: () => call(api.GET('/api/operations')) })
+  const wallet = useSelectedWallet()
+  return useQuery({
+    queryKey: [...keys.operations, wallet],
+    queryFn: () => call(api.GET('/api/operations', { params: { query: scope(wallet) } })),
+  })
 }
 
 /**
@@ -47,8 +75,9 @@ function useInvalidateAll() {
 
 export function useCreateOperation() {
   const invalidate = useInvalidateAll()
+  const wallet = useSelectedWallet()
   return useMutation({
-    mutationFn: (body: OperationInput) => call(api.POST('/api/operations', { body })),
+    mutationFn: (body: OperationInput) => call(api.POST('/api/operations', { body: { ...body, wallet_id: wallet } })),
     onSuccess: invalidate,
   })
 }
@@ -75,21 +104,27 @@ export type Income = Schemas['IncomeOut']
 export type IncomeInput = Schemas['IncomeCreate']
 
 export function useIncomes() {
-  return useQuery({ queryKey: ['income'], queryFn: () => call(api.GET('/api/income')) })
+  const wallet = useSelectedWallet()
+  return useQuery({
+    queryKey: ['income', wallet],
+    queryFn: () => call(api.GET('/api/income', { params: { query: scope(wallet) } })),
+  })
 }
 
 export function useMonthlyIncome(year: number | null) {
+  const wallet = useSelectedWallet()
   return useQuery({
-    queryKey: ['income', 'monthly', year],
-    queryFn: () => call(api.GET('/api/income/monthly', { params: { query: { year: year! } } })),
+    queryKey: ['income', 'monthly', wallet, year],
+    queryFn: () => call(api.GET('/api/income/monthly', { params: { query: { year: year!, ...scope(wallet) } } })),
     enabled: year != null, // waits until there is a year to ask for
   })
 }
 
 export function useCreateIncome() {
   const invalidate = useInvalidateAll()
+  const wallet = useSelectedWallet()
   return useMutation({
-    mutationFn: (body: IncomeInput) => call(api.POST('/api/income', { body })),
+    mutationFn: (body: IncomeInput) => call(api.POST('/api/income', { body: { ...body, wallet_id: wallet } })),
     onSuccess: invalidate,
   })
 }
@@ -105,7 +140,11 @@ export function useDeleteIncome() {
 export type StockEvent = Schemas['StockEventOut']
 
 export function useStockEvents() {
-  return useQuery({ queryKey: ['stock-events'], queryFn: () => call(api.GET('/api/stock-events')) })
+  const wallet = useSelectedWallet()
+  return useQuery({
+    queryKey: ['stock-events', wallet],
+    queryFn: () => call(api.GET('/api/stock-events', { params: { query: scope(wallet) } })),
+  })
 }
 
 const bonusPath = (e: StockEvent) => ({ params: { path: { ticker: e.ticker, record_date: e.record_date } } })
@@ -150,9 +189,10 @@ export function usePriceOn(ticker: string, day: string) {
 }
 
 export function useFixedIncome() {
+  const wallet = useSelectedWallet()
   return useQuery({
-    queryKey: ['fixed-income'],
-    queryFn: () => call(api.GET('/api/fixed-income')),
+    queryKey: ['fixed-income', wallet],
+    queryFn: () => call(api.GET('/api/fixed-income', { params: { query: scope(wallet) } })),
     // The API syncs the CDI in the background; until it lands, values are
     // unknown (as_of null). Ask again every few seconds instead of telling the
     // user to reload, and stop as soon as everything has a value.
@@ -164,8 +204,9 @@ const investment = (id: number) => ({ params: { path: { investment_id: id } } })
 
 export function useCreateFixedIncome() {
   const invalidate = useInvalidateAll()
+  const wallet = useSelectedWallet()
   return useMutation({
-    mutationFn: (body: FixedIncomeInput) => call(api.POST('/api/fixed-income', { body })),
+    mutationFn: (body: FixedIncomeInput) => call(api.POST('/api/fixed-income', { body: { ...body, wallet_id: wallet } })),
     onSuccess: invalidate,
   })
 }
@@ -228,9 +269,10 @@ const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
  * multipart form. The schema types that body as a string (OpenAPI's
  * "binary"); the File goes through untouched, with the spreadsheet's type.
  */
-function sendStatement(path: '/api/imports/b3/preview' | '/api/imports/b3', file: File) {
+function sendStatement(path: '/api/imports/b3/preview' | '/api/imports/b3', file: File, wallet: number | null) {
   return call(
     api.POST(path, {
+      params: { query: scope(wallet) },
       body: file as unknown as string,
       bodySerializer: (body) => body as unknown as BodyInit,
       headers: { 'Content-Type': XLSX },
@@ -240,20 +282,23 @@ function sendStatement(path: '/api/imports/b3/preview' | '/api/imports/b3', file
 
 /** What importing would add. A mutation, not a query: the file is the input, and nothing is cached. */
 export function usePreviewImport() {
-  return useMutation({ mutationFn: (file: File) => sendStatement('/api/imports/b3/preview', file) })
+  const wallet = useSelectedWallet()
+  return useMutation({ mutationFn: (file: File) => sendStatement('/api/imports/b3/preview', file, wallet) })
 }
 
 export function useImport() {
   const invalidate = useInvalidateAll()
-  return useMutation({ mutationFn: (file: File) => sendStatement('/api/imports/b3', file), onSuccess: invalidate })
+  const wallet = useSelectedWallet()
+  return useMutation({ mutationFn: (file: File) => sendStatement('/api/imports/b3', file, wallet), onSuccess: invalidate })
 }
 
 export type Period = Schemas['Period']
 
 export function usePerformance(period: Period) {
+  const wallet = useSelectedWallet()
   return useQuery({
-    queryKey: ['performance', period],
-    queryFn: () => call(api.GET('/api/performance', { params: { query: { period } } })),
+    queryKey: ['performance', wallet, period],
+    queryFn: () => call(api.GET('/api/performance', { params: { query: { period, ...scope(wallet) } } })),
     // While another period loads, keep showing the current one instead of
     // flashing the loading text: the buttons stay put under the user's mouse.
     placeholderData: keepPreviousData,
@@ -376,6 +421,64 @@ export function useSetIssuerCnpj() {
   return useMutation({
     mutationFn: ({ id, cnpj }: { id: number; cnpj: string | null }) =>
       call(api.PUT('/api/fixed-income/{investment_id}/cnpj', { ...investment(id), body: { cnpj } })),
+    onSuccess: invalidate,
+  })
+}
+
+// Wallets: their numbers (current, progress) come from the whole history, so
+// any wallet change refetches everything, like an operation does.
+
+export function useCreateWallet() {
+  const invalidate = useInvalidateAll()
+  return useMutation({
+    mutationFn: (body: WalletInput) => call(api.POST('/api/wallets', { body })),
+    onSuccess: invalidate,
+  })
+}
+
+export function useUpdateWallet() {
+  const invalidate = useInvalidateAll()
+  return useMutation({
+    mutationFn: ({ id, body }: { id: number; body: WalletInput }) =>
+      call(api.PUT('/api/wallets/{wallet_id}', { params: { path: { wallet_id: id } }, body })),
+    onSuccess: invalidate,
+  })
+}
+
+/** Deleting a wallet moves everything in it to Geral. */
+export function useDeleteWallet() {
+  const invalidate = useInvalidateAll()
+  return useMutation({
+    mutationFn: (id: number) => call(api.DELETE('/api/wallets/{wallet_id}', { params: { path: { wallet_id: id } } })),
+    onSuccess: invalidate,
+  })
+}
+
+type Target = number | null // a wallet id, or null for Geral
+
+export function useMoveOperations() {
+  const invalidate = useInvalidateAll()
+  return useMutation({
+    mutationFn: ({ ids, walletId }: { ids: number[]; walletId: Target }) =>
+      call(api.POST('/api/operations/move', { body: { ids, wallet_id: walletId } })),
+    onSuccess: invalidate,
+  })
+}
+
+export function useMoveIncome() {
+  const invalidate = useInvalidateAll()
+  return useMutation({
+    mutationFn: ({ id, walletId }: { id: number; walletId: Target }) =>
+      call(api.PUT('/api/income/{income_id}/wallet', { params: { path: { income_id: id } }, body: { wallet_id: walletId } })),
+    onSuccess: invalidate,
+  })
+}
+
+export function useMoveFixedIncome() {
+  const invalidate = useInvalidateAll()
+  return useMutation({
+    mutationFn: ({ id, walletId }: { id: number; walletId: Target }) =>
+      call(api.PUT('/api/fixed-income/{investment_id}/wallet', { ...investment(id), body: { wallet_id: walletId } })),
     onSuccess: invalidate,
   })
 }

@@ -91,7 +91,7 @@ test('registers manual income for a ticker from the portfolio', async () => {
 
   await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   expect(await api.sent('POST /income')).toEqual([
-    { ticker: 'AAPL34', income_type: 'JCP', date: '2026-05-10', amount: '1234.56', tax: '0' },
+    { ticker: 'AAPL34', income_type: 'JCP', date: '2026-05-10', amount: '1234.56', tax: '0', wallet_id: null },
   ])
 })
 

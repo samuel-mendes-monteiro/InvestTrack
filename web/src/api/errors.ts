@@ -54,15 +54,32 @@ const FIXED_INCOME_MESSAGES: Record<string, string> = {
 const qty = (value: string | null | undefined) => quantity(value ?? '0')
 const day = (value: string | null | undefined) => (value ? brDate(value) : '?')
 
+// Wallet names for the messages below. The error translation runs outside
+// React, so useWallets() leaves the names it fetched here.
+let walletNames = new Map<number, string>()
+
+export function rememberWallets(wallets: { id: number; name: string }[]): void {
+  walletNames = new Map(wallets.map((w) => [w.id, w.name]))
+}
+
+/** Where the rest of a ticker's shares are, when the API says: "60 estão na carteira X". */
+function elsewhere(d: ErrorDetail): string {
+  if (!d.elsewhere?.length) return ''
+  const places = d.elsewhere.map(
+    (e) => `${qty(e.quantity)} estão na carteira ${e.wallet_id === null ? 'Geral' : (walletNames.get(e.wallet_id) ?? 'outra')}`,
+  )
+  return ` Em outras carteiras: ${places.join('; ')}.`
+}
+
 /** Our API's errors, translated from their stable code (the English message is a fallback). */
 export function domainMessage(d: ErrorDetail): string {
   switch (d.code) {
     case 'INSUFFICIENT_POSITION':
-      return `Você tem ${qty(d.available)} ${d.ticker} nessa data e tentou vender ${qty(d.requested)}.`
+      return `Você tem ${qty(d.available)} ${d.ticker} nessa data e tentou vender ${qty(d.requested)}.${elsewhere(d)}`
     case 'DELETE_BREAKS_LATER_SALE':
-      return `Apagar essa operação deixaria uma venda posterior de ${d.ticker} sem ações suficientes. Apague a venda primeiro.`
+      return `Apagar essa operação deixaria uma venda posterior de ${d.ticker} sem ações suficientes. Apague a venda primeiro.${elsewhere(d)}`
     case 'EDIT_BREAKS_HISTORY':
-      return `Com essa alteração, uma venda de ${d.ticker} ficaria sem ações: haveria ${qty(d.available)} e a venda é de ${qty(d.requested)}.`
+      return `Com essa alteração, uma venda de ${d.ticker} ficaria sem ações: haveria ${qty(d.available)} e a venda é de ${qty(d.requested)}.${elsewhere(d)}`
     case 'EDIT_ORPHANS_INCOME':
       return `Com essa alteração, proventos de ${d.ticker} ficariam antes da primeira compra. Confira a data.`
     case 'OPERATION_NOT_FOUND':
@@ -124,6 +141,14 @@ export function domainMessage(d: ErrorDetail): string {
       return 'CNPJ inválido. Confira os 14 números (ou letras) e os dígitos verificadores.'
     case 'TICKER_NOT_TRADED':
       return 'Não há operações desse ativo.'
+    case 'WALLET_NOT_FOUND':
+      return 'Carteira não encontrada.'
+    case 'WALLET_NAME_TAKEN':
+      return 'Já existe uma carteira com esse nome.'
+    case 'INVALID_GOAL':
+      return 'A meta precisa de valor e mês, e o valor deve ser maior que zero.'
+    case 'INVALID_WALLET':
+      return 'Dê um nome à carteira.'
     case 'YEAR_NOT_STARTED':
       return 'Esse ano ainda não começou: não há o que declarar.'
     default:

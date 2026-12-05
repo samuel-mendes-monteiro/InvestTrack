@@ -1,0 +1,105 @@
+import { screen, waitFor } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { expect, test } from 'vitest'
+import { toApiError } from '../api/errors'
+import { useCreateOperation, usePortfolio, useWallets } from '../api/queries'
+import { fakeApi } from '../test/fakeApi'
+import { renderWithApp } from '../test/render'
+import { portfolio } from '../test/samples'
+import { WalletSelect } from './WalletSelect'
+import { useSelectedWallet } from './selection'
+
+const WALLETS = [
+  { id: 3, name: 'Aposentadoria', goal_amount: null, goal_month: null, current: '0.00', left: null, progress: null, months_left: null, reached: false, past_deadline: false },
+  { id: 4, name: 'Viagem', goal_amount: null, goal_month: null, current: '0.00', left: null, progress: null, months_left: null, reached: false, past_deadline: false },
+]
+
+function Harness({ onManage = () => {} }: { onManage?: () => void }) {
+  const selected = useSelectedWallet()
+  usePortfolio()
+  const create = useCreateOperation()
+  return (
+    <>
+      <WalletSelect onManage={onManage} />
+      <output aria-label="selecionada">{String(selected)}</output>
+      <button
+        onClick={() =>
+          create.mutate({ ticker: 'PETR4', op_type: 'BUY', asset_type: 'STOCK', date: '2026-03-10', quantity: '1', price: '30', fees: '0' })
+        }
+      >
+        criar
+      </button>
+    </>
+  )
+}
+
+const query = (r: Request) => new URL(r.url).searchParams.get('wallet')
+const portfolioCalls = (api: { requests: Request[] }) =>
+  api.requests.filter((r) => new URL(r.url).pathname === '/api/portfolio')
+
+test('sends the selected wallet and keeps caches apart', async () => {
+  const api = fakeApi({ 'GET /wallets': { body: WALLETS }, 'GET /portfolio': { body: portfolio([]) } })
+  renderWithApp(<Harness />)
+  await waitFor(() => expect(portfolioCalls(api)).toHaveLength(1))
+  expect(query(portfolioCalls(api)[0])).toBeNull()
+
+  await userEvent.selectOptions(await screen.findByLabelText('Carteira'), 'Aposentadoria')
+  await waitFor(() => expect(portfolioCalls(api)).toHaveLength(2))
+  expect(query(portfolioCalls(api)[1])).toBe('3')
+
+  await userEvent.selectOptions(screen.getByLabelText('Carteira'), 'Geral')
+  expect(screen.getByLabelText('selecionada')).toHaveTextContent('null')
+  // Geral's cache is its own: whatever it asks again carries no wallet.
+  await waitFor(() => expect(portfolioCalls(api).length).toBeGreaterThanOrEqual(2))
+  expect(query(portfolioCalls(api).at(-1)!)).toBeNull()
+})
+
+test('falls back to Geral when the saved wallet is gone', async () => {
+  fakeApi({ 'GET /wallets': { body: [] }, 'GET /portfolio': { body: portfolio([]) } })
+  renderWithApp(<Harness />, { wallet: 9 })
+  await waitFor(() => expect(screen.getByLabelText('selecionada')).toHaveTextContent('null'))
+})
+
+test('"Gerenciar carteiras…" asks to manage and keeps the selection', async () => {
+  fakeApi({ 'GET /wallets': { body: WALLETS }, 'GET /portfolio': { body: portfolio([]) } })
+  let managed = 0
+  renderWithApp(<Harness onManage={() => managed++} />, { wallet: 3 })
+  await screen.findByRole('option', { name: 'Viagem' })
+  await userEvent.selectOptions(screen.getByLabelText('Carteira'), 'Gerenciar carteiras…')
+  expect(managed).toBe(1)
+  expect(screen.getByLabelText('selecionada')).toHaveTextContent('3')
+})
+
+test('creates operations in the selected wallet', async () => {
+  const api = fakeApi({
+    'GET /wallets': { body: WALLETS },
+    'GET /portfolio': { body: portfolio([]) },
+    'POST /operations': { status: 201, body: {} },
+  })
+  renderWithApp(<Harness />, { wallet: 3 })
+  await screen.findByRole('option', { name: 'Aposentadoria' })
+  await userEvent.click(screen.getByRole('button', { name: 'criar' }))
+  await waitFor(() => expect(api.requests.some((r) => r.method === 'POST')).toBe(true))
+  expect((await api.sent('POST /operations'))[0].wallet_id).toBe(3)
+})
+
+function Names() {
+  useWallets() // the wallet names the error messages look up
+  return null
+}
+
+test('says where the missing shares are', async () => {
+  fakeApi({ 'GET /wallets': { body: WALLETS } })
+  renderWithApp(<Names />)
+  await waitFor(() => expect(toApiError(409, { detail: { code: 'INSUFFICIENT_POSITION', message: 'x', ticker: 'PETR4', available: '40', requested: '100', elsewhere: [{ wallet_id: 3, quantity: '60' }] } }).message).toContain('60 estão na carteira Aposentadoria'))
+  const geral = toApiError(409, { detail: { code: 'INSUFFICIENT_POSITION', message: 'x', ticker: 'PETR4', available: '40', requested: '100', elsewhere: [{ wallet_id: null, quantity: '5' }] } })
+  expect(geral.message).toContain('5 estão na carteira Geral')
+})
+
+test('translates the wallet errors', () => {
+  const msg = (code: string) => toApiError(422, { detail: { code, message: 'x' } }).message
+  expect(msg('WALLET_NOT_FOUND')).toBe('Carteira não encontrada.')
+  expect(msg('WALLET_NAME_TAKEN')).toBe('Já existe uma carteira com esse nome.')
+  expect(msg('INVALID_GOAL')).toBe('A meta precisa de valor e mês, e o valor deve ser maior que zero.')
+  expect(msg('INVALID_WALLET')).toBe('Dê um nome à carteira.')
+})

@@ -90,6 +90,7 @@ test('creating an operation sends exact decimals typed the Brazilian way', async
       quantity: '1.000', // no comma: a dot is the decimal point, as the API reads it
       price: '30.5',
       fees: '0',
+      wallet_id: null,
     },
   ])
 })

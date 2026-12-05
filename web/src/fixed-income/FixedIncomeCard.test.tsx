@@ -65,7 +65,7 @@ test('a new investment comes from the "Nova operação" dialog, with exact decim
 
   await vi.waitFor(() => expect(onClose).toHaveBeenCalled())
   expect(await api.sent('POST /fixed-income')).toEqual([
-    { name: 'LCA Banco Z', product: 'LCA', indexer: 'PRE', rate: '12.5', start: '2026-01-05', maturity: '2028-01-05', amount: '5000.00' },
+    { name: 'LCA Banco Z', product: 'LCA', indexer: 'PRE', rate: '12.5', start: '2026-01-05', maturity: '2028-01-05', amount: '5000.00', wallet_id: null },
   ])
 })
 

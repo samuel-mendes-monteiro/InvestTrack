@@ -38,6 +38,7 @@ export const IMPORT_STATUS: Record<Schemas['ImportRowOut']['status'], string> = 
   NEW: 'Nova',
   DUPLICATE: 'Já registrada',
   REJECTED: 'Recusada',
+  CONFLICT: 'Conflito',
   IMPORTED: 'Importada',
 }
 

@@ -2225,3 +2225,16 @@ button.copy.compact:hover {
     flex-wrap: wrap;
   }
 }
+
+/* The wallet picker sits after the brand. On phones the nav leaves for the
+   bottom bar, so the select shrinks instead of pushing the buttons off screen. */
+.wallet-select {
+  max-width: 11rem;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 720px) {
+  .wallet-select {
+    max-width: 7.5rem;
+  }
+}
