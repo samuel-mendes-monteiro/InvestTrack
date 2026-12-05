@@ -13,6 +13,8 @@ from decimal import Decimal
 from typing import Protocol
 
 from sqlalchemy import Engine
+from sqlalchemy.dialects.postgresql import insert as pg_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 from investtrack.sources.brapi import QuoteUnavailableError, SourceDownError
@@ -96,10 +98,7 @@ class CachedPriceProvider:
                     if isinstance(e, SourceDownError):  # only outages pause all tickers
                         self._source_down_until = now + self._retry_after
                 else:
-                    if cached:
-                        cached.price, cached.fetched_at = price, now
-                    else:
-                        session.add(PriceCache(ticker=ticker, price=price, fetched_at=now))
+                    _save_price(session, ticker, price, now)
                     session.commit()
                     return Quote(price, now)
 
@@ -109,6 +108,23 @@ class CachedPriceProvider:
 
     def _source_is_down(self, now: datetime) -> bool:
         return self._source_down_until is not None and now < self._source_down_until
+
+
+def _save_price(session: Session, ticker: str, price: Decimal, now: datetime) -> None:
+    """Insert or update the cached price in one statement (an upsert).
+
+    Reading the row and then adding it races: two requests on a cold cache
+    both see no row, and the second insert breaks the primary key. With
+    ON CONFLICT the database settles it, and the last price written wins.
+    """
+    insert = pg_insert if session.get_bind().dialect.name == "postgresql" else sqlite_insert
+    stmt = insert(PriceCache).values(ticker=ticker, price=price, fetched_at=now)
+    session.execute(
+        stmt.on_conflict_do_update(
+            index_elements=[PriceCache.ticker],
+            set_={"price": stmt.excluded.price, "fetched_at": stmt.excluded.fetched_at},
+        )
+    )
 
 
 def _as_utc(value: datetime) -> datetime:

@@ -5,9 +5,11 @@ from decimal import Decimal
 from unittest.mock import Mock
 
 import pytest
+from sqlalchemy.orm import Session
 
 from investtrack.sources.brapi import QuoteUnavailableError, SourceDownError
 from investtrack.storage.db import init_db
+from investtrack.storage.models import PriceCache
 from investtrack.storage.prices import CachedPriceProvider
 from tests.conftest import fresh_engine
 
@@ -122,3 +124,19 @@ def test_a_ticker_error_does_not_pause_other_tickers(engine, clock):
 
     assert provider.get_quote("HGLG11") is None
     assert provider.get_quote("PETR4").price == Decimal("45.37")  # still fetched
+
+
+def test_a_row_written_by_a_concurrent_request_does_not_fail(engine, clock):
+    # Two requests on a cold cache: both read no row, both fetch. The other
+    # request saves its price while this one is still fetching.
+    def fetch_while_another_request_saves(ticker):
+        with Session(engine) as other:
+            other.add(PriceCache(ticker=ticker, price=Decimal("45.00"), fetched_at=T0))
+            other.commit()
+        return Decimal("45.37")
+
+    quote = make_provider(engine, clock, fetch_while_another_request_saves).get_quote("PETR4")
+
+    assert quote.price == Decimal("45.37")
+    with Session(engine) as session:
+        assert session.get(PriceCache, "PETR4").price == Decimal("45.37")
