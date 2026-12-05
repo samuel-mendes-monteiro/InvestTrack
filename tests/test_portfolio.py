@@ -10,6 +10,7 @@ from investtrack.core.portfolio import (
     StockEvent,
     StockEventType,
     applied_stock_events,
+    apply_stock_event,
     calculate_portfolio,
     calculate_position,
     realized_sales,
@@ -311,3 +312,12 @@ def test_realized_sales_of_several_tickers_are_in_date_order():
         sell(3, "10", "12", ticker="VALE3"),
     ]
     assert [(s.ticker, s.date.day) for s in realized_sales(ops)] == [("VALE3", 3), ("PETR4", 5)]
+
+
+def test_extra_shares_are_added_after_the_floor():
+    event = StockEvent(
+        "ITSA4", StockEventType.BONUS, date(2026, 3, 1), Decimal("1.1"), extra=Decimal("1")
+    )
+    qty, avg = apply_stock_event(Decimal("7"), Decimal("10"), event)
+    assert qty == Decimal("8")
+    assert avg == Decimal("70") / Decimal("7.7")

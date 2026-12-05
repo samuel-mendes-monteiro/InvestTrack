@@ -88,15 +88,21 @@ class StockEvent:
     # Cost of each new bonus share for tax purposes (custo atribuído). Splits
     # create no new value, so they never have one.
     unit_cost: Decimal = ZERO
+    # Whole shares added after the floor: a bucket's share of what the
+    # CPF's total gained from rounding (see core/buckets.py). Zero for a
+    # position that is rounded on its own.
+    extra: Decimal = ZERO
 
     def __post_init__(self) -> None:
         object.__setattr__(self, "ticker", self.ticker.strip().upper())
         object.__setattr__(self, "event_type", StockEventType(self.event_type))
-        for field in ("multiplier", "unit_cost"):
+        for field in ("multiplier", "unit_cost", "extra"):
             if not isinstance(getattr(self, field), Decimal):
                 raise TypeError(f"{field} must be a Decimal, never a float")
         if self.multiplier <= 0:
             raise ValueError("multiplier must be greater than zero")
+        if self.extra < 0:
+            raise ValueError("extra must not be negative")
 
 
 @dataclass(frozen=True)
@@ -118,13 +124,15 @@ def apply_stock_event(
     - Fractions are dropped: B3 sells them in an auction and pays the
       holder in cash. The fraction's share of the cost leaves with it, so
       the average price is the same as without rounding.
+    - `event.extra` whole shares are added after the floor. They come at
+      the average price, so the cost is still spread over `exact`.
     """
     if quantity == 0:
         return quantity, avg_price
     exact = quantity * event.multiplier
     total_cost = quantity * avg_price + (exact - quantity) * event.unit_cost
     new_avg = total_cost / exact
-    new_quantity = exact.to_integral_value(rounding=ROUND_FLOOR)
+    new_quantity = exact.to_integral_value(rounding=ROUND_FLOOR) + event.extra
     if new_quantity == 0:
         return ZERO, ZERO
     return new_quantity, new_avg
