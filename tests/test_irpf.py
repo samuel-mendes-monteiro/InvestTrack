@@ -289,7 +289,7 @@ def test_cdb_value_on_both_dates_and_redemption():
     assert red.ir == Decimal("16.36254")
     assert red.net_gain == Decimal("56.35986")
     lines, _ = lines_of([], {}, reds=[red], bank_of={7: "00000000000191"})
-    assert lines == [IncomeLine(Line.FIXED_INCOME, "00000000000191", (), Decimal("56.35986"))]
+    assert lines == [IncomeLine(Line.FIXED_INCOME, "00000000000191", (), Decimal("56.35986"), (7,))]
 
 
 MARCH = [d(f"2026-03-0{n}") for n in range(2, 7)]
@@ -342,7 +342,7 @@ def test_lci_gain_goes_to_line_12():
     inv = fi(Product.LCI, "1000", start=MARCH[0], maturity=d("2028-03-02"), redeemed_on=MARCH[2])
     reds = redemptions({1: inv}, YEAR, END, MARCH, ONE_PCT, {})
     lines, _ = lines_of([], {}, reds=reds, bank_of={1: "60746948000112"})
-    assert lines == [IncomeLine(Line.LCI_LCA, "60746948000112", (), Decimal("20.1"))]
+    assert lines == [IncomeLine(Line.LCI_LCA, "60746948000112", (), Decimal("20.1"), (1,))]
 
 
 def test_investment_started_in_the_year_has_zero_before():

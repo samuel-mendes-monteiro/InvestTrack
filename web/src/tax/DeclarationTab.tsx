@@ -1,5 +1,5 @@
 import { useId, useState, type ReactNode } from 'react'
-import { useDeclaration, useTaxSettings, type Declaration, type Schemas } from '../api/queries'
+import { useDeclaration, useFixedIncome, useTaxSettings, type Declaration, type Schemas } from '../api/queries'
 import { brl as exactBrl, formatCnpj, isZero, plainBrl, quantity as exactQuantity } from '../format'
 import { usePrivateFormat } from '../privacy'
 import { CnpjDialog, type CnpjTarget } from './CnpjDialog'
@@ -19,7 +19,6 @@ import {
 
 type Brl = (value: string | null | undefined) => string
 type IncomeLine = Schemas['IncomeLineOut']
-type FixedItem = Schemas['FixedIncomeItemOut']
 
 /**
  * The annual IRPF declaration, laid out as the Receita's program asks it:
@@ -29,6 +28,9 @@ type FixedItem = Schemas['FixedIncomeItemOut']
 export function DeclarationTab({ year, onEditOpening }: { year: number; onEditOpening: () => void }) {
   const declaration = useDeclaration(year)
   const settings = useTaxSettings()
+  // Every investment, by id: MISSING_CNPJ also names those redeemed within the
+  // year, which have no Bens e Direitos item to take the name from.
+  const allFixedIncome = useFixedIncome()
   const [editing, setEditing] = useState<CnpjTarget | null>(null)
   const data = declaration.data
 
@@ -41,7 +43,7 @@ export function DeclarationTab({ year, onEditOpening }: { year: number; onEditOp
   }
   if (!data) return <p className="muted">Carregando declaração…</p>
 
-  const fixedNames = Object.fromEntries(data.fixed_income.map((f) => [f.id, f.name]))
+  const fixedNames = Object.fromEntries([...data.fixed_income, ...(allFixedIncome.data ?? [])].map((f) => [f.id, f.name]))
   const startMonth = settings.data?.start_month ?? null
 
   return (
@@ -71,14 +73,12 @@ export function DeclarationTab({ year, onEditOpening }: { year: number; onEditOp
       <IncomeSection
         title="Rendimentos Isentos e Não Tributáveis"
         lines={data.isentos}
-        fixed={data.fixed_income}
         year={data.year}
         onEdit={setEditing}
       />
       <IncomeSection
         title="Rendimentos Sujeitos à Tributação Exclusiva/Definitiva"
         lines={data.exclusiva}
-        fixed={data.fixed_income}
         year={data.year}
         onEdit={setEditing}
       />
@@ -169,7 +169,7 @@ function BensSection({ data, onEdit }: { data: Declaration; onEdit: (t: CnpjTarg
             <article key={f.id} className="decl-item" aria-label={`${code} ${f.name}`}>
               <header className="decl-item-head">
                 <strong>{code}</strong> <span className="muted">{ASSET_CODES[code] ?? ''}</span> · <strong>{f.name}</strong>
-                <Cnpj target={{ kind: 'fixed', id: f.id, name: f.name, cnpj: f.cnpj }} subject={f.name} onEdit={onEdit} />
+                <Cnpj target={{ kind: 'fixed', ids: [f.id], name: f.name, cnpj: f.cnpj }} subject={f.name} onEdit={onEdit} />
               </header>
               <Field label="Discriminação" shown={`${f.name}.`} copy={`${f.name}.`} copyLabel={`discriminação de ${f.name}`} />
               <div className="decl-values">
@@ -187,26 +187,23 @@ function BensSection({ data, onEdit }: { data: Declaration; onEdit: (t: CnpjTarg
 
 /**
  * Who to ask a missing CNPJ for: the ticker of a B3 income, or the
- * fixed-income investment of a redemption (matched by its name, when only
- * one has it). Line 20 has no paying source.
+ * fixed-income investments whose redemptions make up the line (the bank's
+ * CNPJ goes on each). Line 20 has no paying source.
  */
-function cnpjTarget(line: IncomeLine, fixed: FixedItem[]): CnpjTarget | null {
+function cnpjTarget(line: IncomeLine): CnpjTarget | null {
   if (line.tickers.length > 0) return { kind: 'ticker', ticker: line.tickers[0], cnpj: line.cnpj }
-  const same = fixed.filter((f) => f.name === line.name)
-  if (same.length === 1) return { kind: 'fixed', id: same[0].id, name: same[0].name, cnpj: line.cnpj }
+  if (line.fixed_income_ids.length > 0) return { kind: 'fixed', ids: line.fixed_income_ids, name: line.name ?? 'renda fixa', cnpj: line.cnpj }
   return null
 }
 
 function IncomeSection({
   title,
   lines,
-  fixed,
   year,
   onEdit,
 }: {
   title: string
   lines: IncomeLine[]
-  fixed: FixedItem[]
   year: number
   onEdit: (t: CnpjTarget) => void
 }) {
@@ -230,7 +227,7 @@ function IncomeSection({
               {lines.map((line) => {
                 const source = line.name ?? line.tickers.join(', ')
                 const subject = line.tickers.length > 0 ? line.tickers.join(', ') : (line.name ?? '')
-                const target = cnpjTarget(line, fixed)
+                const target = cnpjTarget(line)
                 return (
                   <tr key={`${line.line}-${line.cnpj ?? ''}-${line.tickers.join()}-${line.name ?? ''}`}>
                     <td>

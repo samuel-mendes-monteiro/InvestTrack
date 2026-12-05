@@ -1305,6 +1305,14 @@
             "description": "The paying source's; None if unknown",
             "title": "Cnpj"
           },
+          "fixed_income_ids": {
+            "description": "Fixed-income investments whose redemptions make up the line",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Fixed Income Ids",
+            "type": "array"
+          },
           "line": {
             "description": "Line of the income sheet, e.g. '09'",
             "title": "Line",
@@ -1334,6 +1342,7 @@
           "cnpj",
           "name",
           "tickers",
+          "fixed_income_ids",
           "amount"
         ],
         "title": "IncomeLineOut",

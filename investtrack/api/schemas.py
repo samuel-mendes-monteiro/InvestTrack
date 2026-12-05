@@ -560,6 +560,9 @@ class IncomeLineOut(BaseModel):
     cnpj: str | None = Field(description="The paying source's; None if unknown")
     name: str | None
     tickers: list[str]
+    fixed_income_ids: list[int] = Field(
+        description="Fixed-income investments whose redemptions make up the line"
+    )
     amount: Money
 
 

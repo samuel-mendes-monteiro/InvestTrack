@@ -281,6 +281,10 @@ class IncomeLine:
     payer: str  # CNPJ when known, else the ticker (fixed income: "fixed:<key>")
     tickers: tuple[str, ...]
     amount: Decimal
+    # The fixed-income investments whose redemptions make up the line: with
+    # them the page can ask the bank's CNPJ even for one opened and redeemed
+    # within the year, which has no Bens e Direitos item.
+    fixed_income: tuple[int, ...] = ()
 
 
 def income_lines(
@@ -300,6 +304,7 @@ def income_lines(
     """
     amounts: dict[tuple[Line, str], Decimal] = defaultdict(lambda: ZERO)
     tickers: dict[tuple[Line, str], set[str]] = defaultdict(set)
+    keys: dict[tuple[Line, str], set[int]] = defaultdict(set)
     review: set[str] = set()
 
     def add(line: Line, payer: str, amount: Decimal, ticker: str | None = None) -> None:
@@ -347,12 +352,19 @@ def income_lines(
         payer = bank_of.get(red.key, f"fixed:{red.key}")
         line = Line.LCI_LCA if red.product in (Product.LCI, Product.LCA) else Line.FIXED_INCOME
         add(line, payer, red.net_gain)
+        keys[(line, payer)].add(red.key)
 
     if exempt_stock_gains > 0:
         add(Line.EXEMPT_STOCK_GAINS, "", exempt_stock_gains)
 
     lines = [
-        IncomeLine(line, payer, tuple(sorted(tickers[(line, payer)])), amount)
+        IncomeLine(
+            line,
+            payer,
+            tuple(sorted(tickers[(line, payer)])),
+            amount,
+            tuple(sorted(keys[(line, payer)])),
+        )
         for (line, payer), amount in amounts.items()
     ]
     return sorted(lines, key=lambda x: (x.line, x.payer)), sorted(review)

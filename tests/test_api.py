@@ -1872,14 +1872,19 @@ def test_declaration_has_every_section():
     }
 
     def lines(section):
-        return [(x["line"], x["cnpj"], x["name"], x["tickers"], x["amount"]) for x in section]
+        return [
+            (x["line"], x["cnpj"], x["name"], x["tickers"], x["fixed_income_ids"], x["amount"])
+            for x in section
+        ]
 
     assert lines(body["isentos"]) == [
-        ("09", PETROBRAS.cnpj, PETROBRAS.name, ["PETR4"], "100.00"),
-        ("12", None, "LCI Banco X", [], "20.10"),  # gain of the redemption
-        ("26", HGLG.cnpj, HGLG.name, ["HGLG11"], "11.00"),
+        ("09", PETROBRAS.cnpj, PETROBRAS.name, ["PETR4"], [], "100.00"),
+        ("12", None, "LCI Banco X", [], [lci_id], "20.10"),  # gain of the redemption
+        ("26", HGLG.cnpj, HGLG.name, ["HGLG11"], [], "11.00"),
     ]
-    assert lines(body["exclusiva"]) == [("10", PETROBRAS.cnpj, PETROBRAS.name, ["PETR4"], "42.50")]
+    assert lines(body["exclusiva"]) == [
+        ("10", PETROBRAS.cnpj, PETROBRAS.name, ["PETR4"], [], "42.50")
+    ]
 
     assert len(body["variable_income"]) == 12
     assert not any(m["calculated"] for m in body["variable_income"])  # no sales
@@ -1893,6 +1898,38 @@ def test_declaration_has_every_section():
             "monthly_warning": None,
         }
     ]
+
+
+def test_declaration_names_the_investment_of_a_cdb_opened_and_redeemed_in_the_year():
+    """Not held on either 31/12, so no Bens e Direitos item: the income line
+    carries the investment's id, so the page can still ask its bank's CNPJ."""
+    with declaration_client() as c:
+        fix_today(c, date(2027, 1, 15))
+        cdb = c.post("/fixed-income", json=fixed(product="CDB", name="CDB Banco Y")).json()
+        redeem = c.put(f"/fixed-income/{cdb['id']}/redemption", json={"redeemed_on": "2026-03-04"})
+        assert redeem.status_code == 200
+        body = c.get("/tax/2026/declaration").json()
+        assert c.put(f"/fixed-income/{cdb['id']}/cnpj", json={"cnpj": BANK}).status_code == 200
+        with_bank = c.get("/tax/2026/declaration").json()
+
+    assert body["fixed_income"] == []
+    [line] = body["exclusiva"]
+    assert (line["line"], line["cnpj"], line["name"], line["fixed_income_ids"]) == (
+        "06",
+        None,
+        "CDB Banco Y",
+        [cdb["id"]],
+    )
+    assert warnings_by_code(body)["MISSING_CNPJ"]["fixed_income_ids"] == [cdb["id"]]
+
+    # With the bank's CNPJ, the line is the bank's and still names the investment.
+    [line] = with_bank["exclusiva"]
+    assert (line["cnpj"], line["name"], line["fixed_income_ids"]) == (
+        BANK,
+        "CDB Banco Y",
+        [cdb["id"]],
+    )
+    assert "MISSING_CNPJ" not in warnings_by_code(with_bank)
 
 
 def test_declaration_without_cnpjs_from_b3():

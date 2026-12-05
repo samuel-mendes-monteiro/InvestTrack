@@ -3,8 +3,11 @@ import { useClearCnpj, useSetCnpj, useSetIssuerCnpj } from '../api/queries'
 import { Modal } from '../components/Modal'
 import { formatCnpj } from '../format'
 
-/** Whose CNPJ: a ticker's (the company or fund), or a fixed-income investment's bank. */
-export type CnpjTarget = { kind: 'ticker'; ticker: string; cnpj: string | null } | { kind: 'fixed'; id: number; name: string; cnpj: string | null }
+/**
+ * Whose CNPJ: a ticker's (the company or fund), or the bank of one or more
+ * fixed-income investments (an income line may add up several redeemed there).
+ */
+export type CnpjTarget = { kind: 'ticker'; ticker: string; cnpj: string | null } | { kind: 'fixed'; ids: number[]; name: string; cnpj: string | null }
 
 // "33.000.167/0001-01": the longest way to type a CNPJ, masked.
 const MAX_LENGTH = 18
@@ -22,16 +25,26 @@ export function CnpjDialog({ target, onClose }: { target: CnpjTarget; onClose: (
   const pending = setTicker.isPending || clearTicker.isPending || setIssuer.isPending
   const failed = [setTicker, clearTicker, setIssuer].find((m) => m.isError)?.error
 
+  /** The same bank CNPJ on every investment of the line; the first error stays on screen. */
+  async function setBank(ids: number[], cnpj: string | null) {
+    try {
+      for (const id of ids) await setIssuer.mutateAsync({ id, cnpj })
+      onClose()
+    } catch {
+      // setIssuer.error shows it
+    }
+  }
+
   function save(event: FormEvent) {
     event.preventDefault()
     const cnpj = text.trim()
     if (target.kind === 'ticker') setTicker.mutate({ ticker: target.ticker, cnpj }, { onSuccess: onClose })
-    else setIssuer.mutate({ id: target.id, cnpj: cnpj || null }, { onSuccess: onClose })
+    else void setBank(target.ids, cnpj || null)
   }
 
   function clear() {
     if (target.kind === 'ticker') clearTicker.mutate(target.ticker, { onSuccess: onClose })
-    else setIssuer.mutate({ id: target.id, cnpj: null }, { onSuccess: onClose })
+    else void setBank(target.ids, null)
   }
 
   return (

@@ -66,8 +66,8 @@ function declaration(overrides: Partial<Declaration> = {}): Declaration {
         cnpj: null,
       },
     ],
-    isentos: [{ line: '09', cnpj: '33000167000101', name: 'PETROBRAS', tickers: ['PETR4'], amount: '45.12' }],
-    exclusiva: [{ line: '10', cnpj: null, name: 'ITAUSA', tickers: ['ITSA4'], amount: '18.08' }],
+    isentos: [{ line: '09', cnpj: '33000167000101', name: 'PETROBRAS', tickers: ['PETR4'], fixed_income_ids: [], amount: '45.12' }],
+    exclusiva: [{ line: '10', cnpj: null, name: 'ITAUSA', tickers: ['ITSA4'], fixed_income_ids: [], amount: '18.08' }],
     variable_income: Array.from({ length: 12 }, (_, i) => row(i + 1)),
     warnings: [],
     ...overrides,
@@ -247,6 +247,34 @@ test('offers years back to the first purchase or investment, never a future one'
   const select = screen.getByLabelText('Ano')
   await vi.waitFor(() => expect(within(select).getByRole('option', { name: String(THIS_YEAR - 3) })).toBeInTheDocument())
   expect(within(select).queryByRole('option', { name: String(THIS_YEAR + 1) })).not.toBeInTheDocument()
+})
+
+test('asks the bank CNPJ of investments redeemed within the year, which have no Bens item', async () => {
+  const redeemed = { line: '06', cnpj: null, name: 'CDB Banco Y', tickers: [], fixed_income_ids: [9, 10], amount: '30.00' }
+  const api = routes(
+    declaration({
+      fixed_income: [],
+      exclusiva: [redeemed],
+      warnings: [{ code: 'MISSING_CNPJ', tickers: [], fixed_income_ids: [9, 10], months: [] }],
+    }),
+    {
+      // Only the full list knows their names.
+      'GET /fixed-income': { body: [{ id: 9, name: 'CDB Banco Y' }, { id: 10, name: 'CDB Banco Y 2' }] },
+      'PUT /fixed-income/9/cnpj': { body: {} },
+      'PUT /fixed-income/10/cnpj': { body: {} },
+    },
+  )
+  const user = await openTab()
+
+  expect(await screen.findByText(/Sem CNPJ: CDB Banco Y, CDB Banco Y 2\./)).toBeInTheDocument()
+  const table = screen.getByRole('table', { name: /Tributação Exclusiva/ })
+  await user.click(within(table).getByRole('button', { name: 'Informar CNPJ de CDB Banco Y' }))
+  await user.type(within(screen.getByRole('dialog')).getByLabelText('CNPJ'), '60.701.190/0001-04')
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Salvar' }))
+  await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  // The line adds up both: the bank's CNPJ goes on each.
+  expect(await api.sent('PUT /fixed-income/9/cnpj')).toEqual([{ cnpj: '60.701.190/0001-04' }])
+  expect(await api.sent('PUT /fixed-income/10/cnpj')).toEqual([{ cnpj: '60.701.190/0001-04' }])
 })
 
 test('says the year has not started when the API refuses it', async () => {

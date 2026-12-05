@@ -1247,6 +1247,11 @@ export interface components {
              */
             cnpj: string | null;
             /**
+             * Fixed Income Ids
+             * @description Fixed-income investments whose redemptions make up the line
+             */
+            fixed_income_ids: number[];
+            /**
              * Line
              * @description Line of the income sheet, e.g. '09'
              */

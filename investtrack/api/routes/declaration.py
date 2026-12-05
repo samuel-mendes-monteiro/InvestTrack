@@ -35,7 +35,7 @@ from investtrack.api.schemas import (
 from investtrack.api.views import all_incomes, business_days, sync_market_data
 from investtrack.core import irpf
 from investtrack.core.cnpj import is_valid_cnpj, normalize_cnpj
-from investtrack.core.fixed_income import FixedIncome, Product
+from investtrack.core.fixed_income import FixedIncome
 from investtrack.core.income import Income
 from investtrack.core.portfolio import Operation, OpType, applied_stock_events
 from investtrack.core.tax import TaxClass, TaxMonth
@@ -106,7 +106,7 @@ def declaration(
     paid = {month: p.amount for month, p in payments.items()}
     rows = irpf.variable_income(months, classes, paid, year)
 
-    line_names = _LineNames(names, investments, redemptions, bank_of)
+    line_names = _LineNames(names, investments)
     income_out = [(line.line, _income_line_out(line, line_names)) for line in lines]
     warnings = [
         *_missing_cnpj(
@@ -154,32 +154,16 @@ def _fixed_item_out(item: irpf.FixedIncomeItem, bank_of: dict[int, str]) -> Fixe
 class _LineNames:
     """Who an income line is from, in words: the asset's name, or the investment's."""
 
-    def __init__(
-        self,
-        names: dict[str, str],
-        investments: dict[int, FixedIncome],
-        redemptions: list[irpf.Redemption],
-        bank_of: dict[int, str],
-    ):
+    def __init__(self, names: dict[str, str], investments: dict[int, FixedIncome]):
         self._names = names
         self._investments = investments
-        self._redemptions = redemptions
-        self._bank_of = bank_of
 
     def of(self, line: irpf.IncomeLine) -> str | None:
         if line.tickers:
             return self._names.get(line.tickers[0])
-        if line.payer.startswith("fixed:"):
-            return self._investments[int(line.payer.removeprefix("fixed:"))].name
-        # A bank's CNPJ: the first investment of that kind redeemed there.
-        for red in self._redemptions:
-            if self._bank_of.get(red.key) == line.payer and _line_of(red.product) is line.line:
-                return self._investments[red.key].name
+        if line.fixed_income:  # a bank: named after its first investment on the line
+            return self._investments[line.fixed_income[0]].name
         return None  # line 20: no single payer
-
-
-def _line_of(product: Product) -> irpf.Line:
-    return irpf.Line.FIXED_INCOME if product is Product.CDB else irpf.Line.LCI_LCA
 
 
 def _income_line_out(line: irpf.IncomeLine, names: _LineNames) -> IncomeLineOut:
@@ -189,6 +173,7 @@ def _income_line_out(line: irpf.IncomeLine, names: _LineNames) -> IncomeLineOut:
         cnpj=line.payer if is_valid_cnpj(line.payer) else None,
         name=names.of(line),
         tickers=list(line.tickers),
+        fixed_income_ids=list(line.fixed_income),
         amount=line.amount,
     )
 
