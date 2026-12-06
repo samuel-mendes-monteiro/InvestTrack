@@ -54,7 +54,10 @@ table.ops tbody tr:hover > * {
   margin: 0 0 12px;
 }
 
-/* Phones: each operation becomes a small card, like the positions. */
+/* Phones: each operation becomes a small card, laid out like the positions:
+   two header lines (asset and total, type and date), then the details as a
+   compact list, label left and value right, then the actions. The checkbox
+   gets a fixed narrow column, so rows without one (fixed income) still line up. */
 @media (max-width: 640px) {
   table.ops thead {
     position: absolute;
@@ -71,14 +74,17 @@ table.ops tbody tr:hover > * {
 
   table.ops tbody tr {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: 20px minmax(0, 1fr) auto; /* 20px: the checkbox, or its empty place */
     grid-template-areas:
-      'ticker total'
-      'type date'
-      'qty price'
-      'fees actions';
-    gap: 6px 12px;
-    padding: 12px 0;
+      'select ticker total'
+      '. type date'
+      '. qty qty'
+      '. price price'
+      '. fees fees'
+      '. wallet wallet'
+      '. actions actions';
+    gap: 2px 12px;
+    padding: 14px 0;
     border-bottom: 1px solid var(--border);
   }
 
@@ -97,20 +103,49 @@ table.ops tbody tr:hover > * {
     text-align: left !important;
   }
 
+  table.ops .op-select { grid-area: select; align-self: center; }
   table.ops .op-ticker { grid-area: ticker; font-size: 1.05rem; }
   table.ops .op-total { grid-area: total; font-size: 1.05rem; text-align: right !important; }
   table.ops .op-type { grid-area: type; }
-  table.ops .op-date { grid-area: date; color: var(--muted); text-align: right !important; }
-  table.ops .op-qty { grid-area: qty; }
-  table.ops .op-price { grid-area: price; text-align: right !important; }
+  table.ops .op-date { grid-area: date; align-self: center; color: var(--muted); font-size: 0.85rem; text-align: right !important; }
+  table.ops .op-qty { grid-area: qty; margin-top: 8px; }
+  table.ops .op-price { grid-area: price; }
   table.ops .op-fees { grid-area: fees; }
-  table.ops .op-actions { grid-area: actions; align-self: end; }
+  table.ops .op-wallet { grid-area: wallet; }
+  table.ops .op-actions { grid-area: actions; margin-top: 8px; }
+
+  /* Without them, Carteira is the first detail line and takes the gap under the header. */
+  table.ops tr:has(.op-none) .op-wallet {
+    margin-top: 8px;
+  }
+
+  /* The detail list: label and value on one line, pushed to the edges. */
+  table.ops td[data-label] {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 0.9rem;
+  }
 
   table.ops td[data-label]::before {
     content: attr(data-label);
-    display: block;
     color: var(--muted);
-    font-size: 0.75rem;
+  }
+
+  /* Fixed income has no quantity, price or fees: on the desktop the columns
+     show "—", on a phone the lines go away. After the detail list's
+     display: flex, which has the same specificity. */
+  table.ops td.op-none {
+    display: none;
+  }
+
+  table.ops .row-actions {
+    justify-content: flex-end;
+  }
+
+  table.ops .row-actions button {
+    padding: 4px 12px;
+    font-size: 0.85rem;
   }
 }
 

@@ -129,4 +129,4 @@ button.copy.compact:hover {
 }
 
 /* The wallet picker sits after the brand. On phones the nav leaves for the
-   bottom bar, so the select shrinks instead of pushing the buttons off screen. */
+   drawer, so the select shrinks instead of pushing the buttons off screen. */

@@ -262,13 +262,13 @@ export function OperationsPage() {
                     {r.asset}
                     {r.tag && <span className="muted small-tag"> {r.tag}</span>}
                   </th>
-                  <td className="num op-qty" data-label="Qtd">
+                  <td className={`num op-qty${r.op ? '' : ' op-none'}`} data-label="Qtd">
                     {r.op ? quantity(r.op.quantity) : '—'}
                   </td>
-                  <td className="num op-price" data-label="Preço">
+                  <td className={`num op-price${r.op ? '' : ' op-none'}`} data-label="Preço">
                     {r.op ? brl(r.op.price) : '—'}
                   </td>
-                  <td className="num op-fees" data-label="Taxas">
+                  <td className={`num op-fees${r.op ? '' : ' op-none'}`} data-label="Taxas">
                     {r.op ? brl(r.op.fees) : '—'}
                   </td>
                   <td className="num op-total">{brl(r.total)}</td>

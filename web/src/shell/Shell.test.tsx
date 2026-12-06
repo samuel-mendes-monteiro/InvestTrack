@@ -1,4 +1,5 @@
 import { screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import { beforeEach, expect, test } from 'vitest'
 import { resetSession } from '../api/session'
 import App from '../App'
@@ -46,4 +47,27 @@ test('one picker and one account button', async () => {
   expect(await screen.findAllByRole('button', { name: /^Carteira:/ })).toHaveLength(1)
   expect(await screen.findAllByRole('button', { name: 'Conta de ana@example.com' })).toHaveLength(1)
   expect(screen.getByRole('navigation', { name: 'Áreas' })).toBeInTheDocument()
+})
+
+test('the menu button opens the areas drawer; Escape and picking an area close it', async () => {
+  const user = userEvent.setup()
+  fakeApi({ 'GET /auth/me': ME })
+  renderWithApp(<App />)
+  const toggle = await screen.findByRole('button', { name: 'Abrir menu' })
+  const nav = screen.getByRole('navigation', { name: 'Áreas' })
+  expect(toggle).toHaveAttribute('aria-expanded', 'false')
+
+  await user.click(toggle)
+  expect(toggle).toHaveAttribute('aria-expanded', 'true')
+  expect(nav).toHaveClass('open')
+  expect(screen.getByRole('button', { name: 'Fechar menu' })).toHaveFocus()
+
+  await user.keyboard('{Escape}')
+  expect(nav).not.toHaveClass('open')
+  expect(toggle).toHaveFocus()
+
+  await user.click(toggle)
+  await user.click(screen.getByRole('link', { name: 'Proventos' }))
+  expect(nav).not.toHaveClass('open')
+  expect(await screen.findByRole('heading', { level: 1, name: 'Proventos' })).toBeInTheDocument()
 })
