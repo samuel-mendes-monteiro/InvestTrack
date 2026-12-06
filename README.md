@@ -13,7 +13,7 @@
 
 Create an account, import your B3 statement and see your portfolio, also on your phone. It runs on free plans, so the first visit after a quiet while takes up to a minute to wake the server.
 
-![Carteira: net worth, totals, cumulative return against CDI and Ibovespa, and the allocation](docs/images/portfolio.jpg)
+![Carteira: net worth, totals, cumulative return against CDI and Ibovespa, the allocation and the goal wallets](docs/images/portfolio.jpg)
 
 ## The problem
 
@@ -37,13 +37,13 @@ InvestTrack is a web app where each person, with their own account, records thei
 - a price suggested as you type a trade: the current quote for today, or B3's official close for an earlier day
 - **goal wallets** (*carteiras por objetivo*): separate trades, fixed income and income by goal (retirement, a trip), each with an optional target amount and month and its progress
 
-![Rentabilidade: return split into prices and income, with the income switch](docs/images/performance.jpg)
+![Rentabilidade: cumulative return against CDI and Ibovespa, split into prices and income, with the income switch](docs/images/performance.jpg)
 
-A new account is greeted with the ways to start (importing the statement, with a [step-by-step guide](web/src/help/ImportGuidePage.tsx), a first buy, or fixed income), and the profile page changes the password or deletes the account with all of its data. Visitors see a product page before the login.
+A new account is greeted with the ways to start (importing the statement, with a [step-by-step guide](web/src/help/ImportGuidePage.tsx), a first buy, or fixed income), and the profile page changes the password, downloads everything the account entered (JSON) or deletes the account with all of its data. Visitors see a product page before the login.
 
 Quotes from B3 are fetched automatically from [brapi.dev](https://brapi.dev), and income events from B3's own website. Invalid operations, such as selling more shares than you own on that date, are refused with a clear message:
 
-![Selling more than owned is refused](docs/images/validation.jpg)
+![Selling more than owned is refused, and the message says which wallet holds the shares](docs/images/validation.jpg)
 
 ## Core design principle
 
