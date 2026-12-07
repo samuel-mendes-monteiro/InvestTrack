@@ -164,3 +164,43 @@ button.primary:hover:not(:disabled) {
 .spacer {
   flex: 1;
 }
+
+/* A field with suggestions under it (the ticker): a floating list as wide as
+   the field, one row per option, the active one raised. */
+.combobox {
+  position: relative;
+}
+
+.combobox > input {
+  width: 100%;
+}
+
+.combobox-list {
+  position: absolute;
+  z-index: 20;
+  top: calc(100% + 4px);
+  right: 0;
+  left: 0;
+  max-height: 280px;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  box-shadow: var(--shadow-float);
+}
+
+.combobox-list li {
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.combobox-list li[aria-selected='true'] {
+  background: var(--raised);
+}

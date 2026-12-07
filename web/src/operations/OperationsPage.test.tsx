@@ -306,16 +306,30 @@ test("editing with a new date follows that day's close, unless a price was typed
 
 const WALLETS = [wallet(), wallet({ id: 4, name: 'Viagem' })]
 
-test('suggests B3 tickers starting with what was typed', async () => {
-  fakeApi({ 'GET /tickers': { body: ['PETR3', 'PETR4', 'PETZ3', 'VALE3'] } })
-  const { container } = renderWithApp(<OperationForm onClose={() => {}} />)
-  const field = screen.getByLabelText('Ticker')
-  const options = () => [...container.querySelectorAll(`datalist#${CSS.escape(field.getAttribute('list')!)} option`)].map((o) => o.getAttribute('value'))
+test('suggests B3 tickers as the ticker is typed, picked by keyboard or mouse', async () => {
+  fakeApi({ 'GET /tickers': { body: ['ABEV3', 'BBAS3', 'BBDC3', 'BBDC4', 'PETR3', 'PETR4', 'VBBR3'] } })
+  renderWithApp(<OperationForm onClose={() => {}} />)
+  const user = userEvent.setup()
+  const field = screen.getByRole('combobox', { name: 'Ticker' })
+  const options = () => {
+    const list = screen.queryByRole('listbox')
+    return list ? within(list).getAllByRole('option').map((o) => o.textContent) : []
+  }
 
-  await userEvent.type(field, 'pet')
-  await vi.waitFor(() => expect(options()).toEqual(['PETR3', 'PETR4', 'PETZ3']))
-  await userEvent.type(field, 'r4')
-  expect(options()).toEqual([]) // complete: nothing left to suggest
+  await user.type(field, 'bb')
+  // Starting with it first, then containing it.
+  await vi.waitFor(() => expect(options()).toEqual(['BBAS3', 'BBDC3', 'BBDC4', 'VBBR3']))
+  await user.keyboard('{ArrowDown}{ArrowDown}{Enter}')
+  expect(field).toHaveValue('BBDC4')
+  expect(screen.queryByRole('listbox')).not.toBeInTheDocument()
+
+  await user.clear(field)
+  await user.type(field, 'pet')
+  await user.click(within(screen.getByRole('listbox')).getByRole('option', { name: 'PETR3' }))
+  expect(field).toHaveValue('PETR3')
+
+  await user.type(field, 'x')
+  expect(screen.queryByRole('listbox')).not.toBeInTheDocument() // nothing matches: free typing
 })
 
 test('shows where a new operation goes', async () => {

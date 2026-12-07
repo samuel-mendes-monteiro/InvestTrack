@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type FormEvent } from 'react'
+import { useEffect, useState, type FormEvent } from 'react'
 import {
   useCreateOperation,
   usePriceOn,
@@ -9,6 +9,7 @@ import {
   type Schemas,
 } from '../api/queries'
 import { Modal } from '../components/Modal'
+import { TickerInput } from '../components/TickerInput'
 import { brDate, brl, decimalField, quantity, todayIso } from '../format'
 import { ASSET_TYPES, OP_TYPES } from '../labels'
 import { WalletLine } from '../wallets/WalletLine'
@@ -94,12 +95,7 @@ export function OperationFields({ operation, onClose }: { operation?: Operation;
   const update = useUpdateOperation()
   const mutation = operation ? update : create
 
-  const tickerList = useId()
   const known = useTickers().data ?? []
-  // A few suggestions starting with what was typed; none for an empty field,
-  // nor once the ticker is complete (the browser would list it again).
-  const typedTicker = fields.ticker.trim().toUpperCase()
-  const suggestions = typedTicker ? known.filter((t) => t.startsWith(typedTicker) && t !== typedTicker).slice(0, 12) : []
 
   // The date waits too: typed over in Chrome, it changes once per segment, and
   // the year passes through 0002, 0020 and 0202. Asking for each queued half a
@@ -155,19 +151,12 @@ export function OperationFields({ operation, onClose }: { operation?: Operation;
       <div className="grid2">
         <label>
           Ticker
-          <input
+          <TickerInput
             value={fields.ticker}
-            onChange={setPriced('ticker')}
+            onChange={(value) => setPriced('ticker')({ target: { value } })}
+            tickers={known}
             placeholder="PETR4"
-            autoCapitalize="characters"
-            autoComplete="off"
-            list={tickerList}
           />
-          <datalist id={tickerList}>
-            {suggestions.map((t) => (
-              <option key={t} value={t} />
-            ))}
-          </datalist>
         </label>
         <label>
           Classe do ativo
