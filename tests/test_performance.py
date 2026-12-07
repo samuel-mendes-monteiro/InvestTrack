@@ -47,6 +47,22 @@ def test_new_money_does_not_change_the_return():
     assert history[2].flow == Decimal("11000")
 
 
+def test_a_buy_much_larger_than_the_portfolio_does_not_inflate_the_return():
+    # R$ 10 held; R$ 1000 of another asset bought that closes 10% up. The R$ 100
+    # gain was made by R$ 1010, not by the R$ 10 there at the previous close.
+    ops = [buy(D[0], "1", "10"), buy(D[1], "100", "10", ticker="VALE3")]
+    prices = closes("10", "10") | closes(None, "11", ticker="VALE3")
+    history = portfolio_history(ops, D[:2], prices)
+    assert twr(history) == [0, round(Decimal(1110) / 1010 * 100 - 100, 4)]  # 9.901%, not 1000%
+
+
+def test_a_sale_counts_until_its_price():
+    # The sold shares earned from the previous close to the trade price.
+    ops = [buy(D[0], "100", "10"), sell(D[1], "50", "12")]
+    history = portfolio_history(ops, D[:2], closes("10", "11"))
+    assert twr(history) == [0, round(Decimal(50 * 11 + 50 * 12) / 1000 * 100 - 100, 4)]
+
+
 def test_fees_lower_the_return():
     history = portfolio_history([buy(D[0], "100", "10", fees="10")], D[:1], closes("10"))
     assert history[0].twr == Decimal("1000") / Decimal("1010") - 1

@@ -86,11 +86,11 @@ Stock events are applied by B3 to the total, with floor rounding, and rounding e
 **Performance** is the time-weighted return (TWR), which measures how the assets did regardless of when money was put in or taken out:
 
 ```
-daily_return = (value_at_close + income_paid − net_flow) / previous_value − 1
+daily_return = (value_at_close + income_paid + money_out) / (previous_value + money_in) − 1
 TWR          = (1 + r₁) × (1 + r₂) × … − 1
 ```
 
-- Buys are inflows and sells are outflows (fees included), assumed at the end of the day: a buy's first day counts from the trade price to the close. Putting in ten times more money doesn't change the return.
+- Buys are inflows and sells are outflows (fees included). Money put in works from the start of the day and money taken out until its end: a buy's first day counts from the trade price to the close, on top of what was already there, and a sale counts from the previous close to its price. Putting in ten times more money doesn't change the return, and a large buy into a small portfolio doesn't inflate it (R$ 1000 bought into R$ 10, closing 10% up, is +9.9%, not +1000%).
 - Income counts as return, net of withheld tax.
 - Shares are valued at the official close of each day. A day without trades in an asset uses its last close.
 - The CDI is accumulated over the same days (each day's rate is earned overnight), and the Ibovespa from the close before the first trade.

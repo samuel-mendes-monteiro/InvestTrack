@@ -6,15 +6,21 @@ Why TWR: the portfolio's value grows when you invest more money, but that
 is not return. TWR measures each day's return net of the money that came
 in or out, and chains the days together:
 
-    r_d = (V_d + I_d - F_d) / V_{d-1} - 1        TWR = (1 + r_1)(1 + r_2)... - 1
+    r_d = (V_d + I_d + S_d) / (V_{d-1} + B_d) - 1        TWR = (1 + r_1)(1 + r_2)... - 1
 
 V_d: value at the close of day d (shares x closing price)
-F_d: net flow of day d (buys add money, sells take it out, fees included)
+B_d: money put in on day d (buys, fees included)
+S_d: money taken out on day d (sales, net of fees)
 I_d: income paid on day d (counted as return: it is money the assets produced)
 
-Flows are assumed at the end of the day, so a buy's first-day return is
-measured from the trade price to that day's close. This is the usual
-daily approximation and is the same rule for every day.
+Money put in works from the start of the day and money taken out until its
+end. A buy then earns from the trade price to the close on top of what was
+there, and a sale earns from the previous close to the trade price.
+
+Why not net the day's flows at the end of the day: the gain of a buy's first
+day would be divided by the previous close alone. Buying R$ 1000 into a
+R$ 10 portfolio and closing 10% up would read as +1000% instead of +9.9%,
+and a small portfolio that receives a large buy would distort the whole TWR.
 """
 
 import calendar
@@ -80,12 +86,20 @@ def portfolio_history(
     stock_events = list(stock_events)
 
     ops_by_ticker: dict[str, list[Operation]] = defaultdict(list)
-    flows: dict[date, Decimal] = defaultdict(lambda: ZERO)
+    money_in: dict[date, Decimal] = defaultdict(lambda: ZERO)
+    money_out: dict[date, Decimal] = defaultdict(lambda: ZERO)
+
+    def add_flow(day: date, flow: Decimal) -> None:
+        if flow > 0:
+            money_in[day] += flow
+        else:
+            money_out[day] -= flow
+
     for op in operations:
         ops_by_ticker[op.ticker].append(op)
         day = _next_trading_day(op.date, trading_days)
         if day is not None:
-            flows[day] += _flow(op)
+            add_flow(day, _flow(op))
 
     paid: dict[date, Decimal] = defaultdict(lambda: ZERO)
     for income in incomes:
@@ -94,7 +108,7 @@ def portfolio_history(
             paid[day] += income.net
 
     for day, flow in other_flows.items():
-        flows[day] += flow
+        add_flow(day, flow)
     starts = [op.date for op in operations] + list(other_flows)
     first_day = _next_trading_day(min(starts), trading_days)
     last_price: dict[str, Decimal] = {}
@@ -123,17 +137,15 @@ def portfolio_history(
             ),
             other_values.get(day, ZERO),
         )
-        flow, income = flows[day], paid[day]
+        put_in, taken_out, income = money_in[day], money_out[day], paid[day]
 
-        if previous_value > 0:
-            daily_return = (value + income - flow) / previous_value - 1
-        elif flow > 0:  # first money in, or back in after selling everything
-            daily_return = (value + income) / flow - 1
-        else:
-            daily_return = ZERO
+        # Also the first day, or back in after selling everything: the base is
+        # then only the money put in.
+        base = previous_value + put_in
+        daily_return = (value + income + taken_out) / base - 1 if base > 0 else ZERO
         index *= 1 + daily_return
 
-        history.append(DailyValue(day, value, flow, income, index - 1))
+        history.append(DailyValue(day, value, put_in - taken_out, income, index - 1))
         previous_value = value
     return history
 
