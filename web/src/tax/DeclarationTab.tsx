@@ -16,7 +16,6 @@ import {
   MONTH_NAMES,
   previewBanner,
   SPLIT_NOTE,
-  TAX_FOOTER,
 } from './labels'
 
 type Brl = (value: string | null | undefined) => string
@@ -333,7 +332,6 @@ function VariableIncomeSection({ data, onEditOpening }: { data: Declaration; onE
         </table>
       </div>
       <p className="chart-note">{SPLIT_NOTE}</p>
-      <p className="chart-note">{TAX_FOOTER}</p>
     </Section>
   )
 }

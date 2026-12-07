@@ -1,5 +1,6 @@
 import { useId, useState } from 'react'
 import { useFixedIncome, useMarkDarfPaid, useOperations, useTaxSettings, useTaxYear, useUnmarkDarfPaid, type TaxMonth } from '../api/queries'
+import { NoticeIcon } from '../components/Icons'
 import { useConfirm } from '../components/useConfirm'
 import { brDate, isZero, sumDecimals, todayIso } from '../format'
 import { usePrivateFormat } from '../privacy'
@@ -7,7 +8,7 @@ import { useSelectedWallet } from '../wallets/selection'
 import { DeclarationTab } from './DeclarationTab'
 import { OpeningBalanceDialog } from './OpeningBalanceDialog'
 import { TaxMonthDetail } from './TaxMonthDetail'
-import { dayMonth, EXCLUDED_NOTE, EXEMPTION_LIMIT, FEES_NOTE, MONTH_ABBR, MONTH_NAMES, SAME_DAY_NOTE, TAX_FOOTER } from './labels'
+import { dayMonth, EXCLUDED_NOTE, EXEMPTION_LIMIT, FEES_NOTE, MONTH_ABBR, MONTH_NAMES, SAME_DAY_NOTE, TAX_DISCLAIMER } from './labels'
 
 type Tab = 'monthly' | 'annual'
 const TABS: { value: Tab; label: string }[] = [
@@ -100,6 +101,10 @@ export function TaxPage() {
           </label>
           <button onClick={() => setEditingBalance(true)}>Prejuízos iniciais</button>
         </div>
+        <p className="alert disclaimer">
+          <NoticeIcon />
+          <span>{TAX_DISCLAIMER}</span>
+        </p>
         {wallet !== null && <p className="muted">O imposto considera todas as carteiras.</p>}
         <div role="tablist" className="tabs tax-tabs">
           {TABS.map((t) => (
@@ -192,7 +197,6 @@ export function TaxPage() {
                 ))}
               </ul>
             )}
-            <p className="chart-note">{TAX_FOOTER}</p>
           </div>
         )}
       </section>

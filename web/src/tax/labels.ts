@@ -20,8 +20,10 @@ export const TAX_CLASSES: Record<Schemas['TaxClass'], string> = {
 export const EXEMPTION_LIMIT = '20000'
 
 /** Under every tax view, monthly and annual. */
-export const TAX_FOOTER =
-  'Os números são informativos e não substituem os informes da corretora, da B3 nem um contador na declaração do Imposto de Renda.'
+// Shown at the top of the tax page, over both tabs: the user checks the
+// numbers before paying a DARF or filing, not after.
+export const TAX_DISCLAIMER =
+  'Confira os dados antes de pagar um DARF ou declarar: os números são informativos e não substituem os informes da corretora, da B3 nem um contador.'
 
 // The monthly page's warnings, as they read in the annual declaration too.
 export const FEES_NOTE =

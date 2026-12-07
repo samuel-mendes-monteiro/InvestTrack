@@ -1,3 +1,15 @@
+/* The disclaimer over both tabs: the plain notice, with an icon in front. */
+.alert.disclaimer {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.alert.disclaimer .icon {
+  flex: none;
+  color: var(--muted);
+}
+
 /* --- Declaração anual ---------------------------------------------------- */
 
 /* The tabs sit under the card's head, flush with the card's content. */

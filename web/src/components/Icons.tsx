@@ -22,6 +22,15 @@ function Icon({ children }: { children: ReactNode }) {
   )
 }
 
+// A sheet with lines: a note to read before acting on the numbers.
+export const NoticeIcon = () => (
+  <Icon>
+    <path d="M6 3h9l4 4v13a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1Z" />
+    <path d="M14 3v5h5" />
+    <path d="M8.5 12.5h7M8.5 16h5" />
+  </Icon>
+)
+
 export const WalletIcon = () => (
   <Icon>
     <path d="M4 7h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a1 1 0 0 1-1-1V7Z" />

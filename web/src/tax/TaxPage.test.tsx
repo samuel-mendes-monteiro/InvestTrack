@@ -363,3 +363,13 @@ test('asks for operations and fixed income of every wallet, whichever is selecte
     expect(new URL(r.url).searchParams.has('wallet')).toBe(false)
   }
 })
+
+test('shows the disclaimer once, over both tabs', async () => {
+  routes({
+    [`GET /tax/${THIS_YEAR}/declaration`]: { status: 422, body: { detail: { code: 'YEAR_NOT_STARTED', message: 'x' } } },
+  })
+  renderWithApp(<TaxPage />)
+  expect(await screen.findAllByText(/Confira os dados antes de pagar um DARF/)).toHaveLength(1)
+  await userEvent.click(await screen.findByRole('tab', { name: 'Declaração anual' }))
+  expect(screen.getAllByText(/Confira os dados antes de pagar um DARF/)).toHaveLength(1)
+})
