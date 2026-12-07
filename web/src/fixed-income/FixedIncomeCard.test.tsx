@@ -137,22 +137,21 @@ test('partial redemptions can be deleted from the dialog', async () => {
   await vi.waitFor(() => expect(api.requests.some((r) => r.method === 'DELETE')).toBe(true))
 })
 
-test('deleting an investment is in the edit form, asks first and closes it', async () => {
-  fakeApi({ 'GET /fixed-income': { body: [fixedIncome()] }, 'DELETE /fixed-income/1': { status: 204 } })
+test('deleting an investment is on its row, asks first', async () => {
+  const api = fakeApi({ 'GET /fixed-income': { body: [fixedIncome()] }, 'DELETE /fixed-income/1': { status: 204 } })
   renderWithApp(<FixedIncomeCard />)
   const user = userEvent.setup()
 
-  await user.click(await screen.findByRole('button', { name: 'Resgatar CDB Banco X' }))
-  expect(screen.queryByRole('button', { name: 'Apagar aplicação' })).not.toBeInTheDocument()
-  await user.click(screen.getByRole('button', { name: 'Fechar' }))
+  await user.click(await screen.findByRole('button', { name: 'Editar CDB Banco X' }))
+  const form = screen.getByRole('dialog', { name: 'Editar CDB Banco X' })
+  expect(within(form).queryByRole('button', { name: /Apagar/ })).not.toBeInTheDocument()
+  await user.click(within(form).getByRole('button', { name: 'Cancelar' }))
 
-  await user.click(screen.getByRole('button', { name: 'Editar CDB Banco X' }))
-  await user.click(screen.getByRole('button', { name: 'Apagar aplicação' }))
-
+  await user.click(screen.getByRole('button', { name: 'Apagar CDB Banco X' }))
   const dialog = screen.getByRole('dialog', { name: 'Apagar aplicação?' })
   expect(dialog).toHaveTextContent('CDB Banco X, com os resgates dela')
   await user.click(within(dialog).getByRole('button', { name: 'Apagar' }))
-  await vi.waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  await vi.waitFor(() => expect(api.requests.some((r) => r.method === 'DELETE')).toBe(true))
 })
 
 test('while the CDI is syncing, totals are unknown and the list refetches by itself', async () => {
@@ -193,18 +192,15 @@ test('an investment can be edited from its row', async () => {
   expect(sent).toMatchObject({ name: 'CDB Banco Y', product: 'CDB', rate: '110', amount: '5000' })
 })
 
-test('Esc on the delete question closes only the question, not the form under it', async () => {
+test('cancelling the delete question deletes nothing', async () => {
   const api = fakeApi({ 'GET /fixed-income': { body: [fixedIncome()] } })
   renderWithApp(<FixedIncomeCard />)
   const user = userEvent.setup()
 
-  await user.click(await screen.findByRole('button', { name: 'Editar CDB Banco X' }))
-  await user.click(screen.getByRole('button', { name: 'Apagar aplicação' }))
+  await user.click(await screen.findByRole('button', { name: 'Apagar CDB Banco X' }))
   await user.keyboard('{Escape}')
-
   expect(screen.queryByRole('dialog', { name: 'Apagar aplicação?' })).not.toBeInTheDocument()
-  expect(screen.getByRole('button', { name: 'Apagar aplicação' })).toBeInTheDocument() // form still open
-  await user.click(screen.getByRole('button', { name: 'Apagar aplicação' }))
+  await user.click(screen.getByRole('button', { name: 'Apagar CDB Banco X' }))
   await user.click(within(screen.getByRole('dialog', { name: 'Apagar aplicação?' })).getByRole('button', { name: 'Cancelar' }))
   expect(api.requests.some((r) => r.method === 'DELETE')).toBe(false)
 })

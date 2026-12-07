@@ -2,13 +2,11 @@ import { useState, type FormEvent } from 'react'
 import { ApiError } from '../api/errors'
 import {
   useCreateFixedIncome,
-  useDeleteFixedIncome,
   useUpdateFixedIncome,
   type FixedIncome,
   type FixedIncomeInput,
   type Schemas,
 } from '../api/queries'
-import { useConfirm } from '../components/useConfirm'
 import { decimalField, quantity, todayIso } from '../format'
 import { FI_INDEXERS, FI_PRODUCTS } from '../labels'
 import { WalletLine } from '../wallets/WalletLine'
@@ -45,18 +43,8 @@ export function FixedIncomeForm({ investment, onClose }: { investment?: FixedInc
   const [invalid, setInvalid] = useState<string | null>(null)
   const create = useCreateFixedIncome()
   const update = useUpdateFixedIncome()
-  const remove = useDeleteFixedIncome()
-  const confirm = useConfirm()
   const mutation = investment ? update : create
-  const busy = mutation.isPending || remove.isPending
-
-  async function deleteInvestment() {
-    if (!investment) return
-    const message = `${investment.name}, com os resgates dela. Isso não pode ser desfeito.`
-    if (await confirm({ title: 'Apagar aplicação?', message })) {
-      remove.mutate(investment.id, { onSuccess: onClose })
-    }
-  }
+  const busy = mutation.isPending
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -81,7 +69,7 @@ export function FixedIncomeForm({ investment, onClose }: { investment?: FixedInc
     else create.mutate(body, { onSuccess: onClose })
   }
 
-  const failed = mutation.error ?? remove.error
+  const failed = mutation.error
   // When editing, "too large" means a withdrawal already made no longer fits the new numbers.
   const error =
     invalid ??
@@ -141,11 +129,6 @@ export function FixedIncomeForm({ investment, onClose }: { investment?: FixedInc
         </p>
       )}
       <div className="actions">
-        {investment && (
-          <button type="button" className="push-left danger" onClick={deleteInvestment} disabled={busy}>
-            Apagar aplicação
-          </button>
-        )}
         <button type="button" onClick={onClose}>
           Cancelar
         </button>

@@ -5,12 +5,13 @@ import { brDate, pct, sumDecimals, toneOf } from '../format'
 import { usePrivateFormat } from '../privacy'
 import { FI_STATUS } from '../labels'
 import { FixedIncomeForm } from './FixedIncomeForm'
+import { useDeleteInvestment } from './useDeleteInvestment'
 import { InvestmentDialog } from './InvestmentDialog'
 import { rateLabel } from './rate'
 
 /**
- * Fixed income on the Carteira: each investment with its values, and the
- * dialog to redeem or delete it. New ones come from the "Nova operação" button.
+ * Fixed income on the Carteira: each investment with its values, and its
+ * actions: edit, redeem, delete. New ones come from the "Nova operação" button.
  */
 export function FixedIncomeCard() {
   const { brl } = usePrivateFormat()
@@ -18,6 +19,7 @@ export function FixedIncomeCard() {
   // The id, not the object: the dialog must show the refetched numbers after a change.
   const [openId, setOpenId] = useState<number | null>(null)
   const [editingId, setEditingId] = useState<number | null>(null)
+  const deleteFi = useDeleteInvestment()
 
   if (investments.isPending) return null // the rest of the Carteira shows meanwhile
   if (investments.isError) return <p className="alert error">{investments.error.message}</p>
@@ -39,6 +41,11 @@ export function FixedIncomeCard() {
         <h2 id="fixed-income-title">Renda fixa</h2>
         <span className="muted">{active.length === 1 ? '1 aplicação ativa' : `${active.length} aplicações ativas`}</span>
       </div>
+      {deleteFi.remove.isError && (
+        <p className="alert error" role="alert">
+          Não foi possível apagar: {deleteFi.remove.error.message}
+        </p>
+      )}
       {all.some((f) => f.as_of == null) && (
         <p className="alert warning">Aguardando o histórico do CDI. Os valores aparecem sozinhos em instantes.</p>
       )}
@@ -106,6 +113,14 @@ export function FixedIncomeCard() {
                     </button>
                     <button onClick={() => setOpenId(f.id)} aria-label={`Resgatar ${f.name}`}>
                       Resgatar…
+                    </button>
+                    <button
+                      className="danger"
+                      onClick={() => deleteFi.ask(f)}
+                      disabled={deleteFi.remove.isPending}
+                      aria-label={`Apagar ${f.name}`}
+                    >
+                      Apagar
                     </button>
                   </div>
                 </td>

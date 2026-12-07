@@ -385,6 +385,21 @@ test('checking rows swaps the tools for the selection bar', async () => {
   expect(screen.getByLabelText('Ativo')).toBeInTheDocument()
 })
 
+test('fixed income is deleted from its row, like a trade', async () => {
+  const api = fakeApi({
+    'GET /operations': { body: [] },
+    'GET /fixed-income': { body: [fixedIncome({ id: 7 })] },
+    'GET /stock-events': { body: [] },
+    'DELETE /fixed-income/7': { status: 204 },
+  })
+  renderWithApp(<OperationsPage />)
+  const user = userEvent.setup()
+
+  await user.click(await screen.findByRole('button', { name: 'Apagar CDB Banco X' }))
+  await user.click(within(screen.getByRole('dialog', { name: 'Apagar aplicação?' })).getByRole('button', { name: 'Apagar' }))
+  await vi.waitFor(() => expect(api.requests.some((r) => r.method === 'DELETE' && r.url.endsWith('/fixed-income/7'))).toBe(true))
+})
+
 test('moves fixed income alone', async () => {
   const api = fakeApi({
     'GET /operations': { body: [] },

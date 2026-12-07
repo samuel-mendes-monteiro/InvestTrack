@@ -7,6 +7,7 @@ import { Metric } from '../components/Metric'
 import { Modal } from '../components/Modal'
 import { FixedIncomeForm } from '../fixed-income/FixedIncomeForm'
 import { InvestmentDialog } from '../fixed-income/InvestmentDialog'
+import { useDeleteInvestment } from '../fixed-income/useDeleteInvestment'
 import { brDate, multiplyDecimals, sumDecimals } from '../format'
 import { usePrivateFormat } from '../privacy'
 import { OP_TYPES } from '../labels'
@@ -96,6 +97,7 @@ export function OperationsPage() {
   const remove = useDeleteOperation()
   const move = useMoveOperations()
   const moveFi = useMoveFixedIncome()
+  const deleteFi = useDeleteInvestment()
   const selectedWallet = useSelectedWallet()
   const walletName = useWalletName()
   const [checked, setChecked] = useState<number[]>([])
@@ -193,6 +195,11 @@ export function OperationsPage() {
       {moveFi.isError && (
         <p className="alert error" role="alert">
           Não foi possível mover: {moveFi.error.message}
+        </p>
+      )}
+      {deleteFi.remove.isError && (
+        <p className="alert error" role="alert">
+          Não foi possível apagar: {deleteFi.remove.error.message}
         </p>
       )}
       {remove.isError && (
@@ -350,9 +357,19 @@ export function OperationsPage() {
                             Resgates…
                           </button>
                         ) : (
-                          <button onClick={() => setEditingFi(r.fi!.investment.id)} aria-label={`Editar ${r.asset}`}>
-                            Editar
-                          </button>
+                          <>
+                            <button onClick={() => setEditingFi(r.fi!.investment.id)} aria-label={`Editar ${r.asset}`}>
+                              Editar
+                            </button>
+                            <button
+                              className="danger"
+                              onClick={() => deleteFi.ask(r.fi!.investment)}
+                              disabled={deleteFi.remove.isPending}
+                              aria-label={`Apagar ${r.asset}`}
+                            >
+                              Apagar
+                            </button>
+                          </>
                         ))}
                     </div>
                   </td>
