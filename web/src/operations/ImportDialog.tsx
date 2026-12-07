@@ -1,6 +1,6 @@
 import { useState } from 'react'
-import { Link } from 'react-router'
-import { useImport, usePreviewImport } from '../api/queries'
+import { Link, useNavigate } from 'react-router'
+import { useImport, usePreviewImport, useWalletNames } from '../api/queries'
 import { domainMessage } from '../api/errors'
 import { Modal } from '../components/Modal'
 import { Metric } from '../components/Metric'
@@ -16,6 +16,14 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
   const [file, setFile] = useState<File | null>(null)
   const preview = usePreviewImport()
   const save = useImport()
+  const navigate = useNavigate()
+  const hasWallets = (useWalletNames().data?.length ?? 0) > 0
+
+  /** The history, where the new trades get sorted into their wallets. */
+  function showOperations() {
+    onClose()
+    navigate('/operacoes')
+  }
 
   function choose(chosen: File | null) {
     setFile(chosen)
@@ -59,6 +67,7 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
         {imported != null && (
           <p className="alert success" role="status">
             {imported} {imported === 1 ? 'operação importada' : 'operações importadas'}.
+            {imported > 0 && hasWallets && ' Em Operações, marque as que são de outra carteira e use “Mover para…”.'}
           </p>
         )}
 
@@ -157,6 +166,11 @@ export function ImportDialog({ onClose }: { onClose: () => void }) {
 
         <div className="actions">
           <button onClick={onClose}>{save.data ? 'Fechar' : 'Cancelar'}</button>
+          {!!imported && (
+            <button className="primary" onClick={showOperations}>
+              {hasWallets ? 'Organizar nas carteiras' : 'Ver operações'}
+            </button>
+          )}
           {!save.data && (
             <button
               className="primary"

@@ -3,7 +3,9 @@ import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import type { ImportResult } from '../api/queries'
 import { fakeApi } from '../test/fakeApi'
+import { Route, Routes } from 'react-router'
 import { renderWithApp } from '../test/render'
+import { wallet } from '../test/samples'
 import { ImportDialog } from './ImportDialog'
 
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -74,6 +76,29 @@ test('the raw spreadsheet is the request body', async () => {
   const sent = api.requests.find((r) => r.url.includes('/imports/b3'))!
   expect(sent.headers.get('Content-Type')).toBe(XLSX)
   expect(new Uint8Array(await sent.arrayBuffer())).toEqual(new Uint8Array([0x50, 0x4b, 3, 4]))
+})
+
+test('after importing, leads to the history to sort the trades into wallets', async () => {
+  fakeApi({
+    'POST /imports/b3/preview': { body: PREVIEW },
+    'POST /imports/b3': { body: IMPORTED },
+    'GET /wallets': { body: [wallet()] },
+  })
+  const onClose = vi.fn()
+  renderWithApp(
+    <Routes>
+      <Route path="/" element={<ImportDialog onClose={onClose} />} />
+      <Route path="/operacoes" element={<p>Página de operações</p>} />
+    </Routes>,
+  )
+  const user = userEvent.setup()
+  await user.upload(screen.getByLabelText('Extrato de Negociação (.xlsx)'), statement())
+  await user.click(await screen.findByRole('button', { name: 'Importar 2 operações' }))
+
+  expect(await screen.findByRole('status')).toHaveTextContent('use “Mover para…”')
+  await user.click(screen.getByRole('button', { name: 'Organizar nas carteiras' }))
+  expect(onClose).toHaveBeenCalled()
+  expect(screen.getByText('Página de operações')).toBeInTheDocument()
 })
 
 test('nothing new means nothing to import', async () => {
