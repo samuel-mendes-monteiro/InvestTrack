@@ -180,3 +180,53 @@ def test_progress_counts_the_files_loaded(engine):
     m.sync(date(2026, 11, 12))  # IBOV, CDI, IPCA, then Nov 12 and 13
     assert seen == [3 / 5, 4 / 5]
     assert m.progress is None
+
+
+def test_closes_before_a_day_outside_the_history_are_fetched_on_demand(engine):
+    # Asked for Friday 2022-02-04, years before any sync: its daily file is enough.
+    cotahist = fake_cotahist()
+    m = market(engine, cotahist)
+    m.load_closes_before("PETR4", date(2022, 2, 4))
+    assert [c.args[0] for c in cotahist.fetch_day.call_args_list] == [date(2022, 2, 4)]
+    assert m.closes({"PETR4"}, date(2022, 2, 1)) == {"PETR4": {date(2022, 2, 4): Decimal("31")}}
+
+    m.load_closes_before("VALE3", date(2022, 2, 4))  # same day, already stored
+    assert cotahist.fetch_day.call_count == 1
+
+
+def test_on_demand_closes_walk_back_over_a_weekend_and_holiday(engine):
+    holiday = date(2022, 2, 28)  # a Monday (Carnival)
+    cotahist = fake_cotahist(holidays={holiday})
+    m = market(engine, cotahist)
+    m.load_closes_before("PETR4", holiday)
+    assert [c.args[0] for c in cotahist.fetch_day.call_args_list] == [holiday, date(2022, 2, 25)]
+    assert m.closes({"PETR4"}, date(2022, 2, 21)) == {"PETR4": {date(2022, 2, 25): Decimal("31")}}
+
+
+def test_on_demand_closes_stop_after_a_week_for_an_unknown_ticker(engine):
+    cotahist = fake_cotahist()
+    m = market(engine, cotahist)
+    m.load_closes_before("XPTO3", date(2022, 2, 4))
+    assert cotahist.fetch_day.call_count == 6  # the weekdays from Friday 28 to Friday 4
+
+    m.load_closes_before("XPTO3", date(2022, 2, 4))  # all recorded: nothing asked again
+    assert cotahist.fetch_day.call_count == 6
+
+
+def test_on_demand_closes_never_ask_for_today(engine):
+    cotahist = fake_cotahist()
+    m = market(engine, cotahist, today=date(2026, 11, 13))
+    m.load_closes_before("PETR4", date(2026, 11, 13))
+    assert [c.args[0] for c in cotahist.fetch_day.call_args_list] == [date(2026, 11, 12)]
+
+
+def test_on_demand_closes_give_up_when_b3_fails(engine):
+    cotahist = fake_cotahist()
+    cotahist.fetch_day.side_effect = HistoryUnavailableError("down")
+    m = market(engine, cotahist)
+    m.load_closes_before("PETR4", date(2022, 2, 4))  # no exception
+    assert m.closes({"PETR4"}, date(2022, 1, 1)) == {}
+
+    cotahist.fetch_day.side_effect = fake_cotahist().fetch_day.side_effect
+    m.load_closes_before("PETR4", date(2022, 2, 4))  # not recorded: asked again
+    assert m.closes({"PETR4"}, date(2022, 1, 1)) == {"PETR4": {date(2022, 2, 4): Decimal("31")}}

@@ -50,6 +50,7 @@ class MarketDataSource(Protocol):
     def is_synced(self, start: date, *, prices: bool = True) -> bool: ...
     def sync(self, start: date, *, prices: bool = True) -> None: ...
     def last_day(self) -> date: ...
+    def load_closes_before(self, ticker: str, day: date) -> None: ...
     def closes(self, tickers: set[str], start: date) -> dict[str, dict[date, Decimal]]: ...
     def series(self, name: str, start: date) -> dict[date, Decimal]: ...
 
@@ -96,6 +97,10 @@ class MarketData:
         # One clock for "today" and for load timestamps, so tests control both.
         self._clock = clock
         self._lock = threading.Lock()
+        # A price asked for outside the history downloads its day during the
+        # request, maybe while a sync runs: one writer at a time, so both never
+        # insert the same (ticker, date).
+        self._write_lock = threading.Lock()
         # Files loaded / files to load in the running sync. Plain ints written by
         # the sync thread and read by requests: each assignment is atomic.
         self._done = 0
@@ -183,6 +188,29 @@ class MarketData:
 
     # --- downloading ---------------------------------------------------------
 
+    def load_closes_before(self, ticker: str, day: date) -> None:
+        """Download now the daily files up to `day`, until `ticker` has a close.
+
+        For a price asked for outside the synced history: a day before the
+        first operation, or one the background sync hasn't reached yet. It
+        walks back a week at most (a weekend plus a holiday), one file of
+        ~500 KB per weekday, and stops at the first that has the ticker. The
+        files are recorded like the sync's, so nobody asks for them again.
+        """
+        with Session(self._engine) as session:
+            loaded = self._loaded(session)
+        week = list(_weekdays(day - timedelta(days=7), min(day, self.last_day())))
+        for d in reversed(week):
+            stored = _day_period(d) in loaded or f"COTAHIST:M{d.month:02d}{d.year}" in loaded
+            if not stored:
+                try:
+                    self._load(_day_period(d), d)
+                except HistoryUnavailableError as e:
+                    log.warning("Could not load %s: %s", _day_period(d), e)
+                    return  # B3 is down or slow: the user types the price instead
+            if any(c <= day for c in self.closes({ticker}, d).get(ticker, {})):
+                return
+
     def sync(self, start: date, *, prices: bool = True) -> None:
         """Download what is missing. Does nothing if a sync is already running."""
         if not self._lock.acquire(blocking=False):
@@ -231,7 +259,7 @@ class MarketData:
             self._save_series(IPCA, self._fetch_ipca(IPCA_SINCE, self._today()), period)
 
     def _save_prices(self, rows, first: date, last: date, period: str) -> None:
-        with Session(self._engine) as session:
+        with self._write_lock, Session(self._engine) as session:
             session.execute(delete(DailyPrice).where(DailyPrice.date.between(first, last)))
             if rows:
                 session.execute(
@@ -312,6 +340,9 @@ class StaticMarketData:
 
     def last_day(self) -> date:
         return self._last_day
+
+    def load_closes_before(self, ticker: str, day: date) -> None:
+        pass
 
     def closes(self, tickers: set[str], start: date) -> dict[str, dict[date, Decimal]]:
         return {

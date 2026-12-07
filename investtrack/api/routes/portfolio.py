@@ -44,7 +44,8 @@ def price_on(
     Today (or no date): the current quote. An earlier day: B3's official
     close, or the last one before it on a weekend or holiday. Closes come
     from the history the performance page downloads, which starts at the
-    first operation, so an older day may have none (404).
+    first operation; a day outside it has its B3 file downloaded right here
+    (a few hundred KB). 404 only if B3 has no close for it either.
     """
     ticker = ticker.upper()
     today = date.today()
@@ -53,12 +54,19 @@ def price_on(
         quote = prices.get_quote(ticker)
         if quote is not None:
             return PriceOut(ticker=ticker, date=today, price=quote.price, source="QUOTE")
-    # A week back covers any weekend plus a holiday.
-    closes = market.closes({ticker}, day - timedelta(days=7)).get(ticker, {})
-    known = [d for d in closes if d <= day]
-    if not known:
+
+    def known_closes() -> dict[date, Decimal]:
+        # A week back covers any weekend plus a holiday.
+        closes = market.closes({ticker}, day - timedelta(days=7)).get(ticker, {})
+        return {d: c for d, c in closes.items() if d <= day}
+
+    closes = known_closes()
+    if not closes:
+        market.load_closes_before(ticker, day)
+        closes = known_closes()
+    if not closes:
         raise api_error(404, "PRICE_NOT_FOUND", LookupError(f"no price for {ticker} on {day}"))
-    last = max(known)
+    last = max(closes)
     return PriceOut(ticker=ticker, date=last, price=closes[last], source="CLOSE")
 
 

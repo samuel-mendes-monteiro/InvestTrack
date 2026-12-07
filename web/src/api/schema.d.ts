@@ -592,7 +592,8 @@ export interface paths {
          *     Today (or no date): the current quote. An earlier day: B3's official
          *     close, or the last one before it on a weekend or holiday. Closes come
          *     from the history the performance page downloads, which starts at the
-         *     first operation, so an older day may have none (404).
+         *     first operation; a day outside it has its B3 file downloaded right here
+         *     (a few hundred KB). 404 only if B3 has no close for it either.
          */
         get: operations["price_on_api_prices__ticker__get"];
         put?: never;

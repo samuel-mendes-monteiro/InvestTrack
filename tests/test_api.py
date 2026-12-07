@@ -676,6 +676,39 @@ def test_price_on_an_earlier_day_is_that_close_or_the_one_before():
     assert bad.status_code == 422
 
 
+class OnDemandHistory(StaticMarketData):
+    """History with nothing stored: a day's close arrives when asked for."""
+
+    def __init__(self, on_demand: dict[str, dict[date, Decimal]]):
+        super().__init__(last_day=TUE)
+        self._on_demand = on_demand
+        self.asked: list[tuple[str, date]] = []
+
+    def load_closes_before(self, ticker: str, day: date) -> None:
+        self.asked.append((ticker, day))
+        for t, by_day in self._on_demand.items():
+            self._closes.setdefault(t, {}).update(by_day)
+
+
+def test_price_outside_the_history_is_downloaded_when_asked_for():
+    old_day = date(2022, 2, 2)
+    market = OnDemandHistory({"PETR4": {old_day: Decimal("33.10")}})
+    with performance_client(market) as client:
+        body = client.get("/prices/PETR4", params={"date": old_day.isoformat()}).json()
+        unknown = client.get("/prices/XPTO3", params={"date": old_day.isoformat()})
+    assert (body["date"], body["price"], body["source"]) == ("2022-02-02", "33.10", "CLOSE")
+    assert unknown.status_code == 404  # B3 had nothing for it either
+    assert market.asked == [("PETR4", old_day), ("XPTO3", old_day)]
+
+
+def test_price_already_stored_downloads_nothing():
+    market = OnDemandHistory({})
+    market._closes = {"PETR4": {TUE: Decimal("11")}}
+    with performance_client(market) as client:
+        client.get("/prices/PETR4", params={"date": TUE.isoformat()})
+    assert market.asked == []
+
+
 def test_price_on_a_day_before_b3s_history_is_refused():
     # 0001-01-03 used to crash: a week back from it is before year 1.
     with performance_client(HISTORY) as client:

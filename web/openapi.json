@@ -5368,7 +5368,7 @@
     },
     "/api/prices/{ticker}": {
       "get": {
-        "description": "Price of a ticker on a day, to fill in a new operation.\n\nToday (or no date): the current quote. An earlier day: B3's official\nclose, or the last one before it on a weekend or holiday. Closes come\nfrom the history the performance page downloads, which starts at the\nfirst operation, so an older day may have none (404).",
+        "description": "Price of a ticker on a day, to fill in a new operation.\n\nToday (or no date): the current quote. An earlier day: B3's official\nclose, or the last one before it on a weekend or holiday. Closes come\nfrom the history the performance page downloads, which starts at the\nfirst operation; a day outside it has its B3 file downloaded right here\n(a few hundred KB). 404 only if B3 has no close for it either.",
         "operationId": "price_on_api_prices__ticker__get",
         "parameters": [
           {
