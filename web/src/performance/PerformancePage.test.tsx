@@ -15,13 +15,15 @@ test('shows the TWR next to CDI and Ibovespa', async () => {
   renderWithApp(<PerformancePage />)
 
   expect(await screen.findByText('Carteira', { selector: '.metric-label' })).toBeInTheDocument()
-  expect(metric('Carteira')).toHaveTextContent('+48,82%')
+  // The price's return alone: income (the 48,82% with it) stays out.
+  expect(metric('Carteira')).toHaveTextContent('+45,10%')
   expect(metric('CDI')).toHaveTextContent('+12,08%')
   expect(metric('Ibovespa')).toHaveTextContent('+7,42%')
-  expect(metric('% do CDI')).toHaveTextContent('404%')
+  expect(metric('% do CDI')).toHaveTextContent('373%')
+  expect(screen.getByText('+45,10%', { selector: '.chart-figure' })).toBeInTheDocument()
   expect(screen.getByText(/de 05\/01\/2026 a 13\/11\/2026/)).toBeInTheDocument()
-  // Where it came from, in two parts that add up to the total.
-  expect(screen.getByText(/^Cotação/)).toHaveTextContent('Cotação +45,10% · Proventos +3,72%')
+  expect(screen.queryByRole('switch')).not.toBeInTheDocument()
+  expect(screen.getByText(/os proventos ficam de fora/)).toBeInTheDocument()
 })
 
 test('while history downloads it says so and refetches by itself', async () => {
@@ -36,7 +38,7 @@ test('while history downloads it says so and refetches by itself', async () => {
 
   expect(await screen.findByRole('status')).toHaveTextContent('Baixando o histórico')
   expect(screen.queryByText(/Registre uma compra/)).not.toBeInTheDocument()
-  await vi.waitFor(() => expect(metric('Carteira')).toHaveTextContent('+48,82%'), { timeout: 8000 })
+  await vi.waitFor(() => expect(metric('Carteira')).toHaveTextContent('+45,10%'), { timeout: 8000 })
   expect(screen.queryByRole('status')).not.toBeInTheDocument()
 }, 10000)
 
@@ -50,7 +52,7 @@ test('the period buttons ask the API for that window', async () => {
   const api = fakeApi({
     'GET /performance': (request) => {
       const period = new URL(request.url).searchParams.get('period')
-      return { body: period === '6M' ? performance({ start: '2026-05-13', twr: '20.5' }) : performance() }
+      return { body: period === '6M' ? performance({ start: '2026-05-13', twr_price: '20.5' }) : performance() }
     },
   })
   renderWithApp(<PerformancePage />)
@@ -71,22 +73,4 @@ test('the period comes from the URL', async () => {
   const periods = await screen.findByRole('group', { name: 'Período' })
   expect(within(periods).getByRole('button', { name: '1A' })).toHaveAttribute('aria-pressed', 'true')
   expect(new URL(api.requests[0].url).searchParams.get('period')).toBe('1Y')
-})
-
-test('the income switch takes income out of the line and the numbers', async () => {
-  fakeApi({
-    'GET /performance': { body: performance({ twr_price: '45.10', pct_of_cdi_price: '373.31' }) },
-  })
-  renderWithApp(<PerformancePage />)
-  const toggle = await screen.findByRole('switch', { name: 'Incluir proventos' })
-  expect(toggle).toBeChecked()
-  expect(metric('Carteira')).toHaveTextContent('+48,82%')
-
-  await userEvent.click(toggle)
-
-  expect(toggle).not.toBeChecked()
-  expect(screen.getByText('+45,10%', { selector: '.chart-figure' })).toBeInTheDocument()
-  expect(metric('Carteira (sem proventos)')).toHaveTextContent('+45,10%')
-  expect(metric('% do CDI')).toHaveTextContent('373%')
-  expect(screen.getByText(/Só a cotação/)).toBeInTheDocument()
 })

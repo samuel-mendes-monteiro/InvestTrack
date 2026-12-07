@@ -1,6 +1,6 @@
-import { useId, useState, type ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import type { Period, Schemas } from '../api/queries'
-import { brDate, pct, sumDecimals, toneOf } from '../format'
+import { brDate, pct, toneOf } from '../format'
 import { PERIODS } from '../labels'
 import { PerformanceChart } from './PerformanceChart'
 
@@ -8,6 +8,7 @@ import { PerformanceChart } from './PerformanceChart'
  * The cumulative return chart in its card: title and periods on top, the
  * period's return big, the chart, and how to read it. The same frame as the
  * net worth chart, shown on the Rentabilidade page and on the Carteira.
+ * The return is the price's alone (fees included): income stays out.
  */
 export function PerformanceCard({
   perf,
@@ -15,8 +16,6 @@ export function PerformanceCard({
   onPeriod,
   updating = false,
   chartHeight,
-  withIncome,
-  onWithIncome,
   footer,
 }: {
   perf: Schemas['PerformanceOut']
@@ -26,17 +25,10 @@ export function PerformanceCard({
   updating?: boolean
   /** The chart's height in px; the Carteira matches its net worth chart's. */
   chartHeight?: number
-  /** Count income as return. The page that also shows numbers outside the
-   *  card controls it; otherwise the card keeps its own. */
-  withIncome?: boolean
-  onWithIncome?: (withIncome: boolean) => void
   footer?: ReactNode
 }) {
   const titleId = useId()
-  const [ownWithIncome, setOwnWithIncome] = useState(true)
-  const income = withIncome ?? ownWithIncome
-  const setIncome = onWithIncome ?? setOwnWithIncome
-  const shown = income ? perf.twr : (perf.twr_price ?? null)
+  const shown = perf.twr_price ?? null
 
   return (
     <section className="card chart-card" aria-labelledby={titleId}>
@@ -58,45 +50,14 @@ export function PerformanceCard({
           </span>
         </p>
       )}
-      <div className="return-split-row">
-        {income ? (
-          <ReturnSplit twr={perf.twr} twrPrice={perf.twr_price ?? null} />
-        ) : (
-          <p className="chart-subcaption muted">Só a cotação, com as taxas; proventos fora da conta</p>
-        )}
-        <label className="switch">
-          <input type="checkbox" role="switch" checked={income} onChange={(e) => setIncome(e.target.checked)} />
-          <span className="switch-track" aria-hidden="true" />
-          Incluir proventos
-        </label>
-      </div>
       <div className={updating ? 'chart-updating' : undefined}>
-        <PerformanceChart points={perf.points} height={chartHeight} withIncome={income} />
+        <PerformanceChart points={perf.points} height={chartHeight} />
       </div>
       <p className="chart-note">
         Até o último fechamento oficial. Rentabilidade ponderada pelo tempo (TWR): aportes e vendas não distorcem o
-        resultado.{' '}
-        {income
-          ? 'Os proventos contam como retorno, como se fossem reinvestidos; por isso ela é maior que o Resultado da Carteira, que só olha a cotação.'
-          : 'Sem os proventos, só a variação da cotação, com as taxas: a mesma base do Resultado da Carteira.'}
+        resultado. Só a variação da cotação, com as taxas: os proventos ficam de fora, na página Proventos.
       </p>
       {footer}
     </section>
-  )
-}
-
-/**
- * Where the return came from: prices (fees included) and income. Shown as two
- * parts that add up to the total, so the reader can check it at a glance; the
- * TWR compounds them, so this split is the difference, not a second TWR.
- */
-function ReturnSplit({ twr, twrPrice }: { twr: string | null; twrPrice: string | null }) {
-  if (twr == null || twrPrice == null) return null
-  const income = sumDecimals([twr, twrPrice.startsWith('-') ? twrPrice.slice(1) : `-${twrPrice}`])
-  return (
-    <p className="chart-subcaption muted">
-      Cotação <span className={toneOf(twrPrice)}>{pct(twrPrice)}</span> · Proventos{' '}
-      <span className={toneOf(income)}>{pct(income)}</span>
-    </p>
   )
 }

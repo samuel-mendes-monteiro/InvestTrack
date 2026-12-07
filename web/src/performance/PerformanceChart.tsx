@@ -21,18 +21,16 @@ const axisPct = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 })
 export function PerformanceChart({
   points,
   height = 280,
-  withIncome = true,
 }: {
   points: Point[]
   height?: number
-  /** false: the portfolio line leaves income out (prices and fees only). */
-  withIncome?: boolean
 }) {
   // useId gives ":r1:", and a colon would end the url(#...) that points at the gradient.
   const gradient = `twr-${useId().replace(/:/g, '')}`
   // Number() only for drawing; the tooltip shows the API's exact strings.
   const data = points.map((p) => {
-    const twr = withIncome ? p.twr : p.twr_price
+    // The price's return alone (fees included): income stays out.
+    const twr = p.twr_price
     return {
       date: p.date,
       twr: Number(twr),

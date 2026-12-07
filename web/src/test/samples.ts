@@ -127,6 +127,7 @@ export function performance(overrides: Partial<Schemas['PerformanceOut']> = {}):
     cdi: '12.0811',
     ibovespa: '7.4172',
     pct_of_cdi: '404.11',
+    pct_of_cdi_price: '373.31',
     syncing: false,
     invested_now: '6000.00',
     points: [
