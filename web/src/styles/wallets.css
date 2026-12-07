@@ -305,3 +305,32 @@
   border: none;
   border-top: 1px solid var(--border);
 }
+
+/* "Trazer da Geral": one row per asset, the whole row a click target. */
+.pick-list {
+  margin: 0;
+  padding: 0;
+  max-height: 320px;
+  overflow-y: auto;
+  list-style: none;
+  border-top: 1px solid var(--border);
+}
+
+.pick-list li {
+  border-bottom: 1px solid var(--border);
+}
+
+.modal .pick-list label {
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 2px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.pick-list .pick-detail {
+  margin-left: auto;
+  font-size: 13px;
+  white-space: nowrap;
+}

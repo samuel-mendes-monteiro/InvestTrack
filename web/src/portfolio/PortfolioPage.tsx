@@ -31,7 +31,7 @@ export function PortfolioPage() {
     return (
       <div className="portfolio">
         {selected !== null && goal}
-        <Welcome wallet={wallet?.name} />
+        <Welcome wallet={wallet && { id: wallet.id, name: wallet.name }} />
       </div>
     )
   }

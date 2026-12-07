@@ -4,7 +4,7 @@ import { expect, test, vi } from 'vitest'
 import { toggleHideValues } from '../privacy'
 import { fakeApi } from '../test/fakeApi'
 import { renderWithApp } from '../test/render'
-import { performance, portfolio, position } from '../test/samples'
+import { fixedIncome, operation, performance, portfolio, position, wallet } from '../test/samples'
 import { PortfolioPage } from './PortfolioPage'
 
 function metric(label: string) {
@@ -119,6 +119,52 @@ test('a new account sees the ways to start, each opening its dialog', async () =
 
   await user.click(screen.getByRole('button', { name: /Importar o extrato da B3/ }))
   expect(screen.getByRole('dialog')).toBeInTheDocument()
+})
+
+test('an empty wallet offers to bring assets from Geral instead of the B3 import', async () => {
+  const api = fakeApi({
+    'GET /portfolio': { body: portfolio([]) },
+    'GET /wallets': { body: [wallet()] },
+    'GET /operations': {
+      body: [
+        operation({ id: 1, ticker: 'ITUB4' }),
+        operation({ id: 2, ticker: 'ITUB4' }),
+        operation({ id: 3, ticker: 'PETR4' }),
+        operation({ id: 4, ticker: 'VALE3', wallet_id: 9 }), // in another wallet: not offered
+      ],
+    },
+    'GET /fixed-income': { body: [fixedIncome({ id: 7, name: 'CDB Itaú' })] },
+    'POST /operations/move': { body: [] },
+    'PUT /fixed-income/7/wallet': { body: fixedIncome({ id: 7 }) },
+  })
+  renderWithApp(<PortfolioPage />, { wallet: 3 })
+  const user = userEvent.setup()
+
+  await user.click(await screen.findByRole('button', { name: /Trazer da Geral/ }))
+  expect(screen.queryByRole('button', { name: /Importar o extrato da B3/ })).not.toBeInTheDocument()
+  const dialog = screen.getByRole('dialog', { name: 'Trazer da Geral para Aposentadoria' })
+  const list = await within(dialog).findByRole('list', { name: 'Ativos na Geral' })
+  expect(within(list).getAllByRole('checkbox')).toHaveLength(3) // CDB Itaú, ITUB4, PETR4
+  expect(list).toHaveTextContent('ITUB42 operações')
+
+  await user.click(within(list).getByRole('checkbox', { name: /ITUB4/ }))
+  await user.click(within(list).getByRole('checkbox', { name: /CDB Itaú/ }))
+  await user.click(within(dialog).getByRole('button', { name: 'Mover 2 ativos' }))
+
+  expect(await api.sent('POST /operations/move')).toEqual([{ ids: [1, 2], wallet_id: 3 }])
+  expect(await api.sent('PUT /fixed-income/7/wallet')).toEqual([{ wallet_id: 3 }])
+})
+
+test('an empty wallet in an empty account still starts with the B3 import', async () => {
+  fakeApi({
+    'GET /portfolio': { body: portfolio([]) },
+    'GET /wallets': { body: [wallet()] },
+    'GET /operations': { body: [] },
+    'GET /fixed-income': { body: [] },
+  })
+  renderWithApp(<PortfolioPage />, { wallet: 3 })
+  expect(await screen.findByRole('button', { name: /Importar o extrato da B3/ })).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /Trazer da Geral/ })).not.toBeInTheDocument()
 })
 
 test('also charts the return, linking to the Rentabilidade page', async () => {
