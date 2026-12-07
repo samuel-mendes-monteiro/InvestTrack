@@ -51,6 +51,7 @@ class MarketDataSource(Protocol):
     def sync(self, start: date, *, prices: bool = True) -> None: ...
     def last_day(self) -> date: ...
     def load_closes_before(self, ticker: str, day: date) -> None: ...
+    def tickers(self) -> list[str]: ...
     def closes(self, tickers: set[str], start: date) -> dict[str, dict[date, Decimal]]: ...
     def series(self, name: str, start: date) -> dict[date, Decimal]: ...
 
@@ -197,6 +198,38 @@ class MarketData:
         ~500 KB per weekday, and stops at the first that has the ticker. The
         files are recorded like the sync's, so nobody asks for them again.
         """
+        self._walk_back(
+            day, lambda d: any(c <= day for c in self.closes({ticker}, d).get(ticker, {}))
+        )
+
+    def tickers(self) -> list[str]:
+        """Every spot-market ticker traded on the latest day stored, sorted.
+
+        For the ticker field's suggestions: B3's own list, downloaded with
+        the prices anyway. If nothing from the last week is stored (a new
+        database, or a sync that never ran), the latest daily file is
+        downloaded first; with B3 down, the list is empty.
+        """
+        newest = self._newest_day()
+        if newest is None or newest < self.last_day() - timedelta(days=7):
+            self._walk_back(self.last_day(), lambda d: self._newest_day() == d)
+            newest = self._newest_day()
+        if newest is None:
+            return []
+        stmt = select(DailyPrice.ticker).where(DailyPrice.date == newest)
+        with Session(self._engine) as session:
+            return list(session.scalars(stmt.order_by(DailyPrice.ticker)))
+
+    def _newest_day(self) -> date | None:
+        with Session(self._engine) as session:
+            return session.scalar(select(func.max(DailyPrice.date)))
+
+    def _walk_back(self, day: date, found: Callable[[date], bool]) -> None:
+        """Load the daily files from `day` back a week, until `found(day)`.
+
+        Days already stored (alone or in their month's file) aren't asked for
+        again, but still count. Today is skipped: its file comes out at night.
+        """
         with Session(self._engine) as session:
             loaded = self._loaded(session)
         week = list(_weekdays(day - timedelta(days=7), min(day, self.last_day())))
@@ -207,8 +240,8 @@ class MarketData:
                     self._load(_day_period(d), d)
                 except HistoryUnavailableError as e:
                     log.warning("Could not load %s: %s", _day_period(d), e)
-                    return  # B3 is down or slow: the user types the price instead
-            if any(c <= day for c in self.closes({ticker}, d).get(ticker, {})):
+                    return  # B3 is down or slow: the user types the value instead
+            if found(d):
                 return
 
     def sync(self, start: date, *, prices: bool = True) -> None:
@@ -343,6 +376,9 @@ class StaticMarketData:
 
     def load_closes_before(self, ticker: str, day: date) -> None:
         pass
+
+    def tickers(self) -> list[str]:
+        return sorted(self._closes)
 
     def closes(self, tickers: set[str], start: date) -> dict[str, dict[date, Decimal]]:
         return {

@@ -6098,6 +6098,32 @@
         ]
       }
     },
+    "/api/tickers": {
+      "get": {
+        "description": "Every B3 spot-market ticker traded on the latest day known, sorted.\n\nFor the ticker field's suggestions. The client asks once and filters as\nthe user types. Empty only if B3's files can't be downloaded.",
+        "operationId": "tickers_api_tickers_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "type": "string"
+                  },
+                  "title": "Response Tickers Api Tickers Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Tickers",
+        "tags": [
+          "portfolio"
+        ]
+      }
+    },
     "/api/wallets": {
       "get": {
         "description": "Every wallet in creation order, each with what it is worth today.\n\nValuing a wallet replays its whole history at today's quotes. Screens that\nonly need the names (the picker, the \"move to\" lists) ask with\n`progress=false`: nothing is valued, `current`, `left`, `progress` and\n`months_left` come back null and `reached` and `past_deadline` false.",

@@ -1,7 +1,8 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useId, useState, type FormEvent } from 'react'
 import {
   useCreateOperation,
   usePriceOn,
+  useTickers,
   useUpdateOperation,
   type Operation,
   type OperationInput,
@@ -93,6 +94,13 @@ export function OperationFields({ operation, onClose }: { operation?: Operation;
   const update = useUpdateOperation()
   const mutation = operation ? update : create
 
+  const tickerList = useId()
+  const known = useTickers().data ?? []
+  // A few suggestions starting with what was typed; none for an empty field,
+  // nor once the ticker is complete (the browser would list it again).
+  const typedTicker = fields.ticker.trim().toUpperCase()
+  const suggestions = typedTicker ? known.filter((t) => t.startsWith(typedTicker) && t !== typedTicker).slice(0, 12) : []
+
   // The date waits too: typed over in Chrome, it changes once per segment, and
   // the year passes through 0002, 0020 and 0202. Asking for each queued half a
   // dozen requests on the small server, and the price showed up late.
@@ -147,7 +155,19 @@ export function OperationFields({ operation, onClose }: { operation?: Operation;
       <div className="grid2">
         <label>
           Ticker
-          <input value={fields.ticker} onChange={setPriced('ticker')} placeholder="PETR4" autoCapitalize="characters" />
+          <input
+            value={fields.ticker}
+            onChange={setPriced('ticker')}
+            placeholder="PETR4"
+            autoCapitalize="characters"
+            autoComplete="off"
+            list={tickerList}
+          />
+          <datalist id={tickerList}>
+            {suggestions.map((t) => (
+              <option key={t} value={t} />
+            ))}
+          </datalist>
         </label>
         <label>
           Classe do ativo

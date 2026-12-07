@@ -709,6 +709,11 @@ def test_price_already_stored_downloads_nothing():
     assert market.asked == []
 
 
+def test_tickers_list_every_known_ticker_sorted():
+    with performance_client(HISTORY) as client:
+        assert client.get("/tickers").json() == ["PETR4"]
+
+
 def test_price_on_a_day_before_b3s_history_is_refused():
     # 0001-01-03 used to crash: a week back from it is before year 1.
     with performance_client(HISTORY) as client:

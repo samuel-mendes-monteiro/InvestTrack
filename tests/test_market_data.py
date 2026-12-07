@@ -230,3 +230,29 @@ def test_on_demand_closes_give_up_when_b3_fails(engine):
     cotahist.fetch_day.side_effect = fake_cotahist().fetch_day.side_effect
     m.load_closes_before("PETR4", date(2022, 2, 4))  # not recorded: asked again
     assert m.closes({"PETR4"}, date(2022, 1, 1)) == {"PETR4": {date(2022, 2, 4): Decimal("31")}}
+
+
+def test_tickers_are_the_ones_traded_on_the_last_stored_day(engine):
+    cotahist = fake_cotahist()
+    m = market(engine, cotahist)
+    m.load_closes_before("PETR4", date(2026, 11, 12))
+    calls = cotahist.fetch_day.call_count
+    assert m.tickers() == ["PETR4", "VALE3"]
+    assert cotahist.fetch_day.call_count == calls  # a recent day is stored: nothing downloaded
+
+
+def test_tickers_download_the_latest_day_when_nothing_recent_is_stored(engine):
+    cotahist = fake_cotahist(holidays={date(2026, 11, 13)})
+    m = market(engine, cotahist)  # today is Saturday 14
+    m.load_closes_before("PETR4", date(2022, 2, 4))  # only an old day stored
+    cotahist.fetch_day.reset_mock()
+    assert m.tickers() == ["PETR4", "VALE3"]
+    # Friday was a holiday: Thursday's file is the latest with trades.
+    asked = [c.args[0] for c in cotahist.fetch_day.call_args_list]
+    assert asked == [date(2026, 11, 13), date(2026, 11, 12)]
+
+
+def test_tickers_are_empty_when_b3_is_down(engine):
+    cotahist = fake_cotahist()
+    cotahist.fetch_day.side_effect = HistoryUnavailableError("down")
+    assert market(engine, cotahist).tickers() == []

@@ -70,6 +70,16 @@ def price_on(
     return PriceOut(ticker=ticker, date=last, price=closes[last], source="CLOSE")
 
 
+@router.get("/tickers")
+def tickers(user: UserDep, market: MarketDep) -> list[str]:
+    """Every B3 spot-market ticker traded on the latest day known, sorted.
+
+    For the ticker field's suggestions. The client asks once and filters as
+    the user types. Empty only if B3's files can't be downloaded.
+    """
+    return market.tickers()
+
+
 @router.get("/portfolio")
 def get_portfolio(
     session: SessionDep,

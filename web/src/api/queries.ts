@@ -211,6 +211,19 @@ export function usePriceOn(ticker: string, day: string) {
   })
 }
 
+/**
+ * Every ticker B3 traded on its latest day, for the ticker field's
+ * suggestions. Asked once a day: ~1,400 short names, filtered as the user types.
+ */
+export function useTickers() {
+  return useQuery({
+    queryKey: ['tickers'],
+    queryFn: () => call(api.GET('/api/tickers')),
+    staleTime: 24 * 60 * 60_000,
+    gcTime: 24 * 60 * 60_000,
+  })
+}
+
 export function useFixedIncome({ all = false }: Scope = {}) {
   const selected = useSelectedWallet()
   const wallet = all ? null : selected

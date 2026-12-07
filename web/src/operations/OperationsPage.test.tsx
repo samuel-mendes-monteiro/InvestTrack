@@ -104,8 +104,9 @@ test('a missing field is caught before the API', async () => {
   await user.click(screen.getByRole('button', { name: 'Registrar' }))
 
   expect(screen.getByRole('alert')).toHaveTextContent('Preencha o campo Preço.')
-  // Only the wallet names were asked for.
-  expect(api.requests.filter((r) => new URL(r.url).pathname !== '/api/wallets')).toHaveLength(0)
+  // Only the lookups were asked for: wallet names and the ticker list.
+  const lookups = ['/api/wallets', '/api/tickers']
+  expect(api.requests.filter((r) => !lookups.includes(new URL(r.url).pathname))).toHaveLength(0)
 })
 
 test("the API's refusal is shown in Portuguese and the form stays open", async () => {
@@ -274,7 +275,7 @@ test('editing keeps the price the operation was made at', async () => {
   renderWithApp(<OperationForm operation={operation()} onClose={() => {}} />)
   expect(screen.getByLabelText(/^Preço unitário/)).toHaveValue('30')
   await new Promise((r) => setTimeout(r, 500)) // past the debounce
-  expect(api.requests).toHaveLength(0)
+  expect(api.requests.filter((r) => new URL(r.url).pathname.startsWith('/api/prices'))).toHaveLength(0)
 })
 
 test("editing with a new date follows that day's close, unless a price was typed", async () => {
@@ -304,6 +305,18 @@ test("editing with a new date follows that day's close, unless a price was typed
 })
 
 const WALLETS = [wallet(), wallet({ id: 4, name: 'Viagem' })]
+
+test('suggests B3 tickers starting with what was typed', async () => {
+  fakeApi({ 'GET /tickers': { body: ['PETR3', 'PETR4', 'PETZ3', 'VALE3'] } })
+  const { container } = renderWithApp(<OperationForm onClose={() => {}} />)
+  const field = screen.getByLabelText('Ticker')
+  const options = () => [...container.querySelectorAll(`datalist#${CSS.escape(field.getAttribute('list')!)} option`)].map((o) => o.getAttribute('value'))
+
+  await userEvent.type(field, 'pet')
+  await vi.waitFor(() => expect(options()).toEqual(['PETR3', 'PETR4', 'PETZ3']))
+  await userEvent.type(field, 'r4')
+  expect(options()).toEqual([]) // complete: nothing left to suggest
+})
 
 test('shows where a new operation goes', async () => {
   fakeApi({ 'GET /wallets': { body: WALLETS } })
