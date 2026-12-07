@@ -336,6 +336,71 @@ test('moves the checked operations', async () => {
   await vi.waitFor(() => expect(screen.getByRole('checkbox', { name: 'Selecionar operação #1' })).not.toBeChecked())
 })
 
+test('moves checked fixed income along with the trades', async () => {
+  const cdb = fixedIncome({ id: 7, wallet_id: 4, partial_redemptions: [{ id: 9, date: '2026-06-01', gross: '1000.00', iof: '0', ir: '20', net: '980' }] })
+  const api = fakeApi({
+    'GET /operations': { body: [operation({ wallet_id: 4 })] },
+    'GET /fixed-income': { body: [cdb] },
+    'GET /wallets': { body: WALLETS },
+    'GET /stock-events': { body: [] },
+    'POST /operations/move': { body: [] },
+    'PUT /fixed-income/7/wallet': { body: cdb },
+  })
+  renderWithApp(<OperationsPage />)
+  const user = userEvent.setup()
+
+  // Every row of the investment has a box, checked together: it moves whole.
+  const boxes = await screen.findAllByRole('checkbox', { name: 'Selecionar CDB Banco X' })
+  expect(boxes).toHaveLength(2)
+  await user.click(boxes[1])
+  expect(boxes[0]).toBeChecked()
+  await user.click(screen.getByRole('checkbox', { name: 'Selecionar operação #1' }))
+  await user.selectOptions(screen.getByLabelText('Mover para…'), 'Aposentadoria')
+
+  expect(await api.sent('PUT /fixed-income/7/wallet')).toEqual([{ wallet_id: 3 }])
+  expect(await api.sent('POST /operations/move')).toEqual([{ ids: [1], wallet_id: 3 }])
+  await vi.waitFor(() => expect(screen.getAllByRole('checkbox', { name: 'Selecionar CDB Banco X' })[0]).not.toBeChecked())
+})
+
+test('checking rows swaps the tools for the selection bar', async () => {
+  fakeApi({
+    'GET /operations': { body: [operation(), operation({ id: 2 })] },
+    'GET /fixed-income': { body: [fixedIncome({ id: 7 })] },
+    'GET /wallets': { body: WALLETS },
+    'GET /stock-events': { body: [] },
+  })
+  renderWithApp(<OperationsPage />)
+  const user = userEvent.setup()
+  expect(await screen.findByLabelText('Ativo')).toBeInTheDocument()
+  expect(screen.queryByLabelText('Mover para…')).not.toBeInTheDocument()
+
+  await user.click(screen.getByRole('checkbox', { name: 'Selecionar operação #1' }))
+  await user.click(screen.getByRole('checkbox', { name: 'Selecionar CDB Banco X' }))
+  expect(screen.getByRole('status')).toHaveTextContent('2 selecionados')
+  expect(screen.getByLabelText('Mover para…')).toBeInTheDocument()
+  expect(screen.queryByLabelText('Ativo')).not.toBeInTheDocument()
+
+  await user.click(screen.getByRole('button', { name: 'Limpar seleção' }))
+  expect(screen.getByRole('checkbox', { name: 'Selecionar operação #1' })).not.toBeChecked()
+  expect(screen.getByLabelText('Ativo')).toBeInTheDocument()
+})
+
+test('moves fixed income alone', async () => {
+  const api = fakeApi({
+    'GET /operations': { body: [] },
+    'GET /fixed-income': { body: [fixedIncome({ id: 7 })] },
+    'GET /wallets': { body: WALLETS },
+    'GET /stock-events': { body: [] },
+    'PUT /fixed-income/7/wallet': { body: fixedIncome({ id: 7 }) },
+  })
+  renderWithApp(<OperationsPage />)
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('checkbox', { name: 'Selecionar CDB Banco X' }))
+  await user.selectOptions(screen.getByLabelText('Mover para…'), 'Viagem')
+  expect(await api.sent('PUT /fixed-income/7/wallet')).toEqual([{ wallet_id: 4 }])
+  expect(api.requests.some((r) => r.url.endsWith('/operations/move'))).toBe(false)
+})
+
 test('shows the wallet column only under Geral', async () => {
   fakeApi({
     'GET /operations': { body: [operation({ wallet_id: 4 })] },

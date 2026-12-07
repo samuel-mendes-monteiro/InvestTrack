@@ -26,6 +26,16 @@
   gap: 8px 12px;
 }
 
+/* The count reads as the bar's label; the controls keep their size. */
+.ops-selection > span {
+  color: var(--muted);
+  font-size: 14px;
+}
+
+.ops-selection select {
+  width: auto;
+}
+
 table.ops .op-ticker {
   font-weight: 600;
 }

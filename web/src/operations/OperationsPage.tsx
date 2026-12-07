@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { useDeleteOperation, useFixedIncome, useMoveOperations, useOperations, type FixedIncome, type Operation } from '../api/queries'
+import { useDeleteOperation, useFixedIncome, useMoveFixedIncome, useMoveOperations, useOperations, type FixedIncome, type Operation } from '../api/queries'
 import { useConfirm } from '../components/useConfirm'
 import { ListIcon } from '../components/Icons'
 import { Metric } from '../components/Metric'
@@ -95,9 +95,13 @@ export function OperationsPage() {
   const fixedIncome = useFixedIncome()
   const remove = useDeleteOperation()
   const move = useMoveOperations()
+  const moveFi = useMoveFixedIncome()
   const selectedWallet = useSelectedWallet()
   const walletName = useWalletName()
   const [checked, setChecked] = useState<number[]>([])
+  // Investments by id: an investment shows as several rows (application,
+  // redemptions, end) but moves whole, so its rows are checked together.
+  const [checkedFi, setCheckedFi] = useState<number[]>([])
   const confirm = useConfirm()
   const [asset, setAsset] = useState('')
   const [editing, setEditing] = useState<Operation | null>(null)
@@ -152,6 +156,26 @@ export function OperationsPage() {
   const fees = sumDecimals(shown.flatMap((r) => (r.op ? [r.op.fees] : [])))
   const fiEditing = investments.find((f) => f.id === editingFi)
   const checkedOps = shown.flatMap((r) => (r.op && checked.includes(r.op.id) ? [r.op] : []))
+  const checkedFis = investments.filter((f) => checkedFi.includes(f.id) && shown.some((r) => r.fi?.investment.id === f.id))
+  const moving = move.isPending || moveFi.isPending
+  const selectedCount = checkedOps.length + checkedFis.length
+
+  function clearSelection() {
+    setChecked([])
+    setCheckedFi([])
+  }
+
+  /** Trades go in one request; each investment has its own (there are few). */
+  function moveChecked(walletId: number | null) {
+    const ids = checkedOps.map((o) => o.id).sort((a, b) => a - b)
+    Promise.all([
+      ids.length ? move.mutateAsync({ ids, walletId }) : null,
+      ...checkedFis.map((f) => moveFi.mutateAsync({ id: f.id, walletId })),
+    ]).then(
+      clearSelection,
+      () => {}, // the banner above the table shows the error
+    )
+  }
   const fiRedeeming = investments.find((f) => f.id === redeemingFi)
 
   async function confirmDelete(o: Operation) {
@@ -164,6 +188,11 @@ export function OperationsPage() {
       {move.isError && (
         <p className="alert error" role="alert">
           Não foi possível mover: {move.error.message}
+        </p>
+      )}
+      {moveFi.isError && (
+        <p className="alert error" role="alert">
+          Não foi possível mover: {moveFi.error.message}
         </p>
       )}
       {remove.isError && (
@@ -195,27 +224,34 @@ export function OperationsPage() {
       <section className="card" aria-labelledby="ops-title">
         <div className="card-head ops-head">
           <h2 id="ops-title">Histórico</h2>
-          <div className="ops-tools">
-            <label className="inline year-select">
-              Ativo
-              <select value={asset} onChange={(e) => setAsset(e.target.value)}>
-                <option value="">Todos</option>
-                {assets.map((t) => (
-                  <option key={t}>{t}</option>
-                ))}
-              </select>
-            </label>
-            {checkedOps.length > 0 && (
+          {/* With rows checked, the tools turn into what can be done with them:
+              the bar swaps in place instead of growing a control. */}
+          {selectedCount > 0 ? (
+            <div className="ops-tools ops-selection">
+              <span role="status">
+                {selectedCount} {selectedCount === 1 ? 'selecionado' : 'selecionados'}
+              </span>
               <MoveSelect
-                current={checkedOps.map((o) => o.wallet_id)}
-                disabled={move.isPending}
-                onMove={(walletId) =>
-                  move.mutate({ ids: checkedOps.map((o) => o.id).sort((a, b) => a - b), walletId }, { onSuccess: () => setChecked([]) })
-                }
+                current={[...checkedOps.map((o) => o.wallet_id), ...checkedFis.map((f) => f.wallet_id)]}
+                disabled={moving}
+                onMove={moveChecked}
               />
-            )}
-            {importButton}
-          </div>
+              <button onClick={clearSelection}>Limpar seleção</button>
+            </div>
+          ) : (
+            <div className="ops-tools">
+              <label className="inline year-select">
+                Ativo
+                <select value={asset} onChange={(e) => setAsset(e.target.value)}>
+                  <option value="">Todos</option>
+                  {assets.map((t) => (
+                    <option key={t}>{t}</option>
+                  ))}
+                </select>
+              </label>
+              {importButton}
+            </div>
+          )}
         </div>
         {/* data-label names each value when a row turns into a card on phones. */}
         <div className="table-wrap">
@@ -250,6 +286,17 @@ export function OperationsPage() {
                         onChange={(e) => {
                           const id = r.op!.id
                           setChecked((c) => (e.target.checked ? [...c, id] : c.filter((x) => x !== id)))
+                        }}
+                      />
+                    )}
+                    {r.fi && (
+                      <input
+                        type="checkbox"
+                        aria-label={`Selecionar ${r.asset}`}
+                        checked={checkedFi.includes(r.fi.investment.id)}
+                        onChange={(e) => {
+                          const id = r.fi!.investment.id
+                          setCheckedFi((c) => (e.target.checked ? [...c, id] : c.filter((x) => x !== id)))
                         }}
                       />
                     )}
