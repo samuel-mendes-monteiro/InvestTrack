@@ -197,10 +197,10 @@ python -m investtrack.storage.demo
 
 Or create your own account on the login screen. Migrations run when the API starts; to create a new one after changing the models, use `alembic revision --autogenerate -m "..."`.
 
-Start the API (interactive docs at http://localhost:8000/api/docs):
+Start the API (`API_DOCS=1` turns on the interactive docs at http://localhost:8000/api/docs; they are off in production):
 
 ```bash
-uvicorn investtrack.api:app --reload
+API_DOCS=1 uvicorn investtrack.api:app --reload
 ```
 
 In another terminal, start the web interface (http://localhost:5173):

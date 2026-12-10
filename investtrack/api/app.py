@@ -128,6 +128,9 @@ def create_app(
         if engine is None:  # only close what this app created: a given engine may be shared
             app.state.engine.dispose()
 
+    # The schema maps every route, so it is off unless API_DOCS=1 (development).
+    # The frontend's types come from app.openapi(), which works either way.
+    show_docs = os.getenv("API_DOCS") == "1"
     app = FastAPI(
         title="InvestTrack API",
         description="Portfolio tracker for the Brazilian stock market (B3).",
@@ -135,8 +138,8 @@ def create_app(
         lifespan=lifespan,
         # Everything the API answers lives under /api; the rest of the URL
         # space belongs to the web app (see serve_web).
-        docs_url="/api/docs",
-        openapi_url="/api/openapi.json",
+        docs_url="/api/docs" if show_docs else None,
+        openapi_url="/api/openapi.json" if show_docs else None,
         redoc_url=None,
     )
     api = APIRouter(prefix="/api")

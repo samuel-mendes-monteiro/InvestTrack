@@ -2202,3 +2202,16 @@ def test_declaration_queries_do_not_grow_with_the_portfolio():
     # Each statement is a round trip to the hosted database: one per asset
     # would make a large portfolio's report slow to open.
     assert declaration_queries(12) == declaration_queries(2)
+
+
+@pytest.mark.parametrize("path", ["/api/docs", "/api/openapi.json"])
+def test_api_docs_are_hidden_by_default(monkeypatch, path):
+    """The schema maps every route: in production nobody outside needs it."""
+    monkeypatch.delenv("API_DOCS", raising=False)
+    assert TestClient(create_app(password_hasher=FAST_HASHER)).get(path).status_code == 404
+
+
+@pytest.mark.parametrize("path", ["/api/docs", "/api/openapi.json"])
+def test_api_docs_show_when_asked(monkeypatch, path):
+    monkeypatch.setenv("API_DOCS", "1")
+    assert TestClient(create_app(password_hasher=FAST_HASHER)).get(path).status_code == 200
