@@ -1,0 +1,96 @@
+{
+  "/": {
+    "positions": {
+      "x": 526,
+      "y": 943.4609375,
+      "width": 1100,
+      "height": 412.5,
+      "text": "TICKER\tQTD\tPREÇO MÉDIO\tCOTAÇÃO\tINVESTIDO\tVALOR ATUAL\tRESULTADO\tPROVENTOS\nITSA4\t3"
+    },
+    "itsa4": {
+      "x": 526,
+      "y": 976.4609375,
+      "width": 1100,
+      "height": 38,
+      "text": "ITSA4\t343\tR$ 9,23\tR$ 12,81\tR$ 3.166,40\tR$ 4.393,83\tR$ 1.227,43 +38,76%\tR$ 360,76"
+    },
+    "wallets": {
+      "x": 526,
+      "y": 670.9609375,
+      "width": 717.328125,
+      "height": 205,
+      "text": "Carteiras\nGerenciar\nAposentadoria\n9%\nR$ 42.754,14 de R$ 500.000,00 · faltam R$ 4"
+    },
+    "patrimonio": {
+      "x": 526,
+      "y": 71,
+      "width": 1100,
+      "height": 16.5,
+      "text": "PATRIMÔNIO"
+    }
+  },
+  "/rentabilidade?periodo=1Y": {
+    "card": {
+      "x": 526,
+      "y": 71,
+      "width": 1100,
+      "height": 421.625,
+      "text": "Rentabilidade acumulada\n7D\n1M\n6M\n1A\nTotal\n\n+7,29%\nde 10/12/2025 a 10/12/2026\n\nCa"
+    },
+    "total": {
+      "x": 526,
+      "y": 118.8046875,
+      "width": 104.984375,
+      "height": 33.59375,
+      "text": "+7,29%"
+    }
+  },
+  "/proventos": {
+    "receber": {
+      "x": 526,
+      "y": 596.3984375,
+      "width": 71,
+      "height": 22.5,
+      "text": "A receber"
+    },
+    "firstRow": {
+      "x": 526,
+      "y": 667.8984375,
+      "width": 1100,
+      "height": 53.59375,
+      "text": "14/12/2026\tHGLG11\nRendimento (FII)\n\t30/11/2026\t19\tR$ 1,17\tR$ 22,23\tR$ 0,00\tR$ 22"
+    }
+  },
+  "/imposto": {
+    "table": {
+      "x": 526,
+      "y": 265.5,
+      "width": 1100,
+      "height": 123.5,
+      "text": "MÊS\tVENDAS AÇÕES\tCOMUM\tFII\tDARF\tVENCE\tSITUAÇÃO\nNov\tR$ 21.516,80\tR$ 962,47\t—\tR$ 9"
+    },
+    "nov": {
+      "x": 526,
+      "y": 298.5,
+      "width": 1100,
+      "height": 52,
+      "text": "Nov\tR$ 21.516,80\tR$ 962,47\t—\tR$ 961,39\t31/12\ta pagar Marcar como pago"
+    },
+    "darfCell": {
+      "x": 996.4921875,
+      "y": 298.5,
+      "width": 150.2421875,
+      "height": 52,
+      "text": "R$ 961,39"
+    }
+  },
+  "/patrimonio": {
+    "gain": {
+      "x": 526,
+      "y": 118.8046875,
+      "width": 196.78125,
+      "height": 33.59375,
+      "text": "+R$ 12.563,38"
+    }
+  }
+}

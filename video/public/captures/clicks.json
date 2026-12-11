@@ -1,0 +1,58 @@
+{
+  "landscape-rentabilidade": [
+    {
+      "scene": "rentabilidade",
+      "ms": 1620,
+      "x": 1556.14453125,
+      "y": 100.40234375
+    }
+  ],
+  "vertical-rentabilidade": [
+    {
+      "scene": "rentabilidade",
+      "ms": 1668,
+      "x": 157.296875,
+      "y": 192.3984375
+    }
+  ],
+  "landscape-importar": [
+    {
+      "scene": "importar-abrir",
+      "ms": 1895,
+      "x": 1536.68359375,
+      "y": 182.4921875
+    },
+    {
+      "scene": "importar-arquivo",
+      "ms": 4301,
+      "x": 960,
+      "y": 445.5
+    },
+    {
+      "scene": "importar-confirmar",
+      "ms": 7126,
+      "x": 1128.109375,
+      "y": 803.796875
+    }
+  ],
+  "vertical-importar": [
+    {
+      "scene": "importar-abrir",
+      "ms": 1815,
+      "x": 105.31510925292969,
+      "y": 387.859375
+    },
+    {
+      "scene": "importar-arquivo",
+      "ms": 3943,
+      "x": 180,
+      "y": 464.5
+    },
+    {
+      "scene": "importar-confirmar",
+      "ms": 6560,
+      "x": 232.109375,
+      "y": 556.5208740234375
+    }
+  ]
+}

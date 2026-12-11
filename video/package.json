@@ -1,0 +1,35 @@
+{
+  "name": "investtrack-video",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "render:landscape": "remotion render src/index.ts PromoLandscape out/promo-16x9.mp4",
+    "render:vertical": "remotion render src/index.ts PromoVertical out/promo-9x16.mp4",
+    "typecheck": "tsc",
+    "capture": "tsx capture/capture.ts",
+    "encode": "capture/encode.sh",
+    "render:master": "remotion render src/index.ts PromoLandscape out/master-PromoLandscape.mov --codec=prores --prores-profile=hq --image-format=png --muted && remotion render src/index.ts PromoVertical out/master-PromoVertical.mov --codec=prores --prores-profile=hq --image-format=png --muted",
+    "export": "tsx scripts/audio.ts && scripts/export.sh",
+    "audio": "tsx scripts/audio.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "playwright": "^1.66.0",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.549",
+    "@remotion/google-fonts": "4.0.549",
+    "@remotion/media": "4.0.549",
+    "@remotion/transitions": "4.0.549",
+    "@remotion/zod-types": "4.0.549",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "remotion": "4.0.549",
+    "zod": "^4.6.7"
+  }
+}

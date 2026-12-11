@@ -13,6 +13,19 @@
       "runtimeArgs": ["--prefix", "web", "run", "dev", "--", "--port", "5174", "--strictPort"],
       "env": { "API_URL": "http://localhost:8010" },
       "port": 5174
+    },
+    {
+      "name": "web-promo",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "web", "run", "dev", "--", "--port", "5175", "--strictPort"],
+      "env": { "API_URL": "http://localhost:8011" },
+      "port": 5175
+    },
+    {
+      "name": "remotion-studio",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "video", "run", "studio", "--", "--port", "3123", "--no-open"],
+      "port": 3123
     }
   ]
 }
