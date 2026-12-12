@@ -171,6 +171,47 @@
         "title": "CnpjOut",
         "type": "object"
       },
+      "CouponOut": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "estimated": {
+            "description": "IPCA+ only: uses an IPCA not published yet",
+            "title": "Estimated",
+            "type": "boolean"
+          },
+          "gross": {
+            "title": "Gross",
+            "type": "string"
+          },
+          "ir": {
+            "title": "Ir",
+            "type": "string"
+          },
+          "net": {
+            "title": "Net",
+            "type": "string"
+          },
+          "quantity": {
+            "description": "Units held the day before",
+            "title": "Quantity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "quantity",
+          "gross",
+          "ir",
+          "net",
+          "estimated"
+        ],
+        "title": "CouponOut",
+        "type": "object"
+      },
       "Credentials": {
         "properties": {
           "email": {
@@ -278,6 +319,13 @@
               }
             ]
           },
+          "treasury": {
+            "items": {
+              "$ref": "#/components/schemas/ExportTreasury"
+            },
+            "title": "Treasury",
+            "type": "array"
+          },
           "wallets": {
             "items": {
               "$ref": "#/components/schemas/ExportWallet"
@@ -293,6 +341,7 @@
           "operations",
           "incomes",
           "fixed_income",
+          "treasury",
           "bonus_costs",
           "tax_settings",
           "darf_payments",
@@ -865,6 +914,108 @@
           "fii_loss"
         ],
         "title": "ExportTaxSettings",
+        "type": "object"
+      },
+      "ExportTreasury": {
+        "properties": {
+          "broker_cnpj": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Broker Cnpj"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TitleKind"
+          },
+          "maturity": {
+            "format": "date",
+            "title": "Maturity",
+            "type": "string"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "string"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rate"
+          },
+          "sales": {
+            "items": {
+              "$ref": "#/components/schemas/ExportTreasurySale"
+            },
+            "title": "Sales",
+            "type": "array"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          },
+          "unit_price": {
+            "title": "Unit Price",
+            "type": "string"
+          },
+          "wallet_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Wallet Id"
+          }
+        },
+        "required": [
+          "kind",
+          "maturity",
+          "start",
+          "quantity",
+          "unit_price",
+          "rate",
+          "broker_cnpj",
+          "sales",
+          "wallet_id"
+        ],
+        "title": "ExportTreasury",
+        "type": "object"
+      },
+      "ExportTreasurySale": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "string"
+          },
+          "unit_price": {
+            "title": "Unit Price",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "quantity",
+          "unit_price"
+        ],
+        "title": "ExportTreasurySale",
         "type": "object"
       },
       "ExportWallet": {
@@ -3204,6 +3355,458 @@
           "start_month"
         ],
         "title": "TaxYearOut",
+        "type": "object"
+      },
+      "TitleKind": {
+        "enum": [
+          "SELIC",
+          "PREFIXADO",
+          "PREFIXADO_JS",
+          "IPCA",
+          "IPCA_JS",
+          "RENDA",
+          "EDUCA"
+        ],
+        "title": "TitleKind",
+        "type": "string"
+      },
+      "TreasuryCreate": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/TitleKind"
+          },
+          "maturity": {
+            "description": "Identifies the title with its kind, e.g. 2035-05-15",
+            "format": "date",
+            "title": "Maturity",
+            "type": "string"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Units, in hundredths",
+            "examples": [
+              "1.5"
+            ],
+            "title": "Quantity"
+          },
+          "start": {
+            "description": "Purchase date",
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          },
+          "unit_price": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Price paid per unit",
+            "examples": [
+              "2598.40"
+            ],
+            "title": "Unit Price"
+          },
+          "wallet_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Goal wallet; null for Geral. Ignored when editing",
+            "title": "Wallet Id"
+          }
+        },
+        "required": [
+          "kind",
+          "maturity",
+          "start",
+          "quantity",
+          "unit_price"
+        ],
+        "title": "TreasuryCreate",
+        "type": "object"
+      },
+      "TreasuryOut": {
+        "properties": {
+          "as_of": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Day of the price used; None until prices are known",
+            "title": "As Of"
+          },
+          "broker_cnpj": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The broker's CNPJ, for the IRPF report",
+            "title": "Broker Cnpj"
+          },
+          "coupons": {
+            "items": {
+              "$ref": "#/components/schemas/CouponOut"
+            },
+            "title": "Coupons",
+            "type": "array"
+          },
+          "custody": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "B3's custody accrued on the units held",
+            "title": "Custody"
+          },
+          "gross": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gross"
+          },
+          "gross_return": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Gross return since the purchase, %",
+            "title": "Gross Return"
+          },
+          "held": {
+            "description": "Units still held, after sales",
+            "title": "Held",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "iof": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Iof"
+          },
+          "ir": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ir"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/TitleKind"
+          },
+          "label": {
+            "examples": [
+              "Tesouro IPCA+ 2035"
+            ],
+            "title": "Label",
+            "type": "string"
+          },
+          "maturity": {
+            "format": "date",
+            "title": "Maturity",
+            "type": "string"
+          },
+          "maturity_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Tesouro Prefixado: R$ 1,000 per unit",
+            "title": "Maturity Value"
+          },
+          "net": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Net"
+          },
+          "principal": {
+            "description": "Paid for the units still held",
+            "title": "Principal",
+            "type": "string"
+          },
+          "quantity": {
+            "description": "Units bought",
+            "title": "Quantity",
+            "type": "string"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Tesouro's rate on the purchase day, % a year",
+            "title": "Rate"
+          },
+          "sales": {
+            "items": {
+              "$ref": "#/components/schemas/TreasurySaleOut"
+            },
+            "title": "Sales",
+            "type": "array"
+          },
+          "start": {
+            "format": "date",
+            "title": "Start",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "ACTIVE",
+              "SOLD",
+              "MATURED"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "unit_price": {
+            "title": "Unit Price",
+            "type": "string"
+          },
+          "wallet_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Goal wallet; null for Geral",
+            "title": "Wallet Id"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "maturity",
+          "label",
+          "start",
+          "quantity",
+          "unit_price",
+          "rate",
+          "held",
+          "status",
+          "as_of",
+          "principal",
+          "gross",
+          "custody",
+          "iof",
+          "ir",
+          "net",
+          "gross_return",
+          "maturity_value",
+          "sales",
+          "coupons",
+          "broker_cnpj",
+          "wallet_id"
+        ],
+        "title": "TreasuryOut",
+        "type": "object"
+      },
+      "TreasurySaleIn": {
+        "properties": {
+          "date": {
+            "description": "After the purchase, until the maturity",
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "examples": [
+              "0.5"
+            ],
+            "title": "Quantity"
+          },
+          "unit_price": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "string"
+              }
+            ],
+            "description": "Paid by the Tesouro per unit, before taxes",
+            "title": "Unit Price"
+          }
+        },
+        "required": [
+          "date",
+          "quantity",
+          "unit_price"
+        ],
+        "title": "TreasurySaleIn",
+        "type": "object"
+      },
+      "TreasurySaleOut": {
+        "properties": {
+          "custody": {
+            "title": "Custody",
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "gross": {
+            "title": "Gross",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "iof": {
+            "title": "Iof",
+            "type": "string"
+          },
+          "ir": {
+            "title": "Ir",
+            "type": "string"
+          },
+          "net": {
+            "title": "Net",
+            "type": "string"
+          },
+          "quantity": {
+            "title": "Quantity",
+            "type": "string"
+          },
+          "unit_price": {
+            "title": "Unit Price",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "date",
+          "quantity",
+          "unit_price",
+          "gross",
+          "custody",
+          "iof",
+          "ir",
+          "net"
+        ],
+        "title": "TreasurySaleOut",
+        "type": "object"
+      },
+      "TreasuryTitleOut": {
+        "properties": {
+          "kind": {
+            "$ref": "#/components/schemas/TitleKind"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "maturity": {
+            "format": "date",
+            "title": "Maturity",
+            "type": "string"
+          },
+          "pu_buy": {
+            "description": "Price per unit to buy that day",
+            "title": "Pu Buy",
+            "type": "string"
+          },
+          "rate_buy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "% a year (above IPCA or Selic for those)",
+            "title": "Rate Buy"
+          }
+        },
+        "required": [
+          "kind",
+          "maturity",
+          "label",
+          "pu_buy",
+          "rate_buy"
+        ],
+        "title": "TreasuryTitleOut",
         "type": "object"
       },
       "UserOut": {
@@ -6121,6 +6724,517 @@
         "summary": "Tickers",
         "tags": [
           "portfolio"
+        ]
+      }
+    },
+    "/api/treasury": {
+      "get": {
+        "description": "Each purchase valued at the last buy-back price published.",
+        "operationId": "get_treasury_api_treasury_get",
+        "parameters": [
+          {
+            "description": "Only this goal wallet; absent for everything",
+            "in": "query",
+            "name": "wallet",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this goal wallet; absent for everything",
+              "title": "Wallet"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TreasuryOut"
+                  },
+                  "title": "Response Get Treasury Api Treasury Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Treasury",
+        "tags": [
+          "tesouro"
+        ]
+      },
+      "post": {
+        "operationId": "create_treasury_api_treasury_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TreasuryCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TreasuryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Wallet not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid data, or more units than held"
+          }
+        },
+        "summary": "Create Treasury",
+        "tags": [
+          "tesouro"
+        ]
+      }
+    },
+    "/api/treasury/titles": {
+      "get": {
+        "description": "Titles on sale on that day, with their price and rate, to pre-fill the form.",
+        "operationId": "titles_api_treasury_titles_get",
+        "parameters": [
+          {
+            "description": "Purchase day; the last one with prices before it",
+            "in": "query",
+            "name": "day",
+            "required": true,
+            "schema": {
+              "description": "Purchase day; the last one with prices before it",
+              "format": "date",
+              "title": "Day",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TreasuryTitleOut"
+                  },
+                  "title": "Response Titles Api Treasury Titles Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Titles",
+        "tags": [
+          "tesouro"
+        ]
+      }
+    },
+    "/api/treasury/{investment_id}": {
+      "delete": {
+        "operationId": "delete_treasury_api_treasury__investment_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "investment_id",
+            "required": true,
+            "schema": {
+              "title": "Investment Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Treasury",
+        "tags": [
+          "tesouro"
+        ]
+      },
+      "put": {
+        "description": "Edit a purchase. Its sales stay, and must still fit; its wallet stays too.",
+        "operationId": "update_treasury_api_treasury__investment_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "investment_id",
+            "required": true,
+            "schema": {
+              "title": "Investment Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TreasuryCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TreasuryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid data, or more units than held"
+          }
+        },
+        "summary": "Update Treasury",
+        "tags": [
+          "tesouro"
+        ]
+      }
+    },
+    "/api/treasury/{investment_id}/cnpj": {
+      "put": {
+        "description": "The broker's CNPJ, typed in the IRPF report (never asked when adding).",
+        "operationId": "set_broker_cnpj_api_treasury__investment_id__cnpj_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "investment_id",
+            "required": true,
+            "schema": {
+              "title": "Investment Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IssuerCnpjIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TreasuryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid CNPJ"
+          }
+        },
+        "summary": "Set Broker Cnpj",
+        "tags": [
+          "tesouro"
+        ]
+      }
+    },
+    "/api/treasury/{investment_id}/sales": {
+      "post": {
+        "description": "Sell units back to the Tesouro; the rest keeps running.",
+        "operationId": "add_sale_api_treasury__investment_id__sales_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "investment_id",
+            "required": true,
+            "schema": {
+              "title": "Investment Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TreasurySaleIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TreasuryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Invalid data, or more units than held"
+          }
+        },
+        "summary": "Add Sale",
+        "tags": [
+          "tesouro"
+        ]
+      }
+    },
+    "/api/treasury/{investment_id}/sales/{sale_id}": {
+      "delete": {
+        "operationId": "delete_sale_api_treasury__investment_id__sales__sale_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "investment_id",
+            "required": true,
+            "schema": {
+              "title": "Investment Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "sale_id",
+            "required": true,
+            "schema": {
+              "title": "Sale Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TreasuryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Sale",
+        "tags": [
+          "tesouro"
+        ]
+      }
+    },
+    "/api/treasury/{investment_id}/wallet": {
+      "put": {
+        "description": "Move a purchase to another wallet (or Geral). Always allowed.",
+        "operationId": "move_treasury_api_treasury__investment_id__wallet_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "investment_id",
+            "required": true,
+            "schema": {
+              "title": "Investment Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WalletTargetIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TreasuryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorOut"
+                }
+              }
+            },
+            "description": "Purchase or wallet not found"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Move Treasury",
+        "tags": [
+          "tesouro"
         ]
       }
     },

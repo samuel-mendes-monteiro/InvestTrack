@@ -810,6 +810,145 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/treasury": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Treasury
+         * @description Each purchase valued at the last buy-back price published.
+         */
+        get: operations["get_treasury_api_treasury_get"];
+        put?: never;
+        /** Create Treasury */
+        post: operations["create_treasury_api_treasury_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/treasury/titles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Titles
+         * @description Titles on sale on that day, with their price and rate, to pre-fill the form.
+         */
+        get: operations["titles_api_treasury_titles_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/treasury/{investment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update Treasury
+         * @description Edit a purchase. Its sales stay, and must still fit; its wallet stays too.
+         */
+        put: operations["update_treasury_api_treasury__investment_id__put"];
+        post?: never;
+        /** Delete Treasury */
+        delete: operations["delete_treasury_api_treasury__investment_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/treasury/{investment_id}/cnpj": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Broker Cnpj
+         * @description The broker's CNPJ, typed in the IRPF report (never asked when adding).
+         */
+        put: operations["set_broker_cnpj_api_treasury__investment_id__cnpj_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/treasury/{investment_id}/sales": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Sale
+         * @description Sell units back to the Tesouro; the rest keeps running.
+         */
+        post: operations["add_sale_api_treasury__investment_id__sales_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/treasury/{investment_id}/sales/{sale_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Delete Sale */
+        delete: operations["delete_sale_api_treasury__investment_id__sales__sale_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/treasury/{investment_id}/wallet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Move Treasury
+         * @description Move a purchase to another wallet (or Geral). Always allowed.
+         */
+        put: operations["move_treasury_api_treasury__investment_id__wallet_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/wallets": {
         parameters: {
             query?: never;
@@ -942,6 +1081,30 @@ export interface components {
             /** Ticker */
             ticker: string;
         };
+        /** CouponOut */
+        CouponOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * Estimated
+             * @description IPCA+ only: uses an IPCA not published yet
+             */
+            estimated: boolean;
+            /** Gross */
+            gross: string;
+            /** Ir */
+            ir: string;
+            /** Net */
+            net: string;
+            /**
+             * Quantity
+             * @description Units held the day before
+             */
+            quantity: string;
+        };
         /** Credentials */
         Credentials: {
             /**
@@ -986,6 +1149,8 @@ export interface components {
             /** Operations */
             operations: components["schemas"]["OperationOut"][];
             tax_settings: components["schemas"]["ExportTaxSettings"] | null;
+            /** Treasury */
+            treasury: components["schemas"]["ExportTreasury"][];
             /** Wallets */
             wallets: components["schemas"]["ExportWallet"][];
         };
@@ -1214,6 +1379,44 @@ export interface components {
              * Format: date
              */
             start_month: string;
+        };
+        /** ExportTreasury */
+        ExportTreasury: {
+            /** Broker Cnpj */
+            broker_cnpj: string | null;
+            kind: components["schemas"]["TitleKind"];
+            /**
+             * Maturity
+             * Format: date
+             */
+            maturity: string;
+            /** Quantity */
+            quantity: string;
+            /** Rate */
+            rate: string | null;
+            /** Sales */
+            sales: components["schemas"]["ExportTreasurySale"][];
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /** Unit Price */
+            unit_price: string;
+            /** Wallet Id */
+            wallet_id: number | null;
+        };
+        /** ExportTreasurySale */
+        ExportTreasurySale: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Quantity */
+            quantity: string;
+            /** Unit Price */
+            unit_price: string;
         };
         /** ExportWallet */
         ExportWallet: {
@@ -2191,6 +2394,198 @@ export interface components {
             start_month: string | null;
             /** Year */
             year: number;
+        };
+        /**
+         * TitleKind
+         * @enum {string}
+         */
+        TitleKind: "SELIC" | "PREFIXADO" | "PREFIXADO_JS" | "IPCA" | "IPCA_JS" | "RENDA" | "EDUCA";
+        /** TreasuryCreate */
+        TreasuryCreate: {
+            kind: components["schemas"]["TitleKind"];
+            /**
+             * Maturity
+             * Format: date
+             * @description Identifies the title with its kind, e.g. 2035-05-15
+             */
+            maturity: string;
+            /**
+             * Quantity
+             * @description Units, in hundredths
+             * @example 1.5
+             */
+            quantity: number | string;
+            /**
+             * Start
+             * Format: date
+             * @description Purchase date
+             */
+            start: string;
+            /**
+             * Unit Price
+             * @description Price paid per unit
+             * @example 2598.40
+             */
+            unit_price: number | string;
+            /**
+             * Wallet Id
+             * @description Goal wallet; null for Geral. Ignored when editing
+             */
+            wallet_id?: number | null;
+        };
+        /** TreasuryOut */
+        TreasuryOut: {
+            /**
+             * As Of
+             * @description Day of the price used; None until prices are known
+             */
+            as_of: string | null;
+            /**
+             * Broker Cnpj
+             * @description The broker's CNPJ, for the IRPF report
+             */
+            broker_cnpj: string | null;
+            /** Coupons */
+            coupons: components["schemas"]["CouponOut"][];
+            /**
+             * Custody
+             * @description B3's custody accrued on the units held
+             */
+            custody: string | null;
+            /** Gross */
+            gross: string | null;
+            /**
+             * Gross Return
+             * @description Gross return since the purchase, %
+             */
+            gross_return: string | null;
+            /**
+             * Held
+             * @description Units still held, after sales
+             */
+            held: string;
+            /** Id */
+            id: number;
+            /** Iof */
+            iof: string | null;
+            /** Ir */
+            ir: string | null;
+            kind: components["schemas"]["TitleKind"];
+            /**
+             * Label
+             * @example Tesouro IPCA+ 2035
+             */
+            label: string;
+            /**
+             * Maturity
+             * Format: date
+             */
+            maturity: string;
+            /**
+             * Maturity Value
+             * @description Tesouro Prefixado: R$ 1,000 per unit
+             */
+            maturity_value: string | null;
+            /** Net */
+            net: string | null;
+            /**
+             * Principal
+             * @description Paid for the units still held
+             */
+            principal: string;
+            /**
+             * Quantity
+             * @description Units bought
+             */
+            quantity: string;
+            /**
+             * Rate
+             * @description The Tesouro's rate on the purchase day, % a year
+             */
+            rate: string | null;
+            /** Sales */
+            sales: components["schemas"]["TreasurySaleOut"][];
+            /**
+             * Start
+             * Format: date
+             */
+            start: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ACTIVE" | "SOLD" | "MATURED";
+            /** Unit Price */
+            unit_price: string;
+            /**
+             * Wallet Id
+             * @description Goal wallet; null for Geral
+             */
+            wallet_id: number | null;
+        };
+        /** TreasurySaleIn */
+        TreasurySaleIn: {
+            /**
+             * Date
+             * Format: date
+             * @description After the purchase, until the maturity
+             */
+            date: string;
+            /**
+             * Quantity
+             * @example 0.5
+             */
+            quantity: number | string;
+            /**
+             * Unit Price
+             * @description Paid by the Tesouro per unit, before taxes
+             */
+            unit_price: number | string;
+        };
+        /** TreasurySaleOut */
+        TreasurySaleOut: {
+            /** Custody */
+            custody: string;
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Gross */
+            gross: string;
+            /** Id */
+            id: number;
+            /** Iof */
+            iof: string;
+            /** Ir */
+            ir: string;
+            /** Net */
+            net: string;
+            /** Quantity */
+            quantity: string;
+            /** Unit Price */
+            unit_price: string;
+        };
+        /** TreasuryTitleOut */
+        TreasuryTitleOut: {
+            kind: components["schemas"]["TitleKind"];
+            /** Label */
+            label: string;
+            /**
+             * Maturity
+             * Format: date
+             */
+            maturity: string;
+            /**
+             * Pu Buy
+             * @description Price per unit to buy that day
+             */
+            pu_buy: string;
+            /**
+             * Rate Buy
+             * @description % a year (above IPCA or Selic for those)
+             */
+            rate_buy: string | null;
         };
         /** UserOut */
         UserOut: {
@@ -4158,6 +4553,367 @@ export interface operations {
                 };
                 content: {
                     "application/json": string[];
+                };
+            };
+        };
+    };
+    get_treasury_api_treasury_get: {
+        parameters: {
+            query?: {
+                /** @description Only this goal wallet; absent for everything */
+                wallet?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TreasuryOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_treasury_api_treasury_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TreasuryCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TreasuryOut"];
+                };
+            };
+            /** @description Wallet not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Invalid data, or more units than held */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    titles_api_treasury_titles_get: {
+        parameters: {
+            query: {
+                /** @description Purchase day; the last one with prices before it */
+                day: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TreasuryTitleOut"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_treasury_api_treasury__investment_id__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                investment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TreasuryCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TreasuryOut"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Invalid data, or more units than held */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    delete_treasury_api_treasury__investment_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                investment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_broker_cnpj_api_treasury__investment_id__cnpj_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                investment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["IssuerCnpjIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TreasuryOut"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Invalid CNPJ */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    add_sale_api_treasury__investment_id__sales_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                investment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TreasurySaleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TreasuryOut"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Invalid data, or more units than held */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    delete_sale_api_treasury__investment_id__sales__sale_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                investment_id: number;
+                sale_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TreasuryOut"];
+                };
+            };
+            /** @description Not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    move_treasury_api_treasury__investment_id__wallet_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                investment_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WalletTargetIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TreasuryOut"];
+                };
+            };
+            /** @description Purchase or wallet not found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

@@ -21,6 +21,7 @@ from investtrack.core.fixed_income import Indexer, Product
 from investtrack.core.income import IncomeSource, IncomeType
 from investtrack.core.portfolio import AssetType, OpType, StockEventType
 from investtrack.core.tax import TaxClass, TaxGroup
+from investtrack.core.treasury import TitleKind
 
 # For classes with a field named "date": inside them that name means the
 # field's default, not the type, once annotations are evaluated.
@@ -278,6 +279,78 @@ class FixedIncomeOut(BaseModel):
     wallet_id: int | None = Field(description="Goal wallet; null for Geral")
 
 
+class TreasuryCreate(BaseModel):
+    kind: TitleKind
+    maturity: date = Field(description="Identifies the title with its kind, e.g. 2035-05-15")
+    start: PastDate = Field(description="Purchase date")
+    quantity: Decimal = Field(gt=0, description="Units, in hundredths", examples=["1.5"])
+    unit_price: Decimal = Field(gt=0, description="Price paid per unit", examples=["2598.40"])
+    wallet_id: int | None = Field(
+        default=None, description="Goal wallet; null for Geral. Ignored when editing"
+    )
+
+
+class TreasurySaleIn(BaseModel):
+    date: PastDate = Field(description="After the purchase, until the maturity")
+    quantity: Decimal = Field(gt=0, examples=["0.5"])
+    unit_price: Decimal = Field(gt=0, description="Paid by the Tesouro per unit, before taxes")
+
+
+class TreasurySaleOut(BaseModel):
+    id: int
+    date: date
+    quantity: Decimal
+    unit_price: Decimal
+    gross: Money
+    custody: Money
+    iof: Money
+    ir: Money
+    net: Money
+
+
+class CouponOut(BaseModel):
+    date: date
+    quantity: Decimal = Field(description="Units held the day before")
+    gross: Money
+    ir: Money
+    net: Money
+    estimated: bool = Field(description="IPCA+ only: uses an IPCA not published yet")
+
+
+class TreasuryOut(BaseModel):
+    id: int
+    kind: TitleKind
+    maturity: date
+    label: str = Field(examples=["Tesouro IPCA+ 2035"])
+    start: date
+    quantity: Decimal = Field(description="Units bought")
+    unit_price: Decimal
+    rate: Decimal | None = Field(description="The Tesouro's rate on the purchase day, % a year")
+    held: Decimal = Field(description="Units still held, after sales")
+    status: Literal["ACTIVE", "SOLD", "MATURED"]
+    as_of: date | None = Field(description="Day of the price used; None until prices are known")
+    principal: Money = Field(description="Paid for the units still held")
+    gross: Money | None
+    custody: Money | None = Field(description="B3's custody accrued on the units held")
+    iof: Money | None
+    ir: Money | None
+    net: Money | None
+    gross_return: Money | None = Field(description="Gross return since the purchase, %")
+    maturity_value: Money | None = Field(description="Tesouro Prefixado: R$ 1,000 per unit")
+    sales: list[TreasurySaleOut]
+    coupons: list[CouponOut]
+    broker_cnpj: str | None = Field(description="The broker's CNPJ, for the IRPF report")
+    wallet_id: int | None = Field(description="Goal wallet; null for Geral")
+
+
+class TreasuryTitleOut(BaseModel):
+    kind: TitleKind
+    maturity: date
+    label: str
+    pu_buy: Money = Field(description="Price per unit to buy that day")
+    rate_buy: Decimal | None = Field(description="% a year (above IPCA or Selic for those)")
+
+
 class PerformancePoint(BaseModel):
     date: date
     value: Money = Field(description="Portfolio value at the close")
@@ -466,6 +539,24 @@ class ExportFixedIncome(BaseModel):
     wallet_id: int | None
 
 
+class ExportTreasurySale(BaseModel):
+    date: date
+    quantity: Decimal
+    unit_price: Decimal
+
+
+class ExportTreasury(BaseModel):
+    kind: TitleKind
+    maturity: date
+    start: date
+    quantity: Decimal
+    unit_price: Decimal
+    rate: Decimal | None
+    broker_cnpj: str | None
+    sales: list[ExportTreasurySale]
+    wallet_id: int | None
+
+
 class ExportBonusCost(BaseModel):
     ticker: str
     record_date: date
@@ -501,6 +592,7 @@ class DataExport(BaseModel):
     operations: list[OperationOut]
     incomes: list[ExportIncome] = Field(description="Manual entries only")
     fixed_income: list[ExportFixedIncome]
+    treasury: list[ExportTreasury]
     bonus_costs: list[ExportBonusCost]
     tax_settings: ExportTaxSettings | None
     darf_payments: list[ExportDarfPayment]

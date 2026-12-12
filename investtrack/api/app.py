@@ -24,6 +24,7 @@ from investtrack.api.routes import (
     performance,
     portfolio,
     tax,
+    treasury,
     wallets,
 )
 from investtrack.api.web import serve_web
@@ -47,6 +48,7 @@ ROUTERS = [
     tax.router,
     portfolio.router,
     fixed_income.router,
+    treasury.router,
     imports.router,
     performance.router,
 ]
