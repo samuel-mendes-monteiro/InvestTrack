@@ -32,11 +32,11 @@ export function RedeemTab({ onClose }: { onClose: () => void }) {
         </select>
       </label>
       <div className="available" aria-label="Disponível para resgate">
-        <span className="available-label">Disponível para resgate</span>
+        <span className="available-label">Disponível</span>
         <strong className="available-value">{brl(investment.gross)} bruto</strong>
-        <span className="muted small">
-          {`${brl(investment.net)} líquido, depois de IR e IOF`}
-          {investment.as_of && ` · em ${brDate(investment.as_of)}, último dia com CDI publicado`}
+        <span className="muted small" title="Líquido: depois de IR e IOF. Do último dia com CDI publicado.">
+          {`${brl(investment.net)} líquido`}
+          {investment.as_of && ` · ${brDate(investment.as_of)}`}
         </span>
       </div>
       {/* Keyed: another investment starts a clean form. */}

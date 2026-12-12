@@ -332,25 +332,29 @@ table.compact-table :is(th, td) {
   padding-inline: 6px;
 }
 
-/* "Nova operação" → Resgate: what the chosen investment has, large. */
+/* "Nova operação" → Resgate: what the chosen investment has, on two short lines. */
 .available {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  padding: 12px 14px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: baseline;
+  gap: 2px 12px;
+  padding: 8px 12px;
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: 8px;
   background: var(--raised);
 }
 
 .available-label {
   color: var(--muted);
-  font-size: 0.8rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .available-value {
-  font-size: 1.5rem;
   font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.available > .small {
+  grid-column: 1 / -1;
+  text-align: right;
 }
