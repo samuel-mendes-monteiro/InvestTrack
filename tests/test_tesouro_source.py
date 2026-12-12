@@ -18,8 +18,10 @@ HEADER = (
 SAMPLE = (
     HEADER
     + "Tesouro Selic;01/03/2029;11/12/2026;0,05;0,06;20476,77;20461,75;20461,75\n"
-    + "Tesouro IPCA+ com Juros Semestrais;15/05/2035;11/12/2026;7,44;7,56;4412,06;4376,93;4376,93\n"
-    + "Tesouro Prefixado com Juros Semestrais;01/01/2023;29/12/2022;14,08;14,20;0,00;1047,70;1047,70\n"
+    + "Tesouro IPCA+ com Juros Semestrais;15/05/2035;11/12/2026;"
+    + "7,44;7,56;4412,06;4376,93;4376,93\n"
+    + "Tesouro Prefixado com Juros Semestrais;01/01/2023;29/12/2022;"
+    + "14,08;14,20;0,00;1047,70;1047,70\n"
     + "Tesouro IGPM+ com Juros Semestrais;01/01/2031;11/12/2026;7,61;7,73;8247,14;8207,97;8207,97\n"
 ).encode()
 
