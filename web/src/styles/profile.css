@@ -331,3 +331,26 @@ table.compact-table tbody th {
 table.compact-table :is(th, td) {
   padding-inline: 6px;
 }
+
+/* "Nova operação" → Resgate: what the chosen investment has, large. */
+.available {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--raised);
+}
+
+.available-label {
+  color: var(--muted);
+  font-size: 0.8rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.available-value {
+  font-size: 1.5rem;
+  font-variant-numeric: tabular-nums;
+}

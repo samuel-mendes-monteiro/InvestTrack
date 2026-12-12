@@ -269,7 +269,9 @@ test('the new-operation dialog redeems part of a chosen investment', async () =>
     'LCI Banco Y · IPCA + 6,5% a.a.',
   ])
   await user.selectOptions(chosen, 'LCI Banco Y · IPCA + 6,5% a.a.')
-  expect(within(dialog).getByText(/Disponível: R\$ 2\.100,05 bruto · R\$ 2\.100,05 líquido/)).toBeInTheDocument()
+  const available = within(dialog).getByLabelText('Disponível para resgate')
+  expect(available).toHaveTextContent('R$ 2.100,05 bruto')
+  expect(available).toHaveTextContent('R$ 2.100,05 líquido, depois de IR e IOF')
   await user.type(within(dialog).getByLabelText(/Valor resgatado/), '500')
   await user.click(within(dialog).getByRole('button', { name: 'Resgatar' }))
 
