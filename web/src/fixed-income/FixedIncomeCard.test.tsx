@@ -262,13 +262,14 @@ test('the new-operation dialog redeems part of a chosen investment', async () =>
   renderWithApp(<NewOperationDialog onClose={onClose} />)
   const { user, dialog } = await openRedeemTab()
 
-  const chosen = await within(dialog).findByLabelText('Aplicação')
+  const chosen = await within(dialog).findByRole('combobox', { name: /^Aplicação/ })
   // Only what is still running can be redeemed.
   expect(within(chosen).getAllByRole('option').map((o) => o.textContent)).toEqual([
     'CDB Banco X · 110% do CDI',
     'LCI Banco Y · IPCA + 6,5% a.a.',
   ])
   await user.selectOptions(chosen, 'LCI Banco Y · IPCA + 6,5% a.a.')
+  expect(within(dialog).getByText(/Disponível: R\$ 2\.100,05 bruto · R\$ 2\.100,05 líquido/)).toBeInTheDocument()
   await user.type(within(dialog).getByLabelText(/Valor resgatado/), '500')
   await user.click(within(dialog).getByRole('button', { name: 'Resgatar' }))
 
@@ -287,7 +288,7 @@ test('the new-operation dialog redeems a whole investment', async () => {
   renderWithApp(<NewOperationDialog onClose={onClose} />)
   const { user, dialog } = await openRedeemTab()
 
-  await within(dialog).findByLabelText('Aplicação')
+  await within(dialog).findByRole('combobox', { name: /^Aplicação/ })
   await user.click(within(dialog).getByRole('checkbox', { name: 'Resgatar tudo' }))
   await user.click(within(dialog).getByRole('button', { name: 'Resgatar' }))
   await vi.waitFor(() => expect(onClose).toHaveBeenCalled())

@@ -1,10 +1,13 @@
 import { useState } from 'react'
 import { useFixedIncome } from '../api/queries'
+import { brDate } from '../format'
+import { usePrivateFormat } from '../privacy'
 import { rateLabel } from './rate'
 import { RedemptionForm } from './RedemptionForm'
 
 /** "Nova operação" → Renda fixa → Resgate: pick a running investment, then redeem it. */
 export function RedeemTab({ onClose }: { onClose: () => void }) {
+  const { brl } = usePrivateFormat()
   const investments = useFixedIncome()
   const [chosen, setChosen] = useState<number | null>(null)
 
@@ -27,6 +30,10 @@ export function RedeemTab({ onClose }: { onClose: () => void }) {
             </option>
           ))}
         </select>
+        <small>
+          {`Disponível: ${brl(investment.gross)} bruto · ${brl(investment.net)} líquido`}
+          {investment.as_of && `, em ${brDate(investment.as_of)} (último dia com CDI publicado)`}
+        </small>
       </label>
       {/* Keyed: another investment starts a clean form. */}
       <RedemptionForm key={investment.id} investment={investment} onDone={onClose} onCancel={onClose} />
