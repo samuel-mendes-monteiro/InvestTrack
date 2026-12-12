@@ -88,3 +88,21 @@ test('without semiannual interest there is no interest table', async () => {
   await screen.findByRole('table', { name: 'Suas compras' })
   expect(screen.queryByRole('table', { name: 'Juros recebidos' })).not.toBeInTheDocument()
 })
+
+test('the purchases fit in fewer columns: date and rate under the title', async () => {
+  fakeApi({ 'GET /treasury': { body: [treasury()] }, 'GET /treasury/history': { body: treasuryHistory() } })
+  renderWithApp(<TreasuryPage />)
+
+  const table = await screen.findByRole('table', { name: 'Suas compras' })
+  expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
+    'Título',
+    'Qtd.',
+    'Preço pago',
+    'Preço hoje',
+    'Variação',
+    'Líquido',
+  ])
+  expect(within(table).getByRole('row', { name: /Tesouro IPCA\+ 2035/ })).toHaveTextContent(
+    '02/06/2025 · IPCA + 7,16% a.a.',
+  )
+})

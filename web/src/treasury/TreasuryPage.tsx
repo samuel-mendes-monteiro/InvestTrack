@@ -161,12 +161,10 @@ export function TreasuryPage() {
           <h2 id="purchases-title">Suas compras</h2>
         </div>
         <div className="table-wrap">
-          <table className="data" aria-label="Suas compras">
+          <table className="data compact-table" aria-label="Suas compras">
             <thead>
               <tr>
                 <th>Título</th>
-                <th>Compra</th>
-                <th>Taxa na compra</th>
                 <th className="num">Qtd.</th>
                 <th className="num">Preço pago</th>
                 <th className="num">Preço hoje</th>
@@ -188,9 +186,10 @@ export function TreasuryPage() {
                     {t.status !== 'ACTIVE' && (
                       <span className="chip">{t.status === 'SOLD' ? 'Vendido' : 'Vencido'}</span>
                     )}
+                    <span className="cell-note">
+                      {[brDate(t.start), rateText(t.kind, t.rate)].filter(Boolean).join(' · ')}
+                    </span>
                   </th>
-                  <td>{brDate(t.start)}</td>
-                  <td>{rateText(t.kind, t.rate) ?? '—'}</td>
                   <td className="num">{quantity(t.quantity)}</td>
                   <td className="num">{brl(t.unit_price)}</td>
                   <td className="num">{brl(t.price)}</td>
@@ -232,7 +231,7 @@ function Coupons({ purchases }: { purchases: TreasuryPurchase[] }) {
         <h2 id="coupons-title">Juros recebidos</h2>
       </div>
       <div className="table-wrap">
-        <table className="data" aria-label="Juros recebidos">
+        <table className="data compact-table" aria-label="Juros recebidos">
           <thead>
             <tr>
               <th>Data</th>
