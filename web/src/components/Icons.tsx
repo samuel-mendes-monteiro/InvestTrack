@@ -83,6 +83,14 @@ export const BankIcon = () => (
   </Icon>
 )
 
+export const LandmarkIcon = () => (
+  <Icon>
+    <path d="M3 10 12 4l9 6" />
+    <path d="M5 10v8M9.5 10v8M14.5 10v8M19 10v8" />
+    <path d="M3 20h18" />
+  </Icon>
+)
+
 export const UploadIcon = () => (
   <Icon>
     <path d="M12 15V4m0 0-4 4m4-4 4 4" />

@@ -262,6 +262,38 @@ export function useTreasuryTitles(day: string) {
   })
 }
 
+export type TreasuryPurchase = Schemas['TreasuryOut']
+
+export function useTreasury() {
+  const wallet = useSelectedWallet()
+  return useQuery({
+    queryKey: ['treasury', wallet],
+    queryFn: () => call(api.GET('/api/treasury', { params: { query: scope(wallet) } })),
+    // The prices download in the background the first time: ask again until they land.
+    refetchInterval: (query) => (query.state.data?.some((t) => t.as_of == null) ? 5000 : false),
+  })
+}
+
+/** One title's buy-back price since `since`, and its change in a day, 30 days and a year. */
+export function useTreasuryHistory(title: { kind: Schemas['TitleKind']; maturity: string } | null, since: string) {
+  return useQuery({
+    queryKey: ['treasury-history', title?.kind, title?.maturity, since],
+    queryFn: () =>
+      call(api.GET('/api/treasury/history', { params: { query: { kind: title!.kind, maturity: title!.maturity, since } } })),
+    enabled: title != null,
+    placeholderData: (previous) => previous, // keep the old curve while a new period loads
+  })
+}
+
+export function useDeleteTreasury() {
+  const invalidate = useInvalidateAll()
+  return useMutation({
+    mutationFn: (id: number) =>
+      call(api.DELETE('/api/treasury/{investment_id}', investment(id))),
+    onSuccess: invalidate,
+  })
+}
+
 export function useCreateTreasury() {
   const invalidate = useInvalidateAll()
   const wallet = useSelectedWallet()

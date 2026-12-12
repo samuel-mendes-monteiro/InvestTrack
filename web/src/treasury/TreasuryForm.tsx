@@ -2,19 +2,13 @@ import { useState, type FormEvent } from 'react'
 import { useCreateTreasury, useTreasuryTitles, type Schemas, type TreasuryInput } from '../api/queries'
 import { decimalField, quantity, todayIso } from '../format'
 import { WalletLine } from '../wallets/WalletLine'
+import { rateText } from './rate'
 
 type Title = Schemas['TreasuryTitleOut']
 
 const keyOf = (t: Pick<Title, 'kind' | 'maturity'>) => `${t.kind}|${t.maturity}`
 
-/** The Tesouro's rate as its site shows it: "IPCA + 7,46% a.a.", "13,65% a.a.". */
-function rateText(t: Title): string | null {
-  if (t.rate_buy == null) return null
-  const rate = quantity(t.rate_buy)
-  if (t.kind === 'SELIC') return `Selic + ${rate}% a.a.`
-  if (t.kind === 'PREFIXADO' || t.kind === 'PREFIXADO_JS') return `${rate}% a.a.`
-  return `IPCA + ${rate}% a.a.`
-}
+const titleRate = (t: Title) => rateText(t.kind, t.rate_buy)
 
 // Shown as typed in Brazil ("2624,47"), not as the API sends it ("2624.47").
 const asTyped = (value: string) => quantity(value).replace(/\./g, '')
@@ -82,7 +76,7 @@ export function TreasuryForm({ onClose }: { onClose: () => void }) {
               </option>
             ))}
           </select>
-          {title && rateText(title) && <small>Taxa do dia: {rateText(title)}</small>}
+          {title && titleRate(title) && <small>Taxa do dia: {titleRate(title)}</small>}
         </label>
         <label>
           Quantidade

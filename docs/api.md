@@ -42,6 +42,7 @@ The pages' routes (`GET /portfolio`, `/performance`, `/income`, `/income/monthly
 | `PUT` | `/fixed-income/{id}/wallet` | Move an investment to a wallet or to Geral |
 | `PUT` | `/fixed-income/{id}/cnpj` | The issuing bank's CNPJ, for the annual declaration |
 | `GET` | `/treasury/titles?day=` | Tesouro titles on sale that day, with price and rate (starts the price download the first time) |
+| `GET` | `/treasury/history?kind=&maturity=&since=` | One title's buy-back price since a day, and its change in a day, 30 days and 12 months |
 | `POST` | `/treasury` | Register a Tesouro Direto purchase: title (kind and maturity), date, units, price paid |
 | `GET` | `/treasury` | Each purchase at the last buy-back price, with custody, IOF, income tax, sales and coupons |
 | `PUT` | `/treasury/{id}` | Edit a purchase (422 if a sale no longer fits) |

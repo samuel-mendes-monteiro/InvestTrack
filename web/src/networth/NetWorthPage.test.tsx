@@ -38,16 +38,17 @@ test('without a quote for every ticker, the chart stops at the last close', asyn
 
 test("today's split is under the chart", async () => {
   fakeApi({
-    'GET /portfolio': { body: portfolio([position()], { current_value: '8000.00', fixed_income: '500.10' }) },
+    'GET /portfolio': { body: portfolio([position()], { current_value: '8000.00', fixed_income: '500.10', treasury: '1000.00' }) },
     'GET /performance': { body: performance() },
   })
   renderWithApp(<NetWorthPage />)
 
   const metric = (label: string) => screen.getByText(label, { selector: '.metric-label' }).parentElement!
   expect(await screen.findByText('Patrimônio hoje')).toBeInTheDocument()
-  expect(metric('Patrimônio hoje')).toHaveTextContent('R$ 8.500,10')
+  expect(metric('Patrimônio hoje')).toHaveTextContent('R$ 9.500,10')
   expect(metric('Ações, FIIs e ETFs')).toHaveTextContent('R$ 8.000,00')
   expect(metric('Renda fixa (líquida)')).toHaveTextContent('R$ 500,10')
+  expect(metric('Tesouro Direto (líquido)')).toHaveTextContent('R$ 1.000,00')
 })
 
 test('fees are money put in: the gain matches the position result (the ITUB4 case)', async () => {

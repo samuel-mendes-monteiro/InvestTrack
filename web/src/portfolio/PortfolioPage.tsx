@@ -1,5 +1,6 @@
 import { Metric } from '../components/Metric'
 import { FixedIncomeCard } from '../fixed-income/FixedIncomeCard'
+import { TreasuryCard } from '../treasury/TreasuryCard'
 import { isZero, localTime, pct, toneOf } from '../format'
 import { usePrivateFormat } from '../privacy'
 import { usePortfolio, useWallets } from '../api/queries'
@@ -7,7 +8,7 @@ import { GoalCard } from '../wallets/GoalCard'
 import { WalletsCard } from '../wallets/WalletsCard'
 import { useSelectedWallet } from '../wallets/selection'
 import { Distribution, type Slice } from './Distribution'
-import { fixedIncome, netWorth } from './netWorth'
+import { netWorth } from './netWorth'
 import { ReturnChart } from './ReturnChart'
 import { Welcome } from './Welcome'
 
@@ -24,10 +25,10 @@ export function PortfolioPage() {
 
   const { positions, totals } = portfolio.data
   const open = positions.filter((p) => !isZero(p.quantity))
-  // Fixed income with Tesouro. Unknown (null) while the CDI history or the
-  // Tesouro prices download: there is fixed income, just no value yet.
-  const fixed = fixedIncome(totals)
-  const hasFixedIncome = fixed == null || !isZero(fixed)
+  // Unknown (null) while the CDI history or the Tesouro prices download:
+  // there is fixed income or Tesouro, just no value yet.
+  const has = (value: string | null) => value == null || !isZero(value)
+  const hasFixedIncome = has(totals.fixed_income) || has(totals.treasury)
 
   if (!positions.length && !hasFixedIncome) {
     return (
@@ -42,15 +43,23 @@ export function PortfolioPage() {
   const missing = open.filter((p) => p.current_price == null).map((p) => p.ticker)
   const stale = open.filter((p) => p.price_stale)
   const slices: Slice[] = open.flatMap((p) => (p.current_value == null ? [] : [{ name: p.ticker, value: p.current_value }]))
-  if (fixed != null && !isZero(fixed)) {
-    slices.push({ name: 'Renda fixa', value: fixed })
+  if (totals.fixed_income != null && !isZero(totals.fixed_income)) {
+    slices.push({ name: 'Renda fixa', value: totals.fixed_income })
+  }
+  if (totals.treasury != null && !isZero(totals.treasury)) {
+    slices.push({ name: 'Tesouro Direto', value: totals.treasury })
   }
 
   return (
     <div className="portfolio">
-      {fixed == null && (
+      {totals.fixed_income == null && (
         <p className="alert warning" role="status">
           Atualizando a renda fixa com o CDI mais recente. O patrimônio aparece sozinho em instantes.
+        </p>
+      )}
+      {totals.treasury == null && (
+        <p className="alert warning" role="status">
+          Baixando os preços do Tesouro Direto. O patrimônio aparece sozinho em instantes.
         </p>
       )}
       {/* The figures first, then the charts; the goal sits under the return chart. */}
@@ -59,8 +68,11 @@ export function PortfolioPage() {
           hero
           label="Patrimônio"
           value={brl(total)}
-          detail={`${brl(totals.current_value)} em ações, FIIs e ETFs · ${brl(fixed)} em renda fixa`}
-          help="Renda fixa (com o Tesouro Direto) pelo valor líquido."
+          detail={
+            `${brl(totals.current_value)} em ações, FIIs e ETFs · ${brl(totals.fixed_income)} em renda fixa` +
+            (has(totals.treasury) ? ` · ${brl(totals.treasury)} no Tesouro` : '')
+          }
+          help="Renda fixa e Tesouro Direto pelo valor líquido."
         />
         <div className="metrics">
           <Metric
@@ -160,6 +172,7 @@ export function PortfolioPage() {
       )}
 
       <FixedIncomeCard />
+      <TreasuryCard />
     </div>
   )
 }

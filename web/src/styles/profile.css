@@ -276,3 +276,38 @@ button.danger-solid {
 .content-header button.hide-values[aria-pressed='true'] {
   background: var(--raised);
 }
+
+/* Tesouro page: the price's change in a day, 30 days and a year, above the chart. */
+.treasury-changes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  margin: 4px 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.treasury-changes li {
+  display: flex;
+  flex-direction: column;
+}
+
+.treasury-changes li > span:first-child {
+  font-size: 0.8rem;
+}
+
+.treasury-changes li > span:last-child {
+  font-size: 1.1rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.card-head h2:has(select) {
+  min-width: 0;
+}
+
+.card-head h2 select {
+  font: inherit;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}

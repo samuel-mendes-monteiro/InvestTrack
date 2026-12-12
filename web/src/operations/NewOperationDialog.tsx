@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Modal } from '../components/Modal'
 import { FixedIncomeForm } from '../fixed-income/FixedIncomeForm'
 import { OperationFields } from './OperationForm'
-import { TreasuryForm } from './TreasuryForm'
+import { TreasuryForm } from '../treasury/TreasuryForm'
 
 export type Kind = 'stock' | 'fixed-income' | 'treasury'
 

@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { fakeApi } from '../test/fakeApi'
 import { renderWithApp } from '../test/render'
-import { NewOperationDialog } from './NewOperationDialog'
+import { NewOperationDialog } from '../operations/NewOperationDialog'
 
 const TITLES = [
   { kind: 'IPCA', maturity: '2035-05-15', label: 'Tesouro IPCA+ 2035', pu_buy: '2624.47', rate_buy: '7.46' },
