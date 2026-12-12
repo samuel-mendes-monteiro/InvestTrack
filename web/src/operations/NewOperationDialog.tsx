@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Modal } from '../components/Modal'
 import { FixedIncomeForm } from '../fixed-income/FixedIncomeForm'
+import { RedeemTab } from '../fixed-income/RedeemTab'
 import { OperationFields } from './OperationForm'
 import { TreasuryForm } from '../treasury/TreasuryForm'
 import { TreasurySaleForm } from '../treasury/TreasurySaleForm'
@@ -38,9 +39,27 @@ export function NewOperationDialog({
         ))}
       </div>
       {kind === 'stock' && <OperationFields onClose={onClose} />}
-      {kind === 'fixed-income' && <FixedIncomeForm onClose={onClose} />}
+      {kind === 'fixed-income' && <FixedIncomeTab onClose={onClose} />}
       {kind === 'treasury' && <TreasuryTab onClose={onClose} />}
     </Modal>
+  )
+}
+
+/** Fixed income: a new investment, or redeeming one already running. */
+function FixedIncomeTab({ onClose }: { onClose: () => void }) {
+  const [side, setSide] = useState<'apply' | 'redeem'>('apply')
+  return (
+    <>
+      <div className="kind-switch" role="group" aria-label="Aplicação ou resgate">
+        <button type="button" aria-pressed={side === 'apply'} onClick={() => setSide('apply')}>
+          Aplicação
+        </button>
+        <button type="button" aria-pressed={side === 'redeem'} onClick={() => setSide('redeem')}>
+          Resgate
+        </button>
+      </div>
+      {side === 'apply' ? <FixedIncomeForm onClose={onClose} /> : <RedeemTab onClose={onClose} />}
+    </>
   )
 }
 

@@ -244,3 +244,59 @@ test('the name is plain text: redeeming is only the Resgatar button', async () =
   const row = await screen.findByRole('row', { name: /CDB Banco X/ })
   expect(within(row).getAllByRole('button').map((b) => b.textContent)).toEqual(['Editar', 'Resgatar…', 'Apagar'])
 })
+
+async function openRedeemTab() {
+  const user = userEvent.setup()
+  const dialog = screen.getByRole('dialog', { name: 'Nova operação' })
+  await user.click(within(dialog).getByRole('button', { name: 'Renda fixa' }))
+  await user.click(within(dialog).getByRole('button', { name: 'Resgate' }))
+  return { user, dialog }
+}
+
+test('the new-operation dialog redeems part of a chosen investment', async () => {
+  const api = fakeApi({
+    'GET /fixed-income': { body: [fixedIncome(), LCI, OLD] },
+    'POST /fixed-income/2/partial-redemptions': { status: 201, body: LCI },
+  })
+  const onClose = vi.fn()
+  renderWithApp(<NewOperationDialog onClose={onClose} />)
+  const { user, dialog } = await openRedeemTab()
+
+  const chosen = await within(dialog).findByLabelText('Aplicação')
+  // Only what is still running can be redeemed.
+  expect(within(chosen).getAllByRole('option').map((o) => o.textContent)).toEqual([
+    'CDB Banco X · 110% do CDI',
+    'LCI Banco Y · IPCA + 6,5% a.a.',
+  ])
+  await user.selectOptions(chosen, 'LCI Banco Y · IPCA + 6,5% a.a.')
+  await user.type(within(dialog).getByLabelText(/Valor resgatado/), '500')
+  await user.click(within(dialog).getByRole('button', { name: 'Resgatar' }))
+
+  await vi.waitFor(() => expect(onClose).toHaveBeenCalled())
+  expect(await api.sent('POST /fixed-income/2/partial-redemptions')).toEqual([
+    { date: expect.any(String), gross: '500' },
+  ])
+})
+
+test('the new-operation dialog redeems a whole investment', async () => {
+  const api = fakeApi({
+    'GET /fixed-income': { body: [fixedIncome()] },
+    'PUT /fixed-income/1/redemption': { body: fixedIncome({ status: 'REDEEMED' }) },
+  })
+  const onClose = vi.fn()
+  renderWithApp(<NewOperationDialog onClose={onClose} />)
+  const { user, dialog } = await openRedeemTab()
+
+  await within(dialog).findByLabelText('Aplicação')
+  await user.click(within(dialog).getByRole('checkbox', { name: 'Resgatar tudo' }))
+  await user.click(within(dialog).getByRole('button', { name: 'Resgatar' }))
+  await vi.waitFor(() => expect(onClose).toHaveBeenCalled())
+  expect(await api.sent('PUT /fixed-income/1/redemption')).toEqual([{ redeemed_on: expect.any(String) }])
+})
+
+test('with nothing running, there is nothing to redeem', async () => {
+  fakeApi({ 'GET /fixed-income': { body: [OLD] } })
+  renderWithApp(<NewOperationDialog onClose={() => {}} />)
+  const { dialog } = await openRedeemTab()
+  expect(await within(dialog).findByText(/Nenhuma aplicação de renda fixa para resgatar/)).toBeInTheDocument()
+})
