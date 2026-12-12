@@ -1,5 +1,6 @@
 import { Metric } from '../components/Metric'
 import { FixedIncomeCard } from '../fixed-income/FixedIncomeCard'
+import { TreasuryCard } from '../treasury/TreasuryCard'
 import { isZero, localTime, pct, toneOf } from '../format'
 import { usePrivateFormat } from '../privacy'
 import { usePortfolio, useWallets } from '../api/queries'
@@ -24,8 +25,10 @@ export function PortfolioPage() {
 
   const { positions, totals } = portfolio.data
   const open = positions.filter((p) => !isZero(p.quantity))
-  // Unknown (null) while the CDI history downloads: there is fixed income, just no value yet.
-  const hasFixedIncome = totals.fixed_income == null || !isZero(totals.fixed_income)
+  // Unknown (null) while the CDI history or the Tesouro prices download:
+  // there is fixed income or Tesouro, just no value yet.
+  const has = (value: string | null) => value == null || !isZero(value)
+  const hasFixedIncome = has(totals.fixed_income) || has(totals.treasury)
 
   if (!positions.length && !hasFixedIncome) {
     return (
@@ -43,6 +46,9 @@ export function PortfolioPage() {
   if (totals.fixed_income != null && !isZero(totals.fixed_income)) {
     slices.push({ name: 'Renda fixa', value: totals.fixed_income })
   }
+  if (totals.treasury != null && !isZero(totals.treasury)) {
+    slices.push({ name: 'Tesouro Direto', value: totals.treasury })
+  }
 
   return (
     <div className="portfolio">
@@ -51,14 +57,22 @@ export function PortfolioPage() {
           Atualizando a renda fixa com o CDI mais recente. O patrimônio aparece sozinho em instantes.
         </p>
       )}
+      {totals.treasury == null && (
+        <p className="alert warning" role="status">
+          Baixando os preços do Tesouro Direto. O patrimônio aparece sozinho em instantes.
+        </p>
+      )}
       {/* The figures first, then the charts; the goal sits under the return chart. */}
       <div className="portfolio-figures">
         <Metric
           hero
           label="Patrimônio"
           value={brl(total)}
-          detail={`${brl(totals.current_value)} em ações, FIIs e ETFs · ${brl(totals.fixed_income)} em renda fixa`}
-          help="Renda fixa pelo valor líquido."
+          detail={
+            `${brl(totals.current_value)} em ações, FIIs e ETFs · ${brl(totals.fixed_income)} em renda fixa` +
+            (has(totals.treasury) ? ` · ${brl(totals.treasury)} no Tesouro` : '')
+          }
+          help="Renda fixa e Tesouro Direto pelo valor líquido."
         />
         <div className="metrics">
           <Metric
@@ -158,6 +172,7 @@ export function PortfolioPage() {
       )}
 
       <FixedIncomeCard />
+      <TreasuryCard />
     </div>
   )
 }

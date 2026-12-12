@@ -276,3 +276,85 @@ button.danger-solid {
 .content-header button.hide-values[aria-pressed='true'] {
   background: var(--raised);
 }
+
+/* Tesouro page: the price's change in a day, 30 days and a year, above the chart. */
+.treasury-changes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  margin: 4px 0 12px;
+  padding: 0;
+  list-style: none;
+}
+
+.treasury-changes li {
+  display: flex;
+  flex-direction: column;
+}
+
+.treasury-changes li > span:first-child {
+  font-size: 0.8rem;
+}
+
+.treasury-changes li > span:last-child {
+  font-size: 1.1rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.card-head h2:has(select) {
+  min-width: 0;
+}
+
+.card-head h2 select {
+  font: inherit;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+
+/* A second, smaller line inside a table cell: the purchase date and rate
+   under a title, the custody under a net value. */
+table.data .cell-note {
+  display: block;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
+/* Long names wrap instead of pushing the table past the card (fixed
+   income, Tesouro), and the cells sit a little closer. */
+table.compact-table tbody th {
+  white-space: normal;
+  min-width: 10rem;
+}
+
+table.compact-table :is(th, td) {
+  padding-inline: 6px;
+}
+
+/* "Nova operação" → Resgate: what the chosen investment has, gross and net
+   side by side (label over value, like the card totals), the date under them.
+   No box: flush with the form's labels. */
+.available {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.available dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  margin: 0;
+}
+
+.available dt {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.available dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}

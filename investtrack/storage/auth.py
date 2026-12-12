@@ -40,6 +40,8 @@ from investtrack.storage.models import (
     PartialRedemptionRecord,
     PasswordResetToken,
     TaxSettings,
+    TreasuryRecord,
+    TreasurySaleRecord,
     User,
     Wallet,
 )
@@ -336,8 +338,13 @@ class Auth:
                 PartialRedemptionRecord.fixed_income_id.in_(owned)
             )
         )
+        bought = select(TreasuryRecord.id).where(TreasuryRecord.user_id == user.id)
+        session.execute(
+            delete(TreasurySaleRecord).where(TreasurySaleRecord.treasury_id.in_(bought))
+        )
         for model in (
             FixedIncomeRecord,
+            TreasuryRecord,
             OperationRecord,
             IncomeRecord,
             BonusCost,

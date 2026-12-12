@@ -35,6 +35,7 @@ export function portfolio(
       income: '45.10',
       income_pending: '0.00',
       fixed_income: '0.00',
+      treasury: '0.00',
       ...totals,
     },
     syncing: false,
@@ -200,6 +201,48 @@ export function wallet(overrides: Partial<Schemas['WalletOut']> = {}): Schemas['
     months_left: 49,
     reached: false,
     past_deadline: false,
+    ...overrides,
+  }
+}
+
+export function treasury(overrides: Partial<Schemas['TreasuryOut']> = {}): Schemas['TreasuryOut'] {
+  return {
+    id: 1,
+    kind: 'IPCA',
+    maturity: '2035-05-15',
+    label: 'Tesouro IPCA+ 2035',
+    start: '2025-06-02',
+    quantity: '1.5',
+    unit_price: '2300.00',
+    rate: '7.16',
+    held: '1.5',
+    status: 'ACTIVE',
+    as_of: '2026-12-11',
+    principal: '3450.00',
+    gross: '3897.60',
+    custody: '10.89',
+    iof: '0.00',
+    ir: '76.42',
+    net: '3810.29',
+    gross_return: '12.97',
+    maturity_value: null,
+    price: '2598.40',
+    sales: [],
+    coupons: [],
+    broker_cnpj: null,
+    wallet_id: null,
+    ...overrides,
+  }
+}
+
+export function treasuryHistory(overrides: Partial<Schemas['TreasuryHistoryOut']> = {}): Schemas['TreasuryHistoryOut'] {
+  return {
+    label: 'Tesouro IPCA+ 2035',
+    points: [
+      { date: '2026-12-10', pu_sell: '2590.00', rate_sell: '7.50' },
+      { date: '2026-12-11', pu_sell: '2598.40', rate_sell: '7.46' },
+    ],
+    changes: { day: '0.32', month: '-1.20', year: '9.85' },
     ...overrides,
   }
 }

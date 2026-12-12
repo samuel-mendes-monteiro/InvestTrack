@@ -21,6 +21,8 @@ from investtrack.api.schemas import (
     ExportIncome,
     ExportPartialRedemption,
     ExportTaxSettings,
+    ExportTreasury,
+    ExportTreasurySale,
     ExportWallet,
     PasswordChange,
     PasswordReset,
@@ -31,6 +33,7 @@ from investtrack.api.schemas import (
 from investtrack.api.views import operation_out, user_out
 from investtrack.sources.email import Email, EmailUnavailableError, Mailer
 from investtrack.storage import repository
+from investtrack.storage import treasury as treasury_repo
 from investtrack.storage.auth import (
     EmailTakenError,
     InvalidCredentialsError,
@@ -167,6 +170,23 @@ def export(session: SessionDep, user: UserDep, response: Response) -> DataExport
                 wallet_id=r.wallet_id,
             )
             for r in repository.list_fixed_income(session, user.id)
+        ],
+        treasury=[
+            ExportTreasury(
+                kind=r.kind,
+                maturity=r.maturity,
+                start=r.start,
+                quantity=r.quantity,
+                unit_price=r.unit_price,
+                rate=r.rate,
+                broker_cnpj=r.broker_cnpj,
+                sales=[
+                    ExportTreasurySale(date=s.date, quantity=s.quantity, unit_price=s.unit_price)
+                    for s in r.sales
+                ],
+                wallet_id=r.wallet_id,
+            )
+            for r in treasury_repo.list_treasury(session, user.id)
         ],
         bonus_costs=[
             ExportBonusCost(ticker=ticker, record_date=day, unit_cost=cost)

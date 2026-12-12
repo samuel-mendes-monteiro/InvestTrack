@@ -64,6 +64,7 @@ SAMPLE = (
     "Tesouro IGPM+ com Juros Semestrais;01/01/2031;11/12/2026;7,61;7,73;8247,14;8207,97;8207,97\n"
 ).encode()
 
+
 def test_parses_rows_with_decimal_comma_and_br_dates():
     rows = parse_treasury_csv(SAMPLE)
     selic = rows[0]
@@ -73,15 +74,19 @@ def test_parses_rows_with_decimal_comma_and_br_dates():
     assert selic.rate_buy == Decimal("0.05")
     assert rows[1].title.kind is TitleKind.IPCA_JS
 
+
 def test_zero_price_means_no_price():
     assert parse_treasury_csv(SAMPLE)[2].pu_buy is None
     assert parse_treasury_csv(SAMPLE)[2].pu_sell == Decimal("1047.70")
 
+
 def test_igpm_titles_are_skipped():
     assert len(parse_treasury_csv(SAMPLE)) == 3
 
+
 def test_label():
     assert Title(TitleKind.IPCA, date(2035, 5, 15)).label == "Tesouro IPCA+ 2035"
+
 
 def test_fetch_failure_raises_history_unavailable():
     # requests session stub whose get() raises requests.ConnectionError
@@ -122,56 +127,89 @@ def test_value_is_quantity_times_buy_back_price_with_custody_and_ir():
     v = valuations({1: inv}, prices, date(2026, 7, 1))[1]
     assert v.gross == Decimal("1700")
     assert v.principal == Decimal("1600")
-    assert round(v.custody, 2) == Decimal("1.58")   # 1600 x 0.2% x 180/365
+    assert round(v.custody, 2) == Decimal("1.58")  # 1600 x 0.2% x 180/365
     assert v.iof == 0
-    assert round(v.ir, 2) == Decimal("22.14")       # (100 - custody) x 22.5%
+    assert round(v.ir, 2) == Decimal("22.14")  # (100 - custody) x 22.5%
     assert round(v.net, 2) == Decimal("1676.28")
+
 
 def test_selic_custody_only_above_ten_thousand():
     one_year = {date(2025, 1, 2): Decimal("10000"), date(2026, 1, 2): Decimal("10000")}
-    big = Treasury(S, date(2025, 1, 2), Decimal("2"), Decimal("10000"))      # 20 000
+    big = Treasury(S, date(2025, 1, 2), Decimal("2"), Decimal("10000"))  # 20 000
     v = valuations({1: big}, Prices({S: one_year}), date(2026, 1, 2))[1]
     assert round(v.custody, 2) == Decimal("20.00")  # half of 20 000 x 0.2% x 365/365
-    small = {1: Treasury(S, date(2025, 1, 2), Decimal("0.5"), Decimal("10000")),
-             2: Treasury(S, date(2025, 1, 2), Decimal("0.3"), Decimal("10000"))}
-    assert all(v.custody == 0 for v in valuations(small, Prices({S: one_year}), date(2026, 1, 2)).values())
+    small = {
+        1: Treasury(S, date(2025, 1, 2), Decimal("0.5"), Decimal("10000")),
+        2: Treasury(S, date(2025, 1, 2), Decimal("0.3"), Decimal("10000")),
+    }
+    assert all(
+        v.custody == 0 for v in valuations(small, Prices({S: one_year}), date(2026, 1, 2)).values()
+    )
+
 
 def test_iof_within_30_days():
     inv = Treasury(P, date(2026, 1, 2), Decimal("1"), Decimal("800"))
     v = valuations({1: inv}, Prices({P: {date(2026, 1, 12): Decimal("810")}}), date(2026, 1, 12))[1]
     assert v.iof > 0
 
-def test_purchase_after_last_price_is_worth_what_was_paid():   # Review Focus 1
+
+def test_purchase_after_last_price_is_worth_what_was_paid():  # Review Focus 1
     inv = Treasury(P, date(2026, 12, 12), Decimal("1"), Decimal("583"))
-    v = valuations({1: inv}, Prices({P: {date(2026, 12, 11): Decimal("583")}}), date(2026, 12, 12))[1]
+    v = valuations({1: inv}, Prices({P: {date(2026, 12, 11): Decimal("583")}}), date(2026, 12, 12))[
+        1
+    ]
     assert v.gross == Decimal("583") and v.ir == 0 and v.custody == 0
+
 
 def test_no_price_at_all_is_unknown():
     inv = Treasury(P, date(2026, 1, 2), Decimal("1"), Decimal("800"))
     assert valuations({1: inv}, Prices({}), date(2026, 7, 1))[1] is None
 
+
 def test_partial_sale_takes_its_principal_and_leaves_the_rest():
-    inv = Treasury(P, date(2026, 1, 2), Decimal("4"), Decimal("100"),
-                   (Sale(date(2026, 3, 3), Decimal("1"), Decimal("110")),))
+    inv = Treasury(
+        P,
+        date(2026, 1, 2),
+        Decimal("4"),
+        Decimal("100"),
+        (Sale(date(2026, 3, 3), Decimal("1"), Decimal("110")),),
+    )
     prices = Prices({P: {date(2026, 1, 2): Decimal("100"), date(2026, 3, 3): Decimal("110")}})
     after = valuations({1: inv}, prices, date(2026, 3, 3))[1]
     assert after.quantity == Decimal("3") and after.principal == Decimal("300")
     sold = sale_valuations({1: inv}, prices)[1][0]
     assert sold.gross == Decimal("110") and sold.principal == Decimal("100")
 
-def test_selling_more_than_held_is_refused():                    # Review Focus 3
+
+def test_selling_more_than_held_is_refused():  # Review Focus 3
     with pytest.raises(SaleTooLargeError):
-        Treasury(P, date(2026, 1, 2), Decimal("2"), Decimal("800"),
-                 (Sale(date(2026, 2, 2), Decimal("1.5"), Decimal("800")),
-                  Sale(date(2026, 3, 2), Decimal("1"), Decimal("800"))))
+        Treasury(
+            P,
+            date(2026, 1, 2),
+            Decimal("2"),
+            Decimal("800"),
+            (
+                Sale(date(2026, 2, 2), Decimal("1.5"), Decimal("800")),
+                Sale(date(2026, 3, 2), Decimal("1"), Decimal("800")),
+            ),
+        )
+
 
 def test_sale_before_start_or_after_maturity_is_refused():
     with pytest.raises(ValueError):
-        Treasury(P, date(2026, 1, 2), Decimal("1"), Decimal("800"), (Sale(date(2026, 1, 1), Decimal("1"), Decimal("800")),))
+        Treasury(
+            P,
+            date(2026, 1, 2),
+            Decimal("1"),
+            Decimal("800"),
+            (Sale(date(2026, 1, 1), Decimal("1"), Decimal("800")),),
+        )
+
 
 def test_quantity_must_be_in_hundredths():
     with pytest.raises(ValueError):
         Treasury(P, date(2026, 1, 2), Decimal("0.005"), Decimal("800"))
+
 
 def test_float_is_refused():
     with pytest.raises(TypeError):
@@ -210,37 +248,58 @@ def test_float_is_refused():
 NTNF = Title(TitleKind.PREFIXADO_JS, date(2029, 1, 1))
 NTNB = Title(TitleKind.IPCA_JS, date(2035, 5, 15))
 
+
 def test_prefixado_coupon_every_january_and_july():
     inv = Treasury(NTNF, date(2026, 1, 2), Decimal("3"), Decimal("930"))
     [c] = coupons({1: inv}, Prices({NTNF: {date(2026, 1, 2): Decimal("930")}}), date(2026, 7, 1))
     assert c.day == date(2026, 7, 1)
-    assert round(c.gross, 2) == Decimal("146.43")   # 3 x 1000 x (1.10^0.5 - 1)
-    assert round(c.ir, 2) == Decimal("32.95")       # 180 days: 22.5%
+    assert round(c.gross, 2) == Decimal("146.43")  # 3 x 1000 x (1.10^0.5 - 1)
+    assert round(c.ir, 2) == Decimal("32.95")  # 180 days: 22.5%
+
 
 def test_ipca_coupon_uses_vna_and_maturity_month():
     ipca = {date(y, m, 1): Decimal("0") for y in range(2000, 2027) for m in range(1, 13)}
     inv = Treasury(NTNB, date(2026, 1, 2), Decimal("2"), Decimal("4400"))
-    [c] = coupons({1: inv}, Prices({NTNB: {date(2026, 1, 2): Decimal("4400")}}, ipca), date(2026, 6, 1))
+    [c] = coupons(
+        {1: inv}, Prices({NTNB: {date(2026, 1, 2): Decimal("4400")}}, ipca), date(2026, 6, 1)
+    )
     assert c.day == date(2026, 5, 15)
-    assert round(c.gross, 2) == Decimal("59.13")    # 2 x 1000 x (1.06^0.5 - 1)
+    assert round(c.gross, 2) == Decimal("59.13")  # 2 x 1000 x (1.06^0.5 - 1)
     assert c.estimated is False
 
+
 def test_vna_repeats_last_ipca_when_month_missing():
-    value, estimated = vna(date(2026, 5, 15), {date(2026, 2, 1): Decimal("0.5")} | {date(y, m, 1): Decimal("0") for y in range(2000, 2026) for m in range(1, 13)})
+    value, estimated = vna(
+        date(2026, 5, 15),
+        {date(2026, 2, 1): Decimal("0.5")}
+        | {date(y, m, 1): Decimal("0") for y in range(2000, 2026) for m in range(1, 13)},
+    )
     assert estimated is True
 
+
 def test_coupon_only_for_units_still_held():
-    inv = Treasury(NTNF, date(2026, 1, 2), Decimal("3"), Decimal("930"), (Sale(date(2026, 3, 2), Decimal("2"), Decimal("940")),))
+    inv = Treasury(
+        NTNF,
+        date(2026, 1, 2),
+        Decimal("3"),
+        Decimal("930"),
+        (Sale(date(2026, 3, 2), Decimal("2"), Decimal("940")),),
+    )
     [c] = coupons({1: inv}, Prices({NTNF: {date(2026, 1, 2): Decimal("930")}}), date(2026, 7, 1))
     assert c.quantity == Decimal("1")
 
-def test_matured_without_price_on_maturity_uses_last_price():        # Review Focus 4
+
+def test_matured_without_price_on_maturity_uses_last_price():  # Review Focus 4
     t = Title(TitleKind.PREFIXADO, date(2026, 1, 1))
     inv = Treasury(t, date(2025, 6, 2), Decimal("1"), Decimal("930"))
     prices = Prices({t: {date(2025, 6, 2): Decimal("930"), date(2025, 12, 30): Decimal("999.80")}})
-    assert status(inv, Prices({t: prices.by_title[t], P: {date(2026, 1, 5): Decimal("1")}})) == "MATURED"
+    assert (
+        status(inv, Prices({t: prices.by_title[t], P: {date(2026, 1, 5): Decimal("1")}}))
+        == "MATURED"
+    )
     values, flows = daily_series({1: inv}, prices, [date(2025, 6, 2), date(2025, 12, 30)])
     assert flows[date(2025, 12, 30)] == Decimal("-999.80")
+
 
 def test_series_flows_match_money_in():
     inv = Treasury(NTNF, date(2026, 1, 2), Decimal("3"), Decimal("930"))
@@ -249,11 +308,21 @@ def test_series_flows_match_money_in():
     values, flows = daily_series({1: inv}, prices, days)
     assert flows[date(2026, 1, 2)] == Decimal("2790")
     assert round(flows[date(2026, 7, 1)], 2) == Decimal("-146.43")
-    assert round(money_in({1: inv}, prices, date(2026, 7, 1)), 2) == round(Decimal("2790") - Decimal("146.4265"), 2)
+    assert round(money_in({1: inv}, prices, date(2026, 7, 1)), 2) == round(
+        Decimal("2790") - Decimal("146.4265"), 2
+    )
+
 
 def test_maturity_value_only_for_prefixado():
-    assert maturity_value(Treasury(P, date(2026, 1, 2), Decimal("2"), Decimal("800")), date(2026, 7, 1)) == Decimal("2000")
-    assert maturity_value(Treasury(NTNF, date(2026, 1, 2), Decimal("2"), Decimal("900")), date(2026, 7, 1)) is None
+    assert maturity_value(
+        Treasury(P, date(2026, 1, 2), Decimal("2"), Decimal("800")), date(2026, 7, 1)
+    ) == Decimal("2000")
+    assert (
+        maturity_value(
+            Treasury(NTNF, date(2026, 1, 2), Decimal("2"), Decimal("900")), date(2026, 7, 1)
+        )
+        is None
+    )
 ```
 
 - [ ] **Step 2: Run** `.venv/bin/pytest tests/test_treasury.py -v` — Expected: new tests FAIL.

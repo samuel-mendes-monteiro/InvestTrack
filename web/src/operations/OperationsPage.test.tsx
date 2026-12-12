@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { fakeApi } from '../test/fakeApi'
 import { renderWithApp } from '../test/render'
-import { fixedIncome, operation, wallet } from '../test/samples'
+import { fixedIncome, operation, treasury, wallet } from '../test/samples'
 import { OperationForm } from './OperationForm'
 import { OperationsPage } from './OperationsPage'
 
@@ -458,4 +458,95 @@ test('shows the wallet column only under Geral', async () => {
   renderWithApp(<OperationsPage />, { wallet: 4 })
   const inWallet = await screen.findByRole('table', { name: 'Operações' })
   expect(within(inWallet).queryByRole('columnheader', { name: 'Carteira' })).not.toBeInTheDocument()
+})
+
+
+const TESOURO = treasury({
+  id: 5,
+  quantity: '2',
+  unit_price: '2300.00',
+  held: '1.5',
+  sales: [
+    { id: 8, date: '2026-03-02', quantity: '0.5', unit_price: '2400.00', gross: '1200.00', custody: '1.00', iof: '0', ir: '20', net: '1179' },
+  ],
+})
+
+test('Tesouro joins the history: the purchase and each sale, with units and price', async () => {
+  fakeApi({ 'GET /operations': { body: OPERATIONS }, 'GET /treasury': { body: [TESOURO] }, 'GET /stock-events': { body: [] } })
+  renderWithApp(<OperationsPage />)
+  const metric = (label: string) => screen.getByText(label, { selector: '.metric-label' }).parentElement!
+
+  expect(await screen.findByRole('row', { name: /Compra.*Tesouro IPCA\+ 2035/ })).toHaveTextContent(
+    '02/06/2025CompraTesouro IPCA+ 2035 Tesouro2R$ 2.300,00—R$ 4.600,00',
+  )
+  expect(screen.getByRole('row', { name: /Venda.*Tesouro IPCA\+ 2035/ })).toHaveTextContent(
+    '02/03/2026VendaTesouro IPCA+ 2035 Tesouro0,5R$ 2.400,00—R$ 1.200,00',
+  )
+
+  await userEvent.selectOptions(screen.getByLabelText('Ativo'), 'Tesouro IPCA+ 2035')
+  expect(metric('Total comprado')).toHaveTextContent('R$ 4.600,00')
+  expect(metric('Total vendido')).toHaveTextContent('R$ 1.200,00')
+})
+
+test('a Tesouro purchase can be deleted and moved from the history', async () => {
+  const api = fakeApi({
+    'GET /operations': { body: [] },
+    'GET /treasury': { body: [TESOURO] },
+    'GET /wallets': { body: WALLETS },
+    'GET /stock-events': { body: [] },
+    'PUT /treasury/5/wallet': { body: TESOURO },
+    'DELETE /treasury/5': { status: 204 },
+    'GET /treasury/titles': { body: [] },
+  })
+  renderWithApp(<OperationsPage />)
+  const user = userEvent.setup()
+
+  const boxes = await screen.findAllByRole('checkbox', { name: 'Selecionar Tesouro IPCA+ 2035' })
+  expect(boxes).toHaveLength(2) // purchase and sale move together
+  await user.click(boxes[0])
+  await user.selectOptions(screen.getByLabelText('Mover para…'), 'Aposentadoria')
+  expect(await api.sent('PUT /treasury/5/wallet')).toEqual([{ wallet_id: 3 }])
+
+  await user.click(screen.getByRole('button', { name: 'Editar Tesouro IPCA+ 2035' }))
+  expect(screen.getByRole('dialog', { name: 'Editar Tesouro IPCA+ 2035' })).toBeInTheDocument()
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancelar' }))
+
+  await user.click(screen.getByRole('button', { name: 'Apagar Tesouro IPCA+ 2035' }))
+  await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Apagar' }))
+  await expect.poll(() => api.requests.some((r) => r.method === 'DELETE')).toBe(true)
+})
+
+
+test('a Tesouro sale can be undone from the history', async () => {
+  const api = fakeApi({
+    'GET /operations': { body: [] },
+    'GET /treasury': { body: [TESOURO] },
+    'GET /stock-events': { body: [] },
+    'DELETE /treasury/5/sales/8': { body: TESOURO },
+  })
+  renderWithApp(<OperationsPage />)
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: 'Desfazer venda de Tesouro IPCA+ 2035' }))
+  await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Desfazer venda' }))
+  await expect.poll(() => api.requests.some((r) => r.method === 'DELETE' && r.url.endsWith('/treasury/5/sales/8'))).toBe(true)
+})
+
+test('Tesouro semiannual interest joins the history as money out, gross, with nothing to edit', async () => {
+  const withCoupon = treasury({
+    ...TESOURO,
+    kind: 'IPCA_JS',
+    label: 'Tesouro IPCA+ com Juros Semestrais 2035',
+    coupons: [{ date: '2026-05-15', quantity: '1.5', gross: '45.00', ir: '7.88', net: '37.12', estimated: false }],
+  })
+  fakeApi({ 'GET /operations': { body: [] }, 'GET /treasury': { body: [withCoupon] }, 'GET /stock-events': { body: [] } })
+  renderWithApp(<OperationsPage />)
+  const metric = (label: string) => screen.getByText(label, { selector: '.metric-label' }).parentElement!
+
+  const row = await screen.findByRole('row', { name: /15\/05\/2026/ })
+  expect(row).toHaveTextContent('Juros')
+  expect(row).toHaveTextContent('15/05/2026')
+  expect(row).toHaveTextContent('1,5')
+  expect(row).toHaveTextContent('R$ 45,00')
+  expect(within(row).queryByRole('button')).not.toBeInTheDocument()
+  expect(metric('Total vendido')).toHaveTextContent('R$ 1.245,00') // the sale and the coupon
 })

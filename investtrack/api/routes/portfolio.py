@@ -18,7 +18,14 @@ from investtrack.api.deps import (
 )
 from investtrack.api.errors import api_error
 from investtrack.api.schemas import ErrorOut, PortfolioOut, PortfolioTotals, PositionOut, PriceOut
-from investtrack.api.views import active_net, all_incomes, list_fixed_income, received
+from investtrack.api.views import (
+    active_net,
+    active_treasury_net,
+    all_incomes,
+    list_fixed_income,
+    list_treasury,
+    received,
+)
 from investtrack.core.income import net_income_by_ticker
 from investtrack.core.portfolio import value_position
 from investtrack.storage import repository
@@ -142,8 +149,12 @@ def get_portfolio(
     fixed_income = active_net(investments)
     # The screen asks again while this is true, instead of keeping old numbers until a reload.
     start = min((f.start for f in investments), default=None)
-    syncing = fixed_income is None or (
-        start is not None and (market.syncing or not market.is_synced(start, prices=False))
+    titles = list_treasury(session, user.id, market, background, wallet_id=wallet)
+    treasury = active_treasury_net(titles)
+    syncing = (
+        fixed_income is None
+        or treasury is None
+        or (start is not None and (market.syncing or not market.is_synced(start, prices=False)))
     )
 
     total_result = None if total_value is None else total_value - total_invested
@@ -161,6 +172,7 @@ def get_portfolio(
             income=sum(income.values(), Decimal("0")),
             income_pending=pending,
             fixed_income=fixed_income,
+            treasury=treasury,
         ),
         syncing=syncing,
     )

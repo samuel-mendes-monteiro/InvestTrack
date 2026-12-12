@@ -248,6 +248,95 @@ export function useCreateFixedIncome() {
   })
 }
 
+export type TreasuryInput = Omit<Schemas['TreasuryCreate'], 'wallet_id'>
+
+/** Titles on sale on `day`, with their price and rate, for the purchase form. */
+export function useTreasuryTitles(day: string) {
+  return useQuery({
+    queryKey: ['treasury-titles', day],
+    queryFn: () => call(api.GET('/api/treasury/titles', { params: { query: { day } } })),
+    enabled: /^\d{4}-\d{2}-\d{2}$/.test(day),
+    // The first time, the API downloads the Tesouro's file in the background:
+    // ask again until the titles arrive.
+    refetchInterval: (query) => (query.state.data?.length === 0 ? 5000 : false),
+  })
+}
+
+export type TreasuryPurchase = Schemas['TreasuryOut']
+
+export function useTreasury() {
+  const wallet = useSelectedWallet()
+  return useQuery({
+    queryKey: ['treasury', wallet],
+    queryFn: () => call(api.GET('/api/treasury', { params: { query: scope(wallet) } })),
+    // The prices download in the background the first time: ask again until they land.
+    refetchInterval: (query) => (query.state.data?.some((t) => t.as_of == null) ? 5000 : false),
+  })
+}
+
+/** One title's buy-back price since `since`, and its change in a day, 30 days and a year. */
+export function useTreasuryHistory(title: { kind: Schemas['TitleKind']; maturity: string } | null, since: string) {
+  return useQuery({
+    queryKey: ['treasury-history', title?.kind, title?.maturity, since],
+    queryFn: () =>
+      call(api.GET('/api/treasury/history', { params: { query: { kind: title!.kind, maturity: title!.maturity, since } } })),
+    enabled: title != null,
+    placeholderData: (previous) => previous, // keep the old curve while a new period loads
+  })
+}
+
+export function useUpdateTreasury() {
+  const invalidate = useInvalidateAll()
+  return useMutation({
+    mutationFn: ({ id, body }: { id: number; body: TreasuryInput }) =>
+      call(api.PUT('/api/treasury/{investment_id}', { ...investment(id), body })),
+    onSuccess: invalidate,
+  })
+}
+
+export type TreasurySaleInput = Schemas['TreasurySaleIn']
+
+/** Sell units of a purchase back to the Tesouro (an early redemption). */
+export function useSellTreasury() {
+  const invalidate = useInvalidateAll()
+  return useMutation({
+    mutationFn: ({ id, body }: { id: number; body: TreasurySaleInput }) =>
+      call(api.POST('/api/treasury/{investment_id}/sales', { ...investment(id), body })),
+    onSuccess: invalidate,
+  })
+}
+
+export function useDeleteTreasurySale() {
+  const invalidate = useInvalidateAll()
+  return useMutation({
+    mutationFn: ({ id, saleId }: { id: number; saleId: number }) =>
+      call(
+        api.DELETE('/api/treasury/{investment_id}/sales/{sale_id}', {
+          params: { path: { investment_id: id, sale_id: saleId } },
+        }),
+      ),
+    onSuccess: invalidate,
+  })
+}
+
+export function useDeleteTreasury() {
+  const invalidate = useInvalidateAll()
+  return useMutation({
+    mutationFn: (id: number) =>
+      call(api.DELETE('/api/treasury/{investment_id}', investment(id))),
+    onSuccess: invalidate,
+  })
+}
+
+export function useCreateTreasury() {
+  const invalidate = useInvalidateAll()
+  const wallet = useSelectedWallet()
+  return useMutation({
+    mutationFn: (body: TreasuryInput) => call(api.POST('/api/treasury', { body: { ...body, wallet_id: wallet } })),
+    onSuccess: invalidate,
+  })
+}
+
 export function useUpdateFixedIncome() {
   const invalidate = useInvalidateAll()
   return useMutation({
@@ -507,6 +596,15 @@ export function useMoveIncome() {
   return useMutation({
     mutationFn: ({ id, walletId }: { id: number; walletId: Target }) =>
       call(api.PUT('/api/income/{income_id}/wallet', { params: { path: { income_id: id } }, body: { wallet_id: walletId } })),
+    onSuccess: invalidate,
+  })
+}
+
+export function useMoveTreasury() {
+  const invalidate = useInvalidateAll()
+  return useMutation({
+    mutationFn: ({ id, walletId }: { id: number; walletId: Target }) =>
+      call(api.PUT('/api/treasury/{investment_id}/wallet', { ...investment(id), body: { wallet_id: walletId } })),
     onSuccess: invalidate,
   })
 }

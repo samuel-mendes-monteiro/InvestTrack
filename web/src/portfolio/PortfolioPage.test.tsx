@@ -220,3 +220,20 @@ test('while fixed income is being valued, the net worth waits instead of being w
   await vi.waitFor(() => expect(metric('Patrimônio')).toHaveTextContent('R$ 4.320,10'), { timeout: 8000 })
   expect(screen.queryByText(/Atualizando a renda fixa/)).not.toBeInTheDocument()
 }, 10000)
+
+test('Tesouro is in the net worth, apart from fixed income', async () => {
+  fakeApi({
+    'GET /portfolio': { body: portfolio([position()], { current_value: '3300.00', fixed_income: '1000.00', treasury: '500.10' }) },
+  })
+  renderWithApp(<PortfolioPage />)
+  expect(await screen.findByText('Patrimônio')).toBeInTheDocument()
+  expect(metric('Patrimônio')).toHaveTextContent('R$ 4.800,10')
+  expect(metric('Patrimônio')).toHaveTextContent('R$ 1.000,00 em renda fixa · R$ 500,10 no Tesouro')
+})
+
+test('only Tesouro is enough to show the portfolio', async () => {
+  fakeApi({ 'GET /portfolio': { body: portfolio([], { current_value: '0.00', fixed_income: '0.00', treasury: '500.00' }) } })
+  renderWithApp(<PortfolioPage />)
+  expect(await screen.findByText('Patrimônio')).toBeInTheDocument()
+  expect(metric('Patrimônio')).toHaveTextContent('R$ 500,00')
+})

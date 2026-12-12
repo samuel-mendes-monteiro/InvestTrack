@@ -21,9 +21,14 @@ export function NetWorthPage() {
 
       {/* Under the chart, as on Rentabilidade: where the line ends today, and what it is made of. */}
       <div className="metrics">
-        <Metric label="Patrimônio hoje" value={brl(total)} help="Com a cotação atual e a renda fixa pelo valor líquido." />
+        <Metric label="Patrimônio hoje" value={brl(total)} help="Com a cotação atual e a renda fixa e o Tesouro pelo valor líquido." />
         <Metric label="Ações, FIIs e ETFs" value={brl(totals.current_value)} />
         <Metric label="Renda fixa (líquida)" value={brl(totals.fixed_income)} help="Se resgatasse hoje: já descontados IOF e IR." />
+        <Metric
+          label="Tesouro Direto (líquido)"
+          value={brl(totals.treasury)}
+          help="Se vendesse hoje ao Tesouro: já descontados custódia, IOF e IR."
+        />
       </div>
     </div>
   )

@@ -21,6 +21,7 @@ from investtrack.core.fixed_income import Indexer, Product
 from investtrack.core.income import IncomeSource, IncomeType
 from investtrack.core.portfolio import AssetType, OpType, StockEventType
 from investtrack.core.tax import TaxClass, TaxGroup
+from investtrack.core.treasury import TitleKind
 
 # For classes with a field named "date": inside them that name means the
 # field's default, not the type, once annotations are evaluated.
@@ -198,6 +199,9 @@ class PortfolioTotals(BaseModel):
     fixed_income: Money | None = Field(
         description="Net value of fixed income still invested; None while some value is unknown"
     )
+    treasury: Money | None = Field(
+        description="Net value of the Tesouro titles still held; None while some value is unknown"
+    )
 
 
 class PriceOut(BaseModel):
@@ -276,6 +280,97 @@ class FixedIncomeOut(BaseModel):
     gross_return: Money | None = Field(description="Gross return since the start, %")
     issuer_cnpj: str | None = Field(description="The bank's CNPJ, for the IRPF report")
     wallet_id: int | None = Field(description="Goal wallet; null for Geral")
+
+
+class TreasuryCreate(BaseModel):
+    kind: TitleKind
+    maturity: date = Field(description="Identifies the title with its kind, e.g. 2035-05-15")
+    start: PastDate = Field(description="Purchase date")
+    quantity: Decimal = Field(gt=0, description="Units, in hundredths", examples=["1.5"])
+    unit_price: Decimal = Field(gt=0, description="Price paid per unit", examples=["2598.40"])
+    wallet_id: int | None = Field(
+        default=None, description="Goal wallet; null for Geral. Ignored when editing"
+    )
+
+
+class TreasurySaleIn(BaseModel):
+    date: PastDate = Field(description="After the purchase, until the maturity")
+    quantity: Decimal = Field(gt=0, examples=["0.5"])
+    unit_price: Decimal = Field(gt=0, description="Paid by the Tesouro per unit, before taxes")
+
+
+class TreasurySaleOut(BaseModel):
+    id: int
+    date: date
+    quantity: Decimal
+    unit_price: Decimal
+    gross: Money
+    custody: Money
+    iof: Money
+    ir: Money
+    net: Money
+
+
+class CouponOut(BaseModel):
+    date: date
+    quantity: Decimal = Field(description="Units held the day before")
+    gross: Money
+    ir: Money
+    net: Money
+    estimated: bool = Field(description="IPCA+ only: uses an IPCA not published yet")
+
+
+class TreasuryOut(BaseModel):
+    id: int
+    kind: TitleKind
+    maturity: date
+    label: str = Field(examples=["Tesouro IPCA+ 2035"])
+    start: date
+    quantity: Decimal = Field(description="Units bought")
+    unit_price: Decimal
+    rate: Decimal | None = Field(description="The Tesouro's rate on the purchase day, % a year")
+    held: Decimal = Field(description="Units still held, after sales")
+    status: Literal["ACTIVE", "SOLD", "MATURED"]
+    as_of: date | None = Field(description="Day of the price used; None until prices are known")
+    principal: Money = Field(description="Paid for the units still held")
+    gross: Money | None
+    custody: Money | None = Field(description="B3's custody accrued on the units held")
+    iof: Money | None
+    ir: Money | None
+    net: Money | None
+    gross_return: Money | None = Field(description="Gross return since the purchase, %")
+    maturity_value: Money | None = Field(description="Tesouro Prefixado: R$ 1,000 per unit")
+    price: Money | None = Field(description="The buy-back price per unit the value uses")
+    sales: list[TreasurySaleOut]
+    coupons: list[CouponOut]
+    broker_cnpj: str | None = Field(description="The broker's CNPJ, for the IRPF report")
+    wallet_id: int | None = Field(description="Goal wallet; null for Geral")
+
+
+class TreasuryPricePoint(BaseModel):
+    date: date
+    pu_sell: Money = Field(description="Buy-back price per unit")
+    rate_sell: Decimal | None = Field(description="The rate behind it, % a year")
+
+
+class TreasuryChangesOut(BaseModel):
+    day: Money | None = Field(description="% since the day before")
+    month: Money | None = Field(description="% in 30 days")
+    year: Money | None = Field(description="% in 12 months")
+
+
+class TreasuryHistoryOut(BaseModel):
+    label: str
+    points: list[TreasuryPricePoint]
+    changes: TreasuryChangesOut
+
+
+class TreasuryTitleOut(BaseModel):
+    kind: TitleKind
+    maturity: date
+    label: str
+    pu_buy: Money = Field(description="Price per unit to buy that day")
+    rate_buy: Decimal | None = Field(description="% a year (above IPCA or Selic for those)")
 
 
 class PerformancePoint(BaseModel):
@@ -466,6 +561,24 @@ class ExportFixedIncome(BaseModel):
     wallet_id: int | None
 
 
+class ExportTreasurySale(BaseModel):
+    date: date
+    quantity: Decimal
+    unit_price: Decimal
+
+
+class ExportTreasury(BaseModel):
+    kind: TitleKind
+    maturity: date
+    start: date
+    quantity: Decimal
+    unit_price: Decimal
+    rate: Decimal | None
+    broker_cnpj: str | None
+    sales: list[ExportTreasurySale]
+    wallet_id: int | None
+
+
 class ExportBonusCost(BaseModel):
     ticker: str
     record_date: date
@@ -501,6 +614,7 @@ class DataExport(BaseModel):
     operations: list[OperationOut]
     incomes: list[ExportIncome] = Field(description="Manual entries only")
     fixed_income: list[ExportFixedIncome]
+    treasury: list[ExportTreasury]
     bonus_costs: list[ExportBonusCost]
     tax_settings: ExportTaxSettings | None
     darf_payments: list[ExportDarfPayment]
@@ -645,6 +759,9 @@ class IncomeLineOut(BaseModel):
     fixed_income_ids: list[int] = Field(
         description="Fixed-income investments whose redemptions make up the line"
     )
+    treasury_ids: list[int] = Field(
+        description="Tesouro purchases whose sales, coupons or maturity make up the line"
+    )
     amount: Money
 
 
@@ -678,6 +795,9 @@ class DeclarationWarningOut(BaseModel):
     fixed_income_ids: list[int] = Field(
         default=[], description="MISSING_CNPJ: investments without the bank's CNPJ"
     )
+    treasury_ids: list[int] = Field(
+        default=[], description="MISSING_CNPJ: Tesouro purchases without the broker's CNPJ"
+    )
     months: list[date] = []
     monthly_warning: TaxWarning | None = Field(
         default=None, description="MONTHLY: which of the monthly page's warnings"
@@ -691,6 +811,7 @@ class DeclarationOut(BaseModel):
     codes_year: int = Field(description="Year of the IRPF program the codes come from")
     assets: list[AssetItemOut]
     fixed_income: list[FixedIncomeItemOut]
+    treasury: list[FixedIncomeItemOut] = Field(description="Tesouro Direto, at cost")
     isentos: list[IncomeLineOut]
     exclusiva: list[IncomeLineOut]
     variable_income: list[VariableIncomeMonthOut]

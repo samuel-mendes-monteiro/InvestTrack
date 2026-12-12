@@ -1,12 +1,26 @@
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { useDeleteOperation, useFixedIncome, useMoveFixedIncome, useMoveOperations, useOperations, type FixedIncome, type Operation } from '../api/queries'
+import {
+  useDeleteOperation,
+  useDeleteTreasury,
+  useDeleteTreasurySale,
+  useFixedIncome,
+  useMoveFixedIncome,
+  useMoveOperations,
+  useMoveTreasury,
+  useOperations,
+  useTreasury,
+  type FixedIncome,
+  type Operation,
+  type TreasuryPurchase,
+} from '../api/queries'
 import { useConfirm } from '../components/useConfirm'
 import { ListIcon } from '../components/Icons'
 import { Metric } from '../components/Metric'
 import { Modal } from '../components/Modal'
 import { FixedIncomeForm } from '../fixed-income/FixedIncomeForm'
 import { InvestmentDialog } from '../fixed-income/InvestmentDialog'
+import { TreasuryForm } from '../treasury/TreasuryForm'
 import { useDeleteInvestment } from '../fixed-income/useDeleteInvestment'
 import { brDate, multiplyDecimals, sumDecimals } from '../format'
 import { usePrivateFormat } from '../privacy'
@@ -25,8 +39,9 @@ function total(o: Operation): string {
 }
 
 /**
- * One line of the history: a trade, or money into or out of fixed income.
- * Fixed income has no quantity, price or fees: only the amount that moved.
+ * One line of the history: a trade, money into or out of fixed income, or a
+ * Tesouro purchase or sale. Fixed income has no quantity, price or fees: only
+ * the amount that moved. Tesouro has units and a price, but no fees.
  */
 type Row = {
   key: string
@@ -35,10 +50,14 @@ type Row = {
   moneyIn: boolean
   asset: string
   tag?: string
+  quantity?: string
+  price?: string
+  fees?: string
   total: string | null
   walletId: number | null
   op?: Operation
   fi?: { investment: FixedIncome; redemption: boolean }
+  td?: { purchase: TreasuryPurchase; sale: boolean; saleId?: number }
 }
 
 function operationRow(o: Operation): Row {
@@ -48,6 +67,9 @@ function operationRow(o: Operation): Row {
     type: OP_TYPES[o.op_type],
     moneyIn: o.op_type === 'BUY',
     asset: o.ticker,
+    quantity: o.quantity,
+    price: o.price,
+    fees: o.fees,
     total: total(o),
     walletId: o.wallet_id,
     op: o,
@@ -89,11 +111,69 @@ function fixedIncomeRows(f: FixedIncome): Row[] {
   return rows
 }
 
+/** The purchase, each sale back to the Tesouro, and the maturity if it was held to the end. */
+function treasuryRows(t: TreasuryPurchase): Row[] {
+  const base = { asset: t.label, tag: 'Tesouro', walletId: t.wallet_id }
+  const rows: Row[] = [
+    {
+      ...base,
+      key: `td-${t.id}-start`,
+      date: t.start,
+      type: 'Compra',
+      moneyIn: true,
+      quantity: t.quantity,
+      price: t.unit_price,
+      total: multiplyDecimals(t.quantity, t.unit_price),
+      td: { purchase: t, sale: false },
+    },
+    ...t.sales.map((sale) => ({
+      ...base,
+      key: `td-${t.id}-sale-${sale.id}`,
+      date: sale.date,
+      type: 'Venda',
+      moneyIn: false,
+      quantity: sale.quantity,
+      price: sale.unit_price,
+      total: sale.gross,
+      td: { purchase: t, sale: true, saleId: sale.id },
+    })),
+    // Semiannual interest: money out like a sale, gross, on the units held the day before.
+    ...t.coupons.map((coupon) => ({
+      ...base,
+      key: `td-${t.id}-coupon-${coupon.date}`,
+      date: coupon.date,
+      type: 'Juros',
+      moneyIn: false,
+      quantity: coupon.quantity,
+      total: coupon.gross,
+      td: { purchase: t, sale: true },
+    })),
+  ]
+  if (t.status === 'MATURED') {
+    rows.push({
+      ...base,
+      key: `td-${t.id}-end`,
+      date: t.maturity,
+      type: 'Vencimento',
+      moneyIn: false,
+      total: t.gross,
+      td: { purchase: t, sale: true },
+    })
+  }
+  return rows
+}
+
 export function OperationsPage() {
   const { brl, quantity } = usePrivateFormat()
   const operations = useOperations()
   // Not waited for: the trades show at once, and fixed income joins them when it arrives.
   const fixedIncome = useFixedIncome()
+  const treasury = useTreasury()
+  const moveTd = useMoveTreasury()
+  const removeTd = useDeleteTreasury()
+  const undoSale = useDeleteTreasurySale()
+  const [checkedTd, setCheckedTd] = useState<number[]>([])
+  const [editingTd, setEditingTd] = useState<number | null>(null)
   const remove = useDeleteOperation()
   const move = useMoveOperations()
   const moveFi = useMoveFixedIncome()
@@ -116,7 +196,12 @@ export function OperationsPage() {
   if (operations.isError) return <p className="alert error">{operations.error.message}</p>
 
   const investments = fixedIncome.data ?? []
-  const all = [...operations.data.map(operationRow), ...investments.flatMap(fixedIncomeRows)]
+  const purchases = treasury.data ?? []
+  const all = [
+    ...operations.data.map(operationRow),
+    ...investments.flatMap(fixedIncomeRows),
+    ...purchases.flatMap(treasuryRows),
+  ]
 
   const importButton = (
     <button className={all.length ? '' : 'primary'} onClick={() => setImporting(true)}>
@@ -155,16 +240,18 @@ export function OperationsPage() {
     .sort((a, b) => b.date.localeCompare(a.date) || (b.op?.id ?? 0) - (a.op?.id ?? 0) || b.key.localeCompare(a.key))
   const amounts = (moneyIn: boolean) =>
     sumDecimals(shown.filter((r) => r.moneyIn === moneyIn && r.total != null).map((r) => r.total!))
-  const fees = sumDecimals(shown.flatMap((r) => (r.op ? [r.op.fees] : [])))
+  const fees = sumDecimals(shown.flatMap((r) => (r.fees ? [r.fees] : [])))
   const fiEditing = investments.find((f) => f.id === editingFi)
   const checkedOps = shown.flatMap((r) => (r.op && checked.includes(r.op.id) ? [r.op] : []))
   const checkedFis = investments.filter((f) => checkedFi.includes(f.id) && shown.some((r) => r.fi?.investment.id === f.id))
-  const moving = move.isPending || moveFi.isPending
-  const selectedCount = checkedOps.length + checkedFis.length
+  const checkedTds = purchases.filter((t) => checkedTd.includes(t.id) && shown.some((r) => r.td?.purchase.id === t.id))
+  const moving = move.isPending || moveFi.isPending || moveTd.isPending
+  const selectedCount = checkedOps.length + checkedFis.length + checkedTds.length
 
   function clearSelection() {
     setChecked([])
     setCheckedFi([])
+    setCheckedTd([])
   }
 
   /** Trades go in one request; each investment has its own (there are few). */
@@ -173,12 +260,27 @@ export function OperationsPage() {
     Promise.all([
       ids.length ? move.mutateAsync({ ids, walletId }) : null,
       ...checkedFis.map((f) => moveFi.mutateAsync({ id: f.id, walletId })),
+      ...checkedTds.map((t) => moveTd.mutateAsync({ id: t.id, walletId })),
     ]).then(
       clearSelection,
       () => {}, // the banner above the table shows the error
     )
   }
   const fiRedeeming = investments.find((f) => f.id === redeemingFi)
+  const tdEditing = purchases.find((t) => t.id === editingTd)
+
+  async function confirmUndoSale(t: TreasuryPurchase, saleId: number) {
+    const sale = t.sales.find((s) => s.id === saleId)!
+    const message = `Venda de ${quantity(sale.quantity)} ${t.label} em ${brDate(sale.date)}. Os títulos voltam para a compra.`
+    if (await confirm({ title: 'Desfazer venda?', message, confirmLabel: 'Desfazer venda' })) {
+      undoSale.mutate({ id: t.id, saleId })
+    }
+  }
+
+  async function confirmDeleteTd(t: TreasuryPurchase) {
+    const message = `${t.label} comprado em ${brDate(t.start)}, com as vendas dele. Isso não pode ser desfeito.`
+    if (await confirm({ title: 'Apagar compra?', message, confirmLabel: 'Apagar' })) removeTd.mutate(t.id)
+  }
 
   async function confirmDelete(o: Operation) {
     const what = `${OP_TYPES[o.op_type]} de ${quantity(o.quantity)} ${o.ticker} em ${brDate(o.date)}`
@@ -190,6 +292,21 @@ export function OperationsPage() {
       {move.isError && (
         <p className="alert error" role="alert">
           Não foi possível mover: {move.error.message}
+        </p>
+      )}
+      {moveTd.isError && (
+        <p className="alert error" role="alert">
+          Não foi possível mover: {moveTd.error.message}
+        </p>
+      )}
+      {undoSale.isError && (
+        <p className="alert error" role="alert">
+          Não foi possível desfazer: {undoSale.error.message}
+        </p>
+      )}
+      {removeTd.isError && (
+        <p className="alert error" role="alert">
+          Não foi possível apagar: {removeTd.error.message}
         </p>
       )}
       {moveFi.isError && (
@@ -214,12 +331,12 @@ export function OperationsPage() {
         <Metric
           label="Total comprado"
           value={brl(amounts(true))}
-          help="Quantidade × preço, mais as taxas. Inclui o que foi aplicado em renda fixa."
+          help="Quantidade × preço, mais as taxas. Inclui o que foi aplicado em renda fixa e no Tesouro."
         />
         <Metric
           label="Total vendido"
           value={brl(amounts(false))}
-          help="Quantidade × preço, menos as taxas. Inclui os resgates e vencimentos da renda fixa, pelo valor bruto."
+          help="Quantidade × preço, menos as taxas. Inclui os resgates e vencimentos da renda fixa e as vendas, juros semestrais e vencimentos do Tesouro, pelo valor bruto."
         />
         <Metric
           label="Taxas pagas"
@@ -239,7 +356,11 @@ export function OperationsPage() {
                 {selectedCount} {selectedCount === 1 ? 'selecionado' : 'selecionados'}
               </span>
               <MoveSelect
-                current={[...checkedOps.map((o) => o.wallet_id), ...checkedFis.map((f) => f.wallet_id)]}
+                current={[
+                  ...checkedOps.map((o) => o.wallet_id),
+                  ...checkedFis.map((f) => f.wallet_id),
+                  ...checkedTds.map((t) => t.wallet_id),
+                ]}
                 disabled={moving}
                 onMove={moveChecked}
               />
@@ -307,6 +428,17 @@ export function OperationsPage() {
                         }}
                       />
                     )}
+                    {r.td && (
+                      <input
+                        type="checkbox"
+                        aria-label={`Selecionar ${r.asset}`}
+                        checked={checkedTd.includes(r.td.purchase.id)}
+                        onChange={(e) => {
+                          const id = r.td!.purchase.id
+                          setCheckedTd((c) => (e.target.checked ? [...c, id] : c.filter((x) => x !== id)))
+                        }}
+                      />
+                    )}
                   </td>
                   <td className="op-date">{brDate(r.date)}</td>
                   <td className="op-type">
@@ -316,14 +448,14 @@ export function OperationsPage() {
                     {r.asset}
                     {r.tag && <span className="muted small-tag"> {r.tag}</span>}
                   </th>
-                  <td className={`num op-qty${r.op ? '' : ' op-none'}`} data-label="Qtd">
-                    {r.op ? quantity(r.op.quantity) : '—'}
+                  <td className={`num op-qty${r.quantity ? '' : ' op-none'}`} data-label="Qtd">
+                    {r.quantity ? quantity(r.quantity) : '—'}
                   </td>
-                  <td className={`num op-price${r.op ? '' : ' op-none'}`} data-label="Preço">
-                    {r.op ? brl(r.op.price) : '—'}
+                  <td className={`num op-price${r.price ? '' : ' op-none'}`} data-label="Preço">
+                    {r.price ? brl(r.price) : '—'}
                   </td>
-                  <td className={`num op-fees${r.op ? '' : ' op-none'}`} data-label="Taxas">
-                    {r.op ? brl(r.op.fees) : '—'}
+                  <td className={`num op-fees${r.fees ? '' : ' op-none'}`} data-label="Taxas">
+                    {r.fees ? brl(r.fees) : '—'}
                   </td>
                   <td className="num op-total">{brl(r.total)}</td>
                   {selectedWallet === null && (
@@ -347,6 +479,30 @@ export function OperationsPage() {
                             Apagar
                           </button>
                         </>
+                      )}
+                      {r.td?.saleId != null && (
+                        <button
+                          onClick={() => confirmUndoSale(r.td!.purchase, r.td!.saleId!)}
+                          disabled={undoSale.isPending}
+                          aria-label={`Desfazer venda de ${r.asset}`}
+                        >
+                          Desfazer
+                        </button>
+                      )}
+                      {r.td && !r.td.sale && (
+                        <button onClick={() => setEditingTd(r.td!.purchase.id)} aria-label={`Editar ${r.asset}`}>
+                          Editar
+                        </button>
+                      )}
+                      {r.td && !r.td.sale && (
+                        <button
+                          className="danger"
+                          onClick={() => confirmDeleteTd(r.td!.purchase)}
+                          disabled={removeTd.isPending}
+                          aria-label={`Apagar ${r.asset}`}
+                        >
+                          Apagar
+                        </button>
                       )}
                       {r.fi &&
                         (r.fi.redemption ? (
@@ -386,6 +542,11 @@ export function OperationsPage() {
       {fiEditing && (
         <Modal title={`Editar ${fiEditing.name}`} onClose={() => setEditingFi(null)}>
           <FixedIncomeForm key={fiEditing.id} investment={fiEditing} onClose={() => setEditingFi(null)} />
+        </Modal>
+      )}
+      {tdEditing && (
+        <Modal title={`Editar ${tdEditing.label}`} onClose={() => setEditingTd(null)}>
+          <TreasuryForm key={tdEditing.id} purchase={tdEditing} onClose={() => setEditingTd(null)} />
         </Modal>
       )}
       {fiRedeeming && <InvestmentDialog investment={fiRedeeming} onClose={() => setRedeemingFi(null)} />}

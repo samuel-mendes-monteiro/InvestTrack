@@ -13,7 +13,13 @@ from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from investtrack.storage.events import NO_EVENTS, EventSource
-from investtrack.storage.models import FixedIncomeRecord, IncomeRecord, OperationRecord, Wallet
+from investtrack.storage.models import (
+    FixedIncomeRecord,
+    IncomeRecord,
+    OperationRecord,
+    TreasuryRecord,
+    Wallet,
+)
 from investtrack.storage.repository import check_tickers, list_operations
 
 MAX_NAME = 40  # the column's length
@@ -126,7 +132,7 @@ def delete_wallet(
     """
     record = get_wallet(session, user_id, wallet_id)
     tickers = {r.asset.ticker for r in list_operations(session, user_id, wallet_id=wallet_id)}
-    for model in (OperationRecord, IncomeRecord, FixedIncomeRecord):
+    for model in (OperationRecord, IncomeRecord, FixedIncomeRecord, TreasuryRecord):
         session.execute(
             update(model)
             .where(model.user_id == user_id, model.wallet_id == wallet_id)

@@ -12,20 +12,36 @@ from fastapi import BackgroundTasks
 from sqlalchemy.orm import Session
 
 from investtrack.api.schemas import (
+    CouponOut,
     FixedIncomeOut,
     IncomeOut,
     OperationOut,
     PartialRedemptionOut,
+    TreasuryOut,
+    TreasurySaleOut,
     UserOut,
 )
 from investtrack.core.fixed_income import FixedIncome, is_estimated, partial_valuations, value_on
 from investtrack.core.income import Income
 from investtrack.core.portfolio import value_position
+from investtrack.core.treasury import (
+    Coupon,
+    Prices,
+    Title,
+    Treasury,
+    TreasuryValuation,
+    coupons,
+    maturity_value,
+    sale_valuations,
+    status,
+    valuations,
+)
 from investtrack.storage import repository
+from investtrack.storage import treasury as treasury_repo
 from investtrack.storage.auth import as_utc
 from investtrack.storage.events import EventSource
 from investtrack.storage.market_data import CDI, IBOV, IPCA, IPCA_SINCE, MarketDataSource
-from investtrack.storage.models import IncomeRecord, OperationRecord, User
+from investtrack.storage.models import IncomeRecord, OperationRecord, TreasuryRecord, User
 from investtrack.storage.prices import PriceProvider
 
 # --- conversions -------------------------------------------------------------
@@ -191,6 +207,128 @@ def list_fixed_income(
     ]
 
 
+def sync_treasury(market: MarketDataSource, start: date, background: BackgroundTasks) -> None:
+    """Download the Tesouro prices (and the IPCA, for coupons) after the response."""
+    if not market.syncing and not market.is_synced(start, prices=False, treasury=True):
+        background.add_task(market.sync, start, prices=False, treasury=True)
+
+
+def treasury_prices(market: MarketDataSource, records: list[TreasuryRecord]) -> Prices:
+    """Prices of the titles held, from a little before the first purchase, and the IPCA."""
+    titles = {Title(r.kind, r.maturity) for r in records}
+    since = min(r.start for r in records) - timedelta(days=15)
+    return Prices(market.treasury_prices(titles, since), market.series(IPCA, IPCA_SINCE))
+
+
+def treasury_out(
+    record: TreasuryRecord,
+    investment: Treasury,
+    valuation: TreasuryValuation | None,
+    sold: list[TreasuryValuation],
+    paid: list[Coupon],
+    prices: Prices,
+    today: date,
+) -> TreasuryOut:
+    held = investment.held_on(today)
+    v = valuation
+    return TreasuryOut(
+        id=record.id,
+        kind=investment.title.kind,
+        maturity=investment.title.maturity,
+        label=investment.title.label,
+        start=investment.start,
+        quantity=investment.quantity,
+        unit_price=investment.unit_price,
+        rate=record.rate,
+        held=held,
+        status=status(investment, today),
+        as_of=v.day if v else None,
+        principal=held * investment.unit_price,
+        gross=v.gross if v else None,
+        custody=v.custody if v else None,
+        iof=v.iof if v else None,
+        ir=v.ir if v else None,
+        net=v.net if v else None,
+        gross_return=v.gross_return if v and v.principal else None,
+        maturity_value=maturity_value(investment, today),
+        price=v.gross / v.quantity if v and v.quantity else None,
+        sales=[
+            TreasurySaleOut(
+                id=r.id,
+                date=r.date,
+                quantity=r.quantity,
+                unit_price=r.unit_price,
+                gross=s.gross,
+                custody=s.custody,
+                iof=s.iof,
+                ir=s.ir,
+                net=s.net,
+            )
+            # Both sorted by date (same-day ties keep the record order).
+            for r, s in zip(record.sales, sold, strict=True)
+        ],
+        coupons=[
+            CouponOut(
+                date=c.day,
+                quantity=c.quantity,
+                gross=c.gross,
+                ir=c.ir,
+                net=c.net,
+                estimated=c.estimated,
+            )
+            for c in paid
+        ],
+        broker_cnpj=record.broker_cnpj,
+        wallet_id=record.wallet_id,
+    )
+
+
+def list_treasury(
+    session: Session,
+    user_id: int,
+    market: MarketDataSource,
+    background: BackgroundTasks,
+    *,
+    wallet_id: int | None = None,
+) -> list[TreasuryOut]:
+    """Each purchase valued today.
+
+    Valued with all of the user's purchases, even in a wallet: the Selic
+    custody exemption is on the investor's total.
+    """
+    records = treasury_repo.list_treasury(session, user_id)
+    if not records:
+        return []
+    sync_treasury(market, min(r.start for r in records), background)
+    prices = treasury_prices(market, records)
+    today = date.today()
+    investments = {r.id: treasury_repo.treasury_to_domain(r) for r in records}
+    values = valuations(investments, prices, today)
+    sold = sale_valuations(investments, prices)
+    paid = coupons(investments, prices, today)
+    return [
+        treasury_out(
+            r,
+            investments[r.id],
+            values[r.id],
+            sold[r.id],
+            [c for c in paid if c.key == r.id],
+            prices,
+            today,
+        )
+        for r in records
+        if wallet_id is None or r.wallet_id == wallet_id
+    ]
+
+
+def active_treasury_net(titles: list[TreasuryOut]) -> Decimal | None:
+    """Net value of the Tesouro titles still held; None while one is unknown."""
+    active = [t for t in titles if t.status == "ACTIVE"]
+    if any(t.net is None for t in active):
+        return None
+    return sum((t.net for t in active), Decimal("0"))
+
+
 def active_net(investments: list[FixedIncomeOut]) -> Decimal | None:
     """Net value of the fixed income still invested.
 
@@ -213,7 +351,7 @@ def current_value(
     background: BackgroundTasks,
     wallet_id: int | None,
 ) -> Decimal | None:
-    """Open positions at the current quote plus active fixed income, net:
+    """Open positions at the current quote plus active fixed income and Tesouro, net:
     the net worth the Carteira shows. None if any of it is unknown."""
     total = Decimal("0")
     for pos in repository.get_portfolio(session, user_id, events, wallet_id=wallet_id).values():
@@ -223,4 +361,9 @@ def current_value(
                 return None
             total += value_position(pos, quote.price).current_value
     fixed = active_net(list_fixed_income(session, user_id, market, background, wallet_id=wallet_id))
-    return None if fixed is None else total + fixed
+    treasury = active_treasury_net(
+        list_treasury(session, user_id, market, background, wallet_id=wallet_id)
+    )
+    if fixed is None or treasury is None:
+        return None
+    return total + fixed + treasury

@@ -49,6 +49,11 @@ const FIXED_INCOME_MESSAGES: Record<string, string> = {
     'A data do resgate deve estar entre a aplicação e o vencimento.',
   'a partial redemption must be after the start and before the end':
     'O resgate parcial deve ser depois da aplicação e antes do resgate total ou do vencimento.',
+  // Tesouro Direto
+  'quantity must be in hundredths of a title': 'A quantidade vai em centésimos de título (por exemplo 0,01 ou 1,5).',
+  'the purchase must be before the maturity': 'A compra deve ser antes do vencimento do título.',
+  'a sale must be after the purchase and until the maturity':
+    'A venda deve ser depois da compra e até o vencimento.',
 }
 
 const qty = (value: string | null | undefined) => quantity(value ?? '0')
@@ -124,7 +129,11 @@ export function domainMessage(d: ErrorDetail): string {
       return 'Arquivo grande demais (máximo de 5 MB).'
     case 'INVALID_FIXED_INCOME':
     case 'INVALID_PARTIAL_REDEMPTION':
+    case 'INVALID_TREASURY':
+    case 'INVALID_TREASURY_SALE':
       return FIXED_INCOME_MESSAGES[d.message] ?? d.message
+    case 'SALE_TOO_LARGE':
+      return `Em ${day(d.date)} havia só ${qty(d.available)} título(s) desta compra para vender.`
     case 'REDEMPTION_TOO_LARGE':
       return `Em ${day(d.date)} a aplicação valia ${brl(d.available)}: um resgate parcial precisa ser menor. Para tirar tudo, use o resgate total.`
     case 'VALUE_NOT_KNOWN':

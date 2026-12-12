@@ -73,12 +73,10 @@ export function FixedIncomeCard() {
       </dl>
 
       <div className="table-wrap">
-        <table className="data" aria-label="Aplicações">
+        <table className="data compact-table" aria-label="Aplicações">
           <thead>
             <tr>
               <th>Nome</th>
-              <th>Taxa</th>
-              <th>Vencimento</th>
               <th className="num">Aplicado</th>
               <th className="num">Bruto</th>
               <th className="num">Líquido</th>
@@ -92,16 +90,12 @@ export function FixedIncomeCard() {
             {all.map((f) => (
               <tr key={f.id}>
                 <th scope="row">
-                  {/* Also opens the dialog: on a narrow screen the last column is scrolled away. */}
-                  <button className="link" onClick={() => setOpenId(f.id)} tabIndex={-1}>
-                    {f.name}
-                  </button>{' '}
+                  {f.name}{' '}
                   {/* Product, start, IOF and IR and partial redemptions are in the dialog. */}
                   <span className="muted small-tag">{f.product}</span>
                   {f.status !== 'ACTIVE' && <span className="chip">{FI_STATUS[f.status]}</span>}
+                  <span className="cell-note">{`${rateLabel(f)} · vence ${brDate(f.maturity)}`}</span>
                 </th>
-                <td>{rateLabel(f)}</td>
-                <td>{brDate(f.maturity)}</td>
                 <td className="num">{brl(f.amount)}</td>
                 <td className="num">{brl(f.gross)}</td>
                 <td className="num">{brl(f.net)}</td>

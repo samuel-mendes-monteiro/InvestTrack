@@ -6,6 +6,7 @@ from investtrack.core.buckets import BucketPositionError
 from investtrack.core.fixed_income import RedemptionTooLargeError
 from investtrack.core.income import IncomeWithoutPositionError
 from investtrack.core.portfolio import InsufficientPositionError
+from investtrack.core.treasury import SaleTooLargeError
 from investtrack.storage.auth import TooManyAttemptsError
 
 
@@ -39,6 +40,8 @@ def api_error(status_code: int, code: str, error: Exception) -> HTTPException:
         detail["retry_after"] = error.retry_after
         # Also the standard header, for clients that only look there.
         return HTTPException(status_code, detail, headers={"Retry-After": str(error.retry_after)})
+    elif isinstance(error, SaleTooLargeError):
+        detail |= {"date": error.day.isoformat(), "available": str(error.available)}
     elif isinstance(error, RedemptionTooLargeError):
         detail |= {"date": error.day.isoformat(), "available": str(error.available)}
     return HTTPException(status_code, detail)

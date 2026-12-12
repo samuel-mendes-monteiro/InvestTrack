@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from investtrack.core.fixed_income import FixedIncome, Indexer, Product
 from investtrack.core.income import Income, IncomeType, net_income_by_ticker
 from investtrack.core.portfolio import AssetType, Operation, OpType
+from investtrack.core.treasury import Title, TitleKind, Treasury
 from investtrack.storage.auth import Auth
 from investtrack.storage.db import create_db_engine, init_db
 from investtrack.storage.models import OperationRecord, User
@@ -25,6 +26,7 @@ from investtrack.storage.repository import (
     list_incomes,
     list_operations,
 )
+from investtrack.storage.treasury import add_treasury
 from investtrack.storage.wallets import create_wallet
 
 
@@ -72,6 +74,15 @@ FIXED_INCOME = [
         date(2026, 4, 6),
         date(2027, 4, 6),
         Decimal("3000"),
+    ),
+]
+
+
+# One Tesouro purchase, in the retirement wallet. Its rate is left out: the
+# API fills it in only from the Tesouro's file, which the demo doesn't load.
+TREASURY = [
+    Treasury(
+        Title(TitleKind.IPCA, date(2035, 5, 15)), date(2025, 6, 2), Decimal("1.5"), Decimal("2300")
     ),
 ]
 
@@ -125,9 +136,12 @@ def main() -> None:
             for investment in FIXED_INCOME:
                 bucket = ids.get(WALLET_OF_FIXED_INCOME.get(investment.name, ""))
                 add_fixed_income(session, user.id, investment, bucket=bucket)
+            for purchase in TREASURY:
+                add_treasury(session, user.id, purchase, None, bucket=ids["Aposentadoria"])
             print(
-                f"Inserted {len(SAMPLE)} operations, {len(INCOME)} manual income and "
-                f"{len(FIXED_INCOME)} fixed income into {engine.url}\n"
+                f"Inserted {len(SAMPLE)} operations, {len(INCOME)} manual income, "
+                f"{len(FIXED_INCOME)} fixed income and {len(TREASURY)} Tesouro purchase "
+                f"into {engine.url}\n"
             )
 
         # Only manual entries here: B3 income is computed by the API.

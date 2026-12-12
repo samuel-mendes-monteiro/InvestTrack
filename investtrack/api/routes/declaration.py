@@ -32,7 +32,13 @@ from investtrack.api.schemas import (
     TaxWarning,
     VariableIncomeMonthOut,
 )
-from investtrack.api.views import all_incomes, business_days, sync_market_data
+from investtrack.api.views import (
+    all_incomes,
+    business_days,
+    sync_market_data,
+    sync_treasury,
+    treasury_prices,
+)
 from investtrack.core import irpf
 from investtrack.core.cnpj import is_valid_cnpj, normalize_cnpj
 from investtrack.core.fixed_income import FixedIncome
@@ -46,6 +52,7 @@ from investtrack.core.portfolio import (
 )
 from investtrack.core.tax import TaxClass, TaxMonth
 from investtrack.storage import repository
+from investtrack.storage import treasury as treasury_repo
 from investtrack.storage.models import DarfPaymentRecord
 
 router = APIRouter(prefix="/tax", tags=["tax"])
@@ -99,6 +106,16 @@ def declaration(
         fixed_items = irpf.fixed_income_items(investments, year, end, days, cdi, ipca)
         redemptions = irpf.redemptions(investments, year, end, days, cdi, ipca)
 
+    # Tesouro joins fixed income with keys -id (see irpf.treasury_items).
+    bought = treasury_repo.list_treasury(session, user.id)
+    titles = {r.id: treasury_repo.treasury_to_domain(r) for r in bought}
+    bank_of |= {-r.id: r.broker_cnpj for r in bought if r.broker_cnpj}
+    if bought:
+        sync_treasury(market, min(r.start for r in bought), background)
+        prices = treasury_prices(market, bought)
+        fixed_items += irpf.treasury_items(titles, year, end, prices)
+        redemptions += irpf.treasury_redemptions(titles, year, end, prices)
+
     # The core filters by calendar year only: what comes after `end` (a
     # preview's future) is left out here.
     incomes = [i for _, i in all_incomes(session, user.id, events) if i.date <= end]
@@ -113,7 +130,7 @@ def declaration(
     paid = {month: p.amount for month, p in payments.items()}
     rows = irpf.variable_income(months, classes, paid, year)
 
-    line_names = _LineNames(names, investments)
+    line_names = _LineNames(names, investments, {k: t.title.label for k, t in titles.items()})
     income_out = [(line.line, _income_line_out(line, line_names, corrected)) for line in lines]
     warnings = [
         *_missing_cnpj(
@@ -142,7 +159,8 @@ def declaration(
             )
             for a in assets
         ],
-        fixed_income=[_fixed_item_out(i, bank_of) for i in fixed_items],
+        fixed_income=[_fixed_item_out(i, bank_of) for i in fixed_items if i.key > 0],
+        treasury=[_fixed_item_out(i, bank_of) for i in fixed_items if i.key < 0],
         isentos=[out for line, out in income_out if line in irpf.ISENTOS],
         exclusiva=[out for line, out in income_out if line in irpf.EXCLUSIVA],
         variable_income=[_variable_income_out(row) for row in rows],
@@ -152,7 +170,7 @@ def declaration(
 
 def _fixed_item_out(item: irpf.FixedIncomeItem, bank_of: dict[int, str]) -> FixedIncomeItemOut:
     return FixedIncomeItemOut(
-        id=item.key,
+        id=abs(item.key),  # Tesouro's keys are -id
         name=item.name,
         product=item.product,
         group=item.group,
@@ -167,15 +185,22 @@ def _fixed_item_out(item: irpf.FixedIncomeItem, bank_of: dict[int, str]) -> Fixe
 class _LineNames:
     """Who an income line is from, in words: the asset's name, or the investment's."""
 
-    def __init__(self, names: dict[str, str], investments: dict[int, FixedIncome]):
+    def __init__(
+        self,
+        names: dict[str, str],
+        investments: dict[int, FixedIncome],
+        titles: dict[int, str],
+    ):
         self._names = names
         self._investments = investments
+        self._titles = titles
 
     def of(self, line: irpf.IncomeLine) -> str | None:
         if line.tickers:
             return self._names.get(line.tickers[0])
         if line.fixed_income:  # a bank: named after its first investment on the line
-            return self._investments[line.fixed_income[0]].name
+            key = line.fixed_income[0]
+            return self._investments[key].name if key > 0 else self._titles[-key]
         return None  # line 20: no single payer
 
 
@@ -190,7 +215,8 @@ def _income_line_out(
         cnpj_corrected=bool(line.tickers) and line.tickers[0] in corrected,
         name=names.of(line),
         tickers=list(line.tickers),
-        fixed_income_ids=list(line.fixed_income),
+        fixed_income_ids=[k for k in line.fixed_income if k > 0],
+        treasury_ids=[-k for k in line.fixed_income if k < 0],
         amount=line.amount,
     )
 
@@ -230,7 +256,10 @@ def _missing_cnpj(
         return []
     return [
         DeclarationWarningOut(
-            code="MISSING_CNPJ", tickers=sorted(tickers), fixed_income_ids=missing_ids
+            code="MISSING_CNPJ",
+            tickers=sorted(tickers),
+            fixed_income_ids=[k for k in missing_ids if k > 0],
+            treasury_ids=sorted(-k for k in missing_ids if k < 0),
         )
     ]
 

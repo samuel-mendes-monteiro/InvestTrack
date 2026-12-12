@@ -21,6 +21,8 @@ from investtrack.core.irpf import (
     large_dividend_payers,
     possibly_missing_income,
     redemptions,
+    treasury_items,
+    treasury_redemptions,
     variable_income,
 )
 from investtrack.core.portfolio import (
@@ -31,6 +33,7 @@ from investtrack.core.portfolio import (
     StockEventType,
 )
 from investtrack.core.tax import OpeningBalance, TaxClass, TaxMonth, monthly_tax
+from investtrack.core.treasury import PREFIXADO_COUPON, Prices, Sale, Title, TitleKind, Treasury
 
 YEAR = 2026
 END = date(2026, 12, 31)
@@ -576,3 +579,68 @@ def test_possibly_missing_income():
         "WEGE3": d("2026-06-01"),
     }
     assert possibly_missing_income(first_held, first_synced) == ["PETR4"]
+
+
+# --- Tesouro Direto -----------------------------------------------------------
+
+LTN = Title(TitleKind.PREFIXADO, date(2031, 1, 1))
+NTNF_27 = Title(TitleKind.PREFIXADO_JS, date(2027, 1, 1))
+
+
+def test_fixed_income_cannot_be_tesouro():
+    with pytest.raises(ValueError):
+        fi(product=Product.TESOURO, start=d("2026-01-02"), maturity=d("2027-01-04"))
+
+
+def test_treasury_items_at_cost():
+    inv = Treasury(
+        LTN, d("2025-06-02"), Decimal("3"), Decimal("500"),
+        (Sale(d("2026-03-02"), Decimal("1"), Decimal("600")),),
+    )  # fmt: skip
+    prices = Prices({LTN: {d("2025-06-02"): Decimal("500"), d("2026-03-02"): Decimal("600")}})
+    [item] = treasury_items({4: inv}, YEAR, END, prices)
+    assert (item.key, item.product, item.group, item.code) == (-4, Product.TESOURO, "04", "02")
+    assert item.name == "Tesouro Prefixado 2031"
+    assert item.value_before == Decimal("1500")  # 3 x 500 paid, not the market value
+    assert item.value == Decimal("1000")
+    assert item.estimated is False
+
+
+def test_treasury_sale_and_coupon_go_to_the_fixed_income_line():
+    inv = Treasury(
+        NTNF_27, d("2025-06-02"), Decimal("2"), Decimal("950"),
+        (Sale(d("2026-03-02"), Decimal("1"), Decimal("1000")),),
+    )  # fmt: skip
+    prices = Prices({NTNF_27: {d("2025-06-02"): Decimal("950"), d("2026-03-02"): Decimal("1000")}})
+    reds = treasury_redemptions({4: inv}, YEAR, END, prices)
+    # The coupon of 01/01/2026 (2 units), the sale (1 unit) and the coupon of 01/07 (1 unit).
+    assert [r.day for r in reds] == [d("2026-01-01"), d("2026-03-02"), d("2026-07-01")]
+    coupon, sale, _ = reds
+    assert coupon.principal == 0 and coupon.iof == 0
+    assert coupon.gross == 2 * PREFIXADO_COUPON
+    assert sale.gross == Decimal("1000") and sale.principal == Decimal("950")
+    assert sale.custody > 0
+    assert sale.net_gain == sale.gross - sale.principal - sale.custody - sale.iof - sale.ir
+    lines, _ = lines_of([], {}, reds=reds, bank_of={-4: "02332886000104"})
+    [line] = lines
+    assert line.line is Line.FIXED_INCOME and line.fixed_income == (-4,)
+    assert line.amount == sum(r.net_gain for r in reds)
+
+
+def test_treasury_maturity_counts_as_a_redemption():
+    t = Title(TitleKind.PREFIXADO, date(2026, 1, 1))
+    inv = Treasury(t, d("2025-06-02"), Decimal("1"), Decimal("930"))
+    prices = Prices({t: {d("2025-06-02"): Decimal("930"), d("2025-12-30"): Decimal("999.80")}})
+    [red] = treasury_redemptions({4: inv}, YEAR, END, prices)
+    assert (red.day, red.gross, red.principal) == (
+        d("2026-01-01"),
+        Decimal("999.80"),
+        Decimal("930"),
+    )
+
+
+def test_a_matured_treasury_is_not_listed_in_later_years():
+    t = Title(TitleKind.PREFIXADO, date(2025, 1, 1))
+    inv = Treasury(t, d("2024-06-03"), Decimal("1"), Decimal("930"))
+    prices = Prices({t: {d("2024-06-03"): Decimal("930"), d("2024-12-30"): Decimal("999.80")}})
+    assert treasury_items({4: inv}, YEAR, END, prices) == []
