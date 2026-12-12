@@ -11,7 +11,7 @@ export function scaled(value: string): bigint {
 }
 
 /** How many hundredths of a title `total` buys at `price`, rounded down, e.g. "0.38". */
-export function unitsFor(total: string, price: string): string {
+function unitsFor(total: string, price: string): string {
   const hundredths = (scaled(total) * 100n) / scaled(price)
   const digits = hundredths.toString().padStart(3, '0')
   return `${digits.slice(0, -2)}.${digits.slice(-2)}`.replace(/\.?0+$/, '')

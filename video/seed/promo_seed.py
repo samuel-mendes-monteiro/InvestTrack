@@ -47,13 +47,19 @@ S, F, E = AssetType.STOCK, AssetType.FII, AssetType.ETF
 # (trade day, ticker, asset type, amount in R$). Trade days are Mondays that
 # were trading days; if one wasn't, the next day with a quote is used.
 BUYS = [
-    (date(2025, 1, 6), "ITSA4", S, 8000), (date(2025, 1, 6), "WEGE3", S, 3000),
-    (date(2025, 1, 6), "HGLG11", F, 3000), (date(2025, 1, 6), "MXRF11", F, 2000),
-    (date(2025, 3, 10), "VALE3", S, 5000), (date(2025, 3, 10), "IVVB11", E, 7000),
-    (date(2025, 5, 12), "PETR4", S, 9000), (date(2025, 5, 12), "KNRI11", F, 3000),
-    (date(2025, 8, 11), "ITSA4", S, 4000), (date(2025, 8, 11), "XPML11", F, 3000),
+    (date(2025, 1, 6), "ITSA4", S, 8000),
+    (date(2025, 1, 6), "WEGE3", S, 3000),
+    (date(2025, 1, 6), "HGLG11", F, 3000),
+    (date(2025, 1, 6), "MXRF11", F, 2000),
+    (date(2025, 3, 10), "VALE3", S, 5000),
+    (date(2025, 3, 10), "IVVB11", E, 7000),
+    (date(2025, 5, 12), "PETR4", S, 9000),
+    (date(2025, 5, 12), "KNRI11", F, 3000),
+    (date(2025, 8, 11), "ITSA4", S, 4000),
+    (date(2025, 8, 11), "XPML11", F, 3000),
     (date(2025, 8, 11), "BOVA11", E, 6000),
-    (date(2026, 2, 9), "IVVB11", E, 3000), (date(2026, 2, 9), "MXRF11", F, 2000),
+    (date(2026, 2, 9), "IVVB11", E, 3000),
+    (date(2026, 2, 9), "MXRF11", F, 2000),
     (date(2026, 2, 9), "VALE3", S, 2000),
 ]
 
@@ -63,12 +69,33 @@ SALE_DAY = date(2026, 11, 16)
 SALE_TARGET = Decimal("21500")
 
 FIXED_INCOME = [
-    FixedIncome("CDB Banco Demo", Product.CDB, Indexer.CDI, Decimal("110"),
-                date(2025, 1, 6), date(2028, 1, 6), Decimal("5000")),
-    FixedIncome("LCI Banco Demo", Product.LCI, Indexer.PRE, Decimal("12.5"),
-                date(2025, 5, 12), date(2027, 5, 12), Decimal("3000")),
-    FixedIncome("LCA Banco Demo", Product.LCA, Indexer.IPCA, Decimal("6.5"),
-                date(2026, 2, 9), date(2029, 2, 9), Decimal("4000")),
+    FixedIncome(
+        "CDB Banco Demo",
+        Product.CDB,
+        Indexer.CDI,
+        Decimal("110"),
+        date(2025, 1, 6),
+        date(2028, 1, 6),
+        Decimal("5000"),
+    ),
+    FixedIncome(
+        "LCI Banco Demo",
+        Product.LCI,
+        Indexer.PRE,
+        Decimal("12.5"),
+        date(2025, 5, 12),
+        date(2027, 5, 12),
+        Decimal("3000"),
+    ),
+    FixedIncome(
+        "LCA Banco Demo",
+        Product.LCA,
+        Indexer.IPCA,
+        Decimal("6.5"),
+        date(2026, 2, 9),
+        date(2029, 2, 9),
+        Decimal("4000"),
+    ),
 ]
 
 # Goal wallets (scene "Carteiras por objetivo"): name -> (goal in R$, deadline).
@@ -80,12 +107,19 @@ WALLETS = {
     "Viagem": (Decimal("15000"), date(2027, 7, 1)),
 }
 WALLET_OF_TICKER = {
-    "ITSA4": "Aposentadoria", "WEGE3": "Aposentadoria", "VALE3": "Aposentadoria",
-    "PETR4": "Aposentadoria", "IVVB11": "Aposentadoria", "BOVA11": "Aposentadoria",
-    "KNRI11": "Viagem", "XPML11": "Viagem",
+    "ITSA4": "Aposentadoria",
+    "WEGE3": "Aposentadoria",
+    "VALE3": "Aposentadoria",
+    "PETR4": "Aposentadoria",
+    "IVVB11": "Aposentadoria",
+    "BOVA11": "Aposentadoria",
+    "KNRI11": "Viagem",
+    "XPML11": "Viagem",
 }
 WALLET_OF_FIXED_INCOME = {
-    "CDB Banco Demo": "Aposentadoria", "LCI Banco Demo": "Viagem", "LCA Banco Demo": "Viagem",
+    "CDB Banco Demo": "Aposentadoria",
+    "LCI Banco Demo": "Viagem",
+    "LCA Banco Demo": "Viagem",
 }
 
 # The made-up statement imported on camera: (day, ticker, quantity).
@@ -149,7 +183,9 @@ def build_operations(closes: Closes) -> list[tuple[Operation, AssetType]]:
     for day, ticker, asset_type, amount in BUYS:
         trade_day, price = closes.on_or_after(ticker, day)
         qty = shares_for(Decimal(amount), price)
-        ops.append((Operation(ticker, OpType.BUY, trade_day, qty, price, b3_fees(qty * price)), asset_type))
+        ops.append(
+            (Operation(ticker, OpType.BUY, trade_day, qty, price, b3_fees(qty * price)), asset_type)
+        )
         q, cost, _ = held.get(ticker, (Decimal(0), Decimal(0), asset_type))
         held[ticker] = (q + qty, cost + qty * price, asset_type)
 
@@ -168,7 +204,14 @@ def build_operations(closes: Closes) -> list[tuple[Operation, AssetType]]:
             break
         # Keep part of the position, so the stock still shows in the portfolio.
         qty_to_sell = min(qty - qty // 4, shares_for(SALE_TARGET - sold, price) + 1)
-        ops.append((Operation(ticker, OpType.SELL, sale_day, qty_to_sell, price, b3_fees(qty_to_sell * price)), S))
+        ops.append(
+            (
+                Operation(
+                    ticker, OpType.SELL, sale_day, qty_to_sell, price, b3_fees(qty_to_sell * price)
+                ),
+                S,
+            )
+        )
         sold += qty_to_sell * price
         print(f"  sell {qty_to_sell} {ticker} at {price} on {sale_day} (gain {ratio - 1:+.1%})")
     if sold < SALE_TARGET:
@@ -181,12 +224,34 @@ def write_statement(closes: Closes) -> None:
     wb = Workbook()
     sheet = wb.active
     sheet.title = "Negociação"
-    sheet.append(["Data do Negócio", "Tipo de Movimentação", "Mercado", "Prazo/Vencimento",
-                  "Instituição", "Código de Negociação", "Quantidade", "Preço", "Valor"])
+    sheet.append(
+        [
+            "Data do Negócio",
+            "Tipo de Movimentação",
+            "Mercado",
+            "Prazo/Vencimento",
+            "Instituição",
+            "Código de Negociação",
+            "Quantidade",
+            "Preço",
+            "Valor",
+        ]
+    )
     for day, ticker, qty in STATEMENT_TRADES:
         trade_day, price = closes.on_or_after(ticker, day)
-        sheet.append([f"{trade_day:%d/%m/%Y}", "Compra", "Mercado à Vista", "-",
-                      "CORRETORA DEMO S.A.", ticker, qty, float(price), float(price * qty)])
+        sheet.append(
+            [
+                f"{trade_day:%d/%m/%Y}",
+                "Compra",
+                "Mercado à Vista",
+                "-",
+                "CORRETORA DEMO S.A.",
+                ticker,
+                qty,
+                float(price),
+                float(price * qty),
+            ]
+        )
     wb.save(STATEMENT_PATH)
     print(f"Wrote {STATEMENT_PATH}")
 
@@ -195,7 +260,9 @@ def main() -> None:
     engine = create_db_engine()
     if not str(engine.url).endswith("promo.db"):
         # The promo account must never land in a database with real people.
-        raise SystemExit(f"Refusing to seed {engine.url}: use DATABASE_URL=sqlite:///video/promo.db")
+        raise SystemExit(
+            f"Refusing to seed {engine.url}: use DATABASE_URL=sqlite:///video/promo.db"
+        )
     init_db(engine)
     closes = Closes()
 
@@ -217,7 +284,8 @@ def main() -> None:
             for investment in FIXED_INCOME:
                 bucket = ids.get(WALLET_OF_FIXED_INCOME.get(investment.name, ""))
                 add_fixed_income(session, user.id, investment, bucket=bucket)
-            print(f"Inserted {len(ops)} operations and {len(FIXED_INCOME)} fixed income into {engine.url}")
+            counts = f"{len(ops)} operations and {len(FIXED_INCOME)} fixed income"
+            print(f"Inserted {counts} into {engine.url}")
 
     write_statement(closes)
     engine.dispose()

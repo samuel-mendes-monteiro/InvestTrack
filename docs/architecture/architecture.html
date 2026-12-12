@@ -83,10 +83,10 @@
 <!-- ============================================================ 1 -->
 <section>
   <h2>1. System overview and principles</h2>
-  <p>InvestTrack is a portfolio tracker for the Brazilian stock market (B3). Each user records trades (or imports B3's trade statement), fixed income and manual income; the app computes positions, average cost, profit, income (<i>proventos</i>), time-weighted return, net worth, monthly income tax with its DARF, and the annual IRPF declaration, optionally split into goal wallets.</p>
+  <p>InvestTrack is a portfolio tracker for the Brazilian stock market (B3). Each user records trades (or imports B3's trade statement), fixed income, Tesouro Direto titles and manual income; the app computes positions, average cost, profit, income (<i>proventos</i>), time-weighted return, net worth, monthly income tax with its DARF, and the annual IRPF declaration, optionally split into goal wallets.</p>
 
   <div class="fig">
-  <svg width="660" height="235" viewBox="0 0 660 235" font-family="Helvetica, Arial" font-size="11">
+  <svg width="660" height="285" viewBox="0 0 660 285" font-family="Helvetica, Arial" font-size="11">
     <defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0,0 L8,4 L0,8 z" fill="#555"/></marker></defs>
     <rect x="10" y="85" width="120" height="60" rx="6" fill="#fde8ef" stroke="#c2185b"/>
     <text x="70" y="110" text-anchor="middle" font-weight="bold">Browser</text>
@@ -103,7 +103,7 @@
     <rect x="230" y="140" width="190" height="62" rx="5" fill="#fff" stroke="#999"/>
     <text x="325" y="158" text-anchor="middle" font-size="10">core · sources · storage</text>
     <text x="325" y="174" text-anchor="middle" font-size="10">background tasks: history</text>
-    <text x="325" y="190" text-anchor="middle" font-size="10">download, event sync</text>
+    <text x="325" y="190" text-anchor="middle" font-size="10">download, event and Tesouro sync</text>
     <line x1="435" y1="60" x2="520" y2="35" stroke="#555" marker-end="url(#a)"/>
     <line x1="435" y1="100" x2="520" y2="85" stroke="#555" marker-end="url(#a)"/>
     <line x1="435" y1="140" x2="520" y2="135" stroke="#555" marker-end="url(#a)"/>
@@ -123,6 +123,10 @@
     <text x="585" y="196" text-anchor="middle" font-size="9">CDI (12), IPCA (433)</text>
     <rect x="520" y="210" width="130" height="24" rx="5" fill="#fff4e5" stroke="#d97706"/>
     <text x="585" y="226" text-anchor="middle" font-weight="bold">Resend (email)</text>
+    <line x1="435" y1="208" x2="520" y2="258" stroke="#555" marker-end="url(#a)"/>
+    <rect x="520" y="244" width="130" height="34" rx="5" fill="#fff4e5" stroke="#d97706"/>
+    <text x="585" y="259" text-anchor="middle" font-weight="bold">Tesouro Transparente</text>
+    <text x="585" y="272" text-anchor="middle" font-size="9">Tesouro Direto prices (CSV)</text>
   </svg>
   <div class="cap">Figure 1 — System context. One process serves the API and the built web app from the same origin.</div>
   </div>
@@ -134,7 +138,7 @@
     <tr><td><b>No float for money</b></td><td><code>Decimal</code> in Python (the core rejects floats), decimal strings in JSON, <code>BigInt</code> arithmetic in <code>web/src/format.ts</code>. Decimals are stored as text on SQLite and as unbounded <code>NUMERIC</code> on PostgreSQL.</td></tr>
     <tr><td><b>Layers import only downwards</b></td><td><code>core ← sources ← storage ← api</code>, enforced by <code>tests/test_architecture.py</code>.</td></tr>
     <tr><td><b>Stable error codes</b></td><td>The API answers <code>{"code": "INSUFFICIENT_POSITION", ...}</code>; the frontend translates codes into Portuguese. The backend is language-neutral.</td></tr>
-    <tr><td><b>Only market data is cached</b></td><td>Quotes, B3 events, history, CDI/IPCA and issuers' CNPJs are stored and shared across users. Anything derived from a user's data is computed.</td></tr>
+    <tr><td><b>Only market data is cached</b></td><td>Quotes, B3 events, history, CDI/IPCA, Tesouro prices and issuers' CNPJs are stored and shared across users. Anything derived from a user's data is computed.</td></tr>
     <tr><td><b>The frontend only talks HTTP</b></td><td>It is typed from the API's OpenAPI schema; a test fails if <code>web/openapi.json</code> is stale.</td></tr>
     <tr><td><b>Tests never touch the network</b></td><td>HTTP clients, quote sources, the clock and the password hasher are injected and faked.</td></tr>
   </table>
@@ -191,6 +195,7 @@
     <tr><td><code>income.py</code></td><td>Income from B3 events × shares held at end of record date; JCP 15% withheld; pending vs received; monthly totals.</td></tr>
     <tr><td><code>performance.py</code></td><td>Daily TWR with and without income, CDI and Ibovespa accumulation, period rebasing, net worth and money-in series.</td></tr>
     <tr><td><code>fixed_income.py</code></td><td>CDB/LCI/LCA at % of CDI, pre-fixed, IPCA+; IOF and regressive IR; redemptions and partial redemptions (1 − R/V model).</td></tr>
+    <tr><td><code>treasury.py</code></td><td>Tesouro Direto (Selic, Prefixado, IPCA+, with semiannual coupons, Educa+, Renda+): <code>Title</code>, <code>Treasury</code> purchases with sales; value = units held × last PU Venda; B3 custody 0.20% a year (Selic exempt on the first R$ 10k), IOF and IR as fixed income; coupons (NTN-F 10% a year on R$ 1,000, NTN-B 6% a year on the VNA) with the last one inside the maturity price; daily series and money in for the return; <code>price_changes</code> for the Tesouro page.</td></tr>
     <tr><td><code>statement_import.py</code></td><td>Classifies B3 statement rows: new, already registered (multiset match), conflict, rejected, skipped.</td></tr>
     <tr><td><code>buckets.py</code></td><td>Positions per wallet ("bucket"); shares the total's post-event quantity across buckets (largest remainder).</td></tr>
     <tr><td><code>goals.py</code></td><td>A goal wallet's progress towards amount and month.</td></tr>
@@ -204,27 +209,28 @@
     <tr><td><code>b3_statement.py</code></td><td>Parses B3's "Negociação" xlsx (fixes the wrong <code>&lt;dimension&gt;</code>, reads floats via <code>repr</code>, uses defusedxml).</td></tr>
     <tr><td><code>brapi.py</code></td><td>Live quotes from brapi.dev; token in a header; JSON parsed straight into <code>Decimal</code>.</td></tr>
     <tr><td><code>history.py</code></td><td>COTAHIST zip files (read line by line, low memory), Ibovespa table, BCB SGS series (CDI 12, IPCA 433).</td></tr>
+    <tr><td><code>tesouro.py</code></td><td>Tesouro Transparente's open-data CSV with every title's daily prices and rates since 2002 (semicolon, decimal comma). <code>after=</code> parses only rows newer than what is stored; IGP-M+ titles are skipped.</td></tr>
     <tr><td><code>email.py</code></td><td><code>Mailer</code> protocol; <code>ResendMailer</code> (HTTP API) and <code>ConsoleMailer</code> (logs, for development).</td></tr>
   </table>
 
   <h3><span class="tag t-sto">storage</span> — database and caches</h3>
   <table>
     <tr><td style="width:24%"><code>db.py</code>, <code>models.py</code></td><td>Engine (SQLite or psycopg 3, <code>pool_pre_ping</code>), <code>SafeDecimal</code> column type, all tables; <code>init_db</code> runs Alembic to head on startup.</td></tr>
-    <tr><td><code>repository.py</code></td><td>Per-user CRUD for operations, income, fixed income, bonus costs, tax settings, DARFs, overrides. Every write is validated by replaying the history through <code>core</code> before commit.</td></tr>
+    <tr><td><code>repository.py</code></td><td>Per-user CRUD for operations, income, fixed income, Tesouro purchases and sales, bonus costs, tax settings, DARFs, overrides. Every write is validated by replaying the history through <code>core</code> before commit.</td></tr>
     <tr><td><code>wallets.py</code></td><td>Create/rename/delete goal wallets; delete moves contents to Geral.</td></tr>
     <tr><td><code>auth.py</code></td><td><code>Auth</code>: register/login/logout, Argon2id with rehash, session and reset tokens (SHA-256 stored), <code>LoginThrottle</code> (in memory).</td></tr>
     <tr><td><code>prices.py</code></td><td><code>CachedPriceProvider</code>: 15-min DB cache, stale fallback, 1-min circuit breaker on outages.</td></tr>
     <tr><td><code>events.py</code></td><td><code>StoredEvents</code>: B3 events synced at most once a day per ticker, kept forever, fallback to stored.</td></tr>
     <tr><td><code>issuers.py</code></td><td><code>StoredIssuers</code>: CNPJ lookups cached, asked once a day at most.</td></tr>
-    <tr><td><code>market_data.py</code></td><td><code>MarketData</code>: derives which history periods are missing, downloads them in a background task under a lock.</td></tr>
+    <tr><td><code>market_data.py</code></td><td><code>MarketData</code>: derives which history periods are missing, downloads them in a background task under a lock; also syncs the Tesouro prices (only rows after the newest stored day, retried 20 min after a failure) and serves <code>treasury_history</code>.</td></tr>
     <tr><td><code>demo.py</code></td><td>Seeds a demo account: <code>python -m investtrack.storage.demo</code>.</td></tr>
-    <tr><td><code>migrations/</code></td><td>Alembic environment and versions <code>0001</code>–<code>0008</code>.</td></tr>
+    <tr><td><code>migrations/</code></td><td>Alembic environment and versions <code>0001</code>–<code>0009</code>.</td></tr>
   </table>
 
   <h3><span class="tag t-api">api</span> — HTTP</h3>
   <table>
     <tr><td style="width:24%"><code>app.py</code></td><td><code>create_app()</code> factory, lifespan, router list (order = OpenAPI order; <code>declaration</code> before <code>tax</code> on purpose), <code>/api/health</code>.</td></tr>
-    <tr><td><code>routes/*.py</code></td><td>One router per resource: auth, wallets, operations, income, declaration, tax, portfolio, fixed_income, imports, performance.</td></tr>
+    <tr><td><code>routes/*.py</code></td><td>One router per resource: auth, wallets, operations, income, declaration, tax, portfolio, fixed_income, treasury, imports, performance.</td></tr>
     <tr><td><code>deps.py</code></td><td>Session per request, user from the cookie, <code>?wallet=</code> checked against the user, upload size limit.</td></tr>
     <tr><td><code>schemas.py</code></td><td>Pydantic request/response models; money serialized as strings.</td></tr>
     <tr><td><code>errors.py</code></td><td><code>api_error(status, CODE, exc, **fields)</code> and the domain-error mapping.</td></tr>
@@ -301,6 +307,8 @@
       <tr><td><code>incomes</code></td><td>manual income only, <code>wallet_id</code></td></tr>
       <tr><td><code>fixed_income</code></td><td>product, indexer, rate, dates, CNPJ, <code>wallet_id</code></td></tr>
       <tr><td><code>partial_redemptions</code></td><td>withdrawals of a fixed income</td></tr>
+      <tr><td><code>treasury</code></td><td>Tesouro purchase: kind, maturity, date, units, price paid, rate, broker CNPJ, <code>wallet_id</code></td></tr>
+      <tr><td><code>treasury_sales</code></td><td>units sold back to the Tesouro</td></tr>
       <tr><td><code>bonus_costs</code></td><td>attributed cost per bonus event</td></tr>
     </table>
     <table>
@@ -318,6 +326,7 @@
       <tr><td><code>daily_prices</code></td><td>COTAHIST closes, every ticker</td></tr>
       <tr><td><code>benchmark_values</code></td><td>Ibovespa, CDI, IPCA by day</td></tr>
       <tr><td><code>history_loads</code></td><td>which periods are loaded</td></tr>
+      <tr><td><code>treasury_prices</code></td><td>Tesouro PU and rate, buy and sell, per title and day</td></tr>
     </table>
   </div>
   <div class="warn"><b>Not tables, on purpose:</b> positions, average costs, computed income, monthly tax, TWR, net worth. If you feel the need to store one of them "for speed", measure first: the history replays are cheap, and a stored copy is a second source of truth that can disagree with the trades.</div>
@@ -333,6 +342,7 @@
     <tr><td>0006 income tax</td><td><code>tax_settings</code>, <code>darf_payments</code>, <code>asset_type_overrides</code>.</td></tr>
     <tr><td>0007 IRPF</td><td><code>cnpj_overrides</code>; issuer CNPJ on <code>assets</code> and <code>fixed_income</code>.</td></tr>
     <tr><td>0008 wallets</td><td><code>wallets</code> + nullable <code>wallet_id</code> on operations, fixed_income, incomes.</td></tr>
+    <tr><td>0009 Tesouro</td><td><code>treasury_prices</code>, <code>treasury</code>, <code>treasury_sales</code>.</td></tr>
   </table>
   <p>Migrations run automatically in <code>init_db</code> when the app starts (also on Render). <code>tests/test_migrations.py</code> checks that a new database gets every table, that a v0.4 database keeps its data, that running twice changes nothing, and that each recent migration upgrades and downgrades cleanly.</p>
 </section>
@@ -348,6 +358,7 @@
     <tr><td>Daily closes</td><td>B3 COTAHIST zips</td><td><code>daily_prices</code>, <code>history_loads</code></td><td>Background download of missing periods (month files, then day files to yesterday). ~10 MB/month zipped, parsed line by line. Unadjusted on purpose.</td></tr>
     <tr><td>Ibovespa</td><td>B3 GetPortfolioDay</td><td><code>benchmark_values</code></td><td>With the history download.</td></tr>
     <tr><td>CDI, IPCA</td><td>BCB SGS 12 / 433</td><td><code>benchmark_values</code></td><td>Must reach back to the oldest investment; IPCA whole series from 2000. Unpublished IPCA months repeat the last and are flagged <code>estimated</code>. The CDI series doubles as the business-day calendar.</td></tr>
+    <tr><td>Tesouro Direto prices</td><td>Tesouro Transparente CSV (open data)</td><td><code>treasury_prices</code></td><td>Once a day in the background, parsing only the rows after the newest stored day (the file is updated each business day with the previous one). After a failure, the next try waits 20 min. A title bought today is valued at the price paid until the file has today.</td></tr>
     <tr><td>Email</td><td>Resend HTTP API</td><td>—</td><td>Without <code>RESEND_API_KEY</code> the link is only logged (development).</td></tr>
   </table>
   <div class="note">Every source has a <i>protocol</i> (e.g. <code>PriceProvider</code>, <code>EventSource</code>, <code>MarketDataSource</code>, <code>Mailer</code>) and a stored/cached implementation. Tests use in-memory fakes of the protocol; nothing in <code>api</code> knows which implementation it got.</div>
@@ -364,7 +375,7 @@
     <tr><td><code>src/main.tsx</code>, <code>App.tsx</code></td><td>Entry; session check (<code>/api/auth/me</code>), public routes (landing, login, sign-up, password reset, privacy) vs the logged-in <code>Shell</code>.</td></tr>
     <tr><td><code>src/shell/</code></td><td><code>Sidebar</code> (navigation + wallet picker), <code>ContentHeader</code>, <code>pages.tsx</code>: the six areas, each lazy-loaded with its URL and whether it is wallet-scoped.</td></tr>
     <tr><td><code>src/api/</code></td><td><code>client.ts</code> (openapi-fetch typed by <code>schema.d.ts</code>; a 401 outside login expires the session), <code>queries.ts</code> (one hook per endpoint; query keys include the wallet), <code>errors.ts</code> (codes → Portuguese), <code>session.ts</code>.</td></tr>
-    <tr><td><code>src/&lt;area&gt;/</code></td><td><code>portfolio</code> (Carteira), <code>networth</code> (Patrimônio), <code>performance</code> (Rentabilidade), <code>income</code> (Proventos), <code>tax</code> (Imposto + Declaração anual), <code>operations</code>, <code>fixed-income</code>, <code>wallets</code>, <code>profile</code>, <code>auth</code>, <code>landing</code>, <code>legal</code>, <code>help</code>.</td></tr>
+    <tr><td><code>src/&lt;area&gt;/</code></td><td><code>portfolio</code> (Carteira), <code>networth</code> (Patrimônio), <code>performance</code> (Rentabilidade), <code>income</code> (Proventos), <code>tax</code> (Imposto + Declaração anual), <code>operations</code>, <code>fixed-income</code>, <code>treasury</code> (Tesouro page, card, purchase and sale forms), <code>wallets</code>, <code>profile</code>, <code>auth</code>, <code>landing</code>, <code>legal</code>, <code>help</code>.</td></tr>
     <tr><td><code>src/components/</code></td><td>Shared pieces: <code>Modal</code>, <code>Confirm</code>/<code>useConfirm</code>, <code>Metric</code>, <code>Icons</code>, <code>ChartLoading</code>.</td></tr>
     <tr><td><code>src/format.ts</code>, <code>labels.ts</code></td><td>Exact pt-BR formatting of decimal strings with <code>BigInt</code>; Portuguese labels as <code>Record</code>s over the API's enums (a new enum value breaks the build).</td></tr>
     <tr><td><code>src/styles/</code></td><td><code>tokens.css</code> (monochrome palette, blue <code>--accent</code>, <code>--cat-1…8</code> chart colours), <code>base.css</code>, one file per area.</td></tr>
@@ -519,6 +530,8 @@ cd web &amp;&amp; npm run dev                      # web on :5173</code></pre>
     <tr><td>No day trade</td><td>Out of scope by decision; the tax module assumes swing trade only.</td></tr>
     <tr><td>Fund CNPJs</td><td>B3 has none for FIIs/ETFs; users type them. CVM open data is a possible source.</td></tr>
     <tr><td>Corporate actions</td><td>Spin-offs and capital reductions are not handled (only factor-based events). Auction cash from fractions is not tracked.</td></tr>
+    <tr><td>Tesouro Educa+ / Renda+ installments</td><td>The monthly payments are not modelled: a title already paying them shows a value and return below the real ones, with a warning. The first coupon's IR is a little high (the Tesouro deducts the interest accrued at purchase).</td></tr>
+    <tr><td>Tesouro prices are one per day</td><td>The CSV has one price per title and day; intraday repricing or an order after hours can differ, so the purchase and sale forms have "Ajustar preço".</td></tr>
     <tr><td>Free hosting</td><td>Cold starts (~1 min), 512 MB RAM, Neon suspends idle databases (hence <code>pool_pre_ping</code>).</td></tr>
     <tr><td><code>HEAD /</code> answers 405</td><td>Routes are GET-only; harmless, but some uptime monitors use HEAD.</td></tr>
     <tr><td>Pro plan not gated yet</td><td>Tax, IRPF and goal wallets are open to everyone; gating is on the roadmap (R$ 99/year).</td></tr>

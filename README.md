@@ -29,12 +29,14 @@ InvestTrack is a web app where each person, with their own account, records thei
 - dividends, JCP and FII distributions, **computed automatically** from what B3 publishes and what you owned on each record date, including income still to be paid
 - how your portfolio is split across assets
 - fixed income (CDB, LCI, LCA) at % of CDI, pre-fixed or IPCA+, valued daily with IOF and regressive income tax, with partial redemptions
-- **Tesouro Direto** (Selic, Prefixado, IPCA+, Renda+, Educa+) at the Tesouro's own daily buy-back price, with B3's custody, IOF, income tax, sales and semiannual coupons
+- **Tesouro Direto** (Selic, Prefixado, IPCA+, Renda+, Educa+) at the Tesouro's own daily buy-back price, with B3's custody, IOF, income tax, sales and semiannual coupons; bought or sold by units or by the total in reais, at the day's price (adjustable to the broker's statement), with the titles on sale on the chosen day and each one's minimum
+- a **Tesouro page** with the price history of each title held, its change over a day, 30 days and 12 months, and the semiannual interest received with its tax
 - trades imported from **B3's trade statement** (Excel), with a preview and without duplicates
 - your **time-weighted return** since the first trade or over the last 7 days, month, 6 months or year, compared with the CDI and the Ibovespa, split into what came from **prices** and what came from **income**, with a switch to leave income out
 - your **net worth over time** and the **gain** in each period: how much it grew beyond the money you put in, fees included
 - the **monthly income tax** on swing-trade sales of stocks, ETFs, BDRs and FIIs: the R$ 20,000 stock exemption, loss offsetting, the DARF (code 6015) with its due date, and the detail behind each month
 - the **annual income tax declaration** (IRPF): Bens e Direitos, exempt and exclusively taxed income and Renda Variável, laid out the way the Receita's program asks for them, with a copy button on every value and the CNPJ of each asset and paying source
+- one **Nova operação** dialog for everything: a trade, a fixed income investment or its redemption, a Tesouro purchase or sale
 - a price suggested as you type a trade: the current quote for today, or B3's official close for an earlier day
 - **goal wallets** (*carteiras por objetivo*): separate trades, fixed income and income by goal (retirement, a trip), each with an optional target amount and month and its progress
 
@@ -70,6 +72,7 @@ flowchart LR
     API --> Market["<b>Market history</b><br/>background download"]
     Market -- "COTAHIST files" --> B3
     Market -- "SGS API" --> BCB["Central Bank (CDI, IPCA)"]
+    Market -- "daily CSV" --> TT["Tesouro Transparente"]
     Market --> DB
 ```
 
@@ -78,7 +81,7 @@ The backend is split into layers, and imports only point downwards: `core` uses 
 | Layer | Module | Responsibility |
 |---|---|---|
 | **api** | [`api/app.py`](investtrack/api/app.py) | Builds the app: data sources on `app.state`, routers under `/api`, the built web app on every other path |
-| | [`api/routes/`](investtrack/api/routes) | One router per resource (`auth`, `operations`, `income`, `portfolio`, `fixed_income`, `imports`, `performance`, `tax`, `declaration`, `wallets`). Thin: JSON in, repository call, errors to status codes |
+| | [`api/routes/`](investtrack/api/routes) | One router per resource (`auth`, `operations`, `income`, `portfolio`, `fixed_income`, `treasury`, `imports`, `performance`, `tax`, `declaration`, `wallets`). Thin: JSON in, repository call, errors to status codes |
 | | [`api/deps.py`](investtrack/api/deps.py) | Dependencies: database session, logged-in user from the session cookie, the `?wallet=` checked against the user, data sources, uploaded file |
 | | [`api/errors.py`](investtrack/api/errors.py) | Domain errors as HTTP errors with stable codes and their extra fields |
 | | [`api/schemas.py`](investtrack/api/schemas.py) | Request and response models (Pydantic); money as strings |
@@ -98,11 +101,12 @@ The backend is split into layers, and imports only point downwards: `core` uses 
 | | [`sources/b3_statement.py`](investtrack/sources/b3_statement.py) | Reads B3's trade statement (Excel); the only module that knows its format |
 | | [`sources/brapi.py`](investtrack/sources/brapi.py) | The only module that knows brapi's URL and JSON format |
 | | [`sources/history.py`](investtrack/sources/history.py) | Clients and parsers for COTAHIST files, the Ibovespa table and the CDI and IPCA series |
+| | [`sources/tesouro.py`](investtrack/sources/tesouro.py) | The only module that knows Tesouro Transparente's price file (URL and CSV format) |
 | | [`sources/email.py`](investtrack/sources/email.py) | Sends the password reset email (Resend), or logs the link when no key is set |
 | **storage** | [`storage/models.py`](investtrack/storage/models.py), [`db.py`](investtrack/storage/db.py) | Tables (SQLAlchemy), exact decimals on SQLite and PostgreSQL, engine and migrations on startup |
 | | [`storage/repository.py`](investtrack/storage/repository.py) | Saves and reads each user's data; validates every change through the calculation core |
 | | [`storage/events.py`](investtrack/storage/events.py) | Stores B3 events (income, splits, bonus shares), synced once a day, with fallback to what is stored |
-| | [`storage/market_data.py`](investtrack/storage/market_data.py) | Stores daily prices, Ibovespa, CDI and IPCA; downloads only what is missing, in the background |
+| | [`storage/market_data.py`](investtrack/storage/market_data.py) | Stores daily prices, Ibovespa, CDI, IPCA and the Tesouro's prices; downloads only what is missing, in the background |
 | | [`storage/prices.py`](investtrack/storage/prices.py) | Quote cache with fallback to the last known price |
 | | [`storage/wallets.py`](investtrack/storage/wallets.py) | Creates, renames and deletes goal wallets |
 | | [`storage/issuers.py`](investtrack/storage/issuers.py) | Issuers' CNPJs from B3, asked once a day at most per ticker |
@@ -113,14 +117,14 @@ The backend is split into layers, and imports only point downwards: `core` uses 
 | | [`web/src/shell/`](web/src/shell) | The logged-in frame: sidebar with the wallet picker, page header, the list of pages |
 | | [`web/src/format.ts`](web/src/format.ts) | Brazilian formatting of the API's decimal strings, exact (BigInt), never through a float |
 | | [`web/src/styles/`](web/src/styles) | Design tokens (`tokens.css`) and one stylesheet per area |
-| | [`web/src/`](web/src) | One folder per screen: `portfolio` (Carteira), `networth` (Patrimônio), `performance` (Rentabilidade), `income` (Proventos), `operations`, `tax` (Imposto and the annual declaration), `wallets`, `fixed-income`, `profile`, `auth`, `landing`, `legal`, `help` |
+| | [`web/src/`](web/src) | One folder per screen: `portfolio` (Carteira), `networth` (Patrimônio), `performance` (Rentabilidade), `income` (Proventos), `operations`, `tax` (Imposto and the annual declaration), `wallets`, `fixed-income`, `treasury` (Tesouro), `profile`, `auth`, `landing`, `legal`, `help` |
 
 ### Repository layout
 
 ```
 investtrack/            Python backend (one package, four layers)
-  core/                 pure calculations: positions, income, TWR, fixed income, tax, IRPF
-  sources/              clients and parsers for B3, brapi, the Central Bank, Resend
+  core/                 pure calculations: positions, income, TWR, fixed income, Tesouro, tax, IRPF
+  sources/              clients and parsers for B3, brapi, the Central Bank, Tesouro Transparente, Resend
   storage/              SQLAlchemy models, repository, caches, accounts, Alembic migrations
   api/                  FastAPI app, routes, schemas, dependencies, OpenAPI export
 tests/                  pytest suite (one file per module, plus API and architecture tests)
@@ -136,7 +140,7 @@ Dockerfile, render.yaml how the single image is built and deployed
 | Document | What's in it |
 |---|---|
 | [**Architecture (PDF)**](docs/architecture.pdf) | The maintainer's guide: layers, request flow, data model, frontend, deploy, and how to add a feature |
-| [Calculation rules](docs/calculation-rules.md) | Average cost, stock events, income, fixed income, B3 import, goal wallets, monthly tax, IRPF, TWR, net worth |
+| [Calculation rules](docs/calculation-rules.md) | Average cost, stock events, income, fixed income, Tesouro Direto, B3 import, goal wallets, monthly tax, IRPF, TWR, net worth |
 | [Technical decisions](docs/technical-decisions.md) | Why the code is the way it is: money without floats, data sources, sessions, storage, deploy |
 | [HTTP API](docs/api.md) | Every route under `/api` (also live at `/api/docs`) |
 | [Feature specs and plans](docs/superpowers) | The design and plan written before each recent feature |
@@ -191,7 +195,7 @@ Quotes come from brapi.dev. Copy the example settings and add your free brapi to
 cp .env.example .env
 ```
 
-Optionally, create a database with a demo account, sample trades, income and fixed income (it prints the email and password to log in with):
+Optionally, create a database with a demo account, sample trades, income, fixed income and Tesouro titles (it prints the email and password to log in with):
 
 ```bash
 python -m investtrack.storage.demo
@@ -281,7 +285,7 @@ The service's `onrender.com` address gets a random suffix and keeps it: renaming
 - [x] Annual income tax declaration (IRPF)
 - [x] Goal wallets (*carteiras por objetivo*) with progress towards each goal
 - [x] Redesigned web app: monochrome theme, sidebar with the wallet picker, new landing and Proventos pages
-- [x] Tesouro Direto, valued at the Tesouro's daily prices
+- [x] Tesouro Direto, valued at the Tesouro's daily prices, with its own page, coupons, sales and purchase by total
 - [ ] Pro plan (R$ 99/year): income tax, the annual declaration, unlimited goal wallets and PDF reports
 
 ## License

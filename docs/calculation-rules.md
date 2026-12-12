@@ -62,6 +62,7 @@ IPCA+:      value = pre-fixed value × IPCA accumulated since the start
 value = units held × last published buy-back price
 ```
 
+- **Buying**: only a title on sale on the purchase day (it has a buy price in the file), at that day's buy price unless the user adjusts it to the broker's statement. The units are in hundredths; typing a total in reais buys the whole hundredths it pays for, rounded down. The Tesouro's minimum is R$ 30 and 0,01 title, so for a title worth over R$ 3,000 (the Selic) the hundredth is the real minimum.
 - Each purchase is valued on its own, with its own date, so each has its own income tax bracket. A day without a price (weekend, holiday, today before the file is updated) uses the last one; a purchase made after the last published day is worth what was paid.
 - **Custody**: B3 charges 0.20% a year on the value, accrued each calendar day. Tesouro Selic is exempt on the first R$ 10,000 the investor holds in Tesouro Selic: only the share above it pays, the same share for every Selic purchase. B3 collects it in January and July; the app tracks no cash, so the custody accrued since the purchase is deducted from the net value and, as the Tesouro does, from the gain before income tax.
 - IOF and income tax on the gain as for a CDB (above).
