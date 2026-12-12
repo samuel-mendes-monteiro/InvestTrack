@@ -12,8 +12,16 @@ from investtrack.core.treasury import (
     Title,
     TitleKind,
     Treasury,
+    coupon_dates,
+    coupons,
+    daily_net_values,
+    daily_series,
+    maturity_value,
+    money_in,
     sale_valuations,
+    status,
     valuations,
+    vna,
 )
 
 P = Title(TitleKind.PREFIXADO, date(2031, 1, 1))
@@ -165,3 +173,152 @@ def test_float_is_refused():
         Treasury(P, date(2026, 1, 2), 1.0, Decimal("800"))
     with pytest.raises(TypeError):
         Sale(date(2026, 2, 2), Decimal("1"), 800.0)
+
+
+# --- coupons, maturity and series --------------------------------------------
+
+NTNF = Title(TitleKind.PREFIXADO_JS, date(2029, 1, 1))
+NTNB = Title(TitleKind.IPCA_JS, date(2035, 5, 15))
+FLAT_IPCA = {date(y, m, 1): Decimal("0") for y in range(2000, 2027) for m in range(1, 13)}
+
+
+def test_coupon_dates():
+    assert coupon_dates(P) == []
+    assert date(2026, 7, 1) in coupon_dates(NTNF) and date(2029, 1, 1) in coupon_dates(NTNF)
+    assert date(2029, 7, 1) not in coupon_dates(NTNF)
+    aug = Title(TitleKind.IPCA_JS, date(2032, 8, 15))
+    assert date(2026, 2, 15) in coupon_dates(aug) and date(2026, 8, 15) in coupon_dates(aug)
+    assert date(2026, 11, 15) in coupon_dates(NTNB)
+
+
+def test_prefixado_coupon_every_january_and_july():
+    inv = Treasury(NTNF, date(2026, 1, 2), Decimal("3"), Decimal("930"))
+    prices = Prices({NTNF: {date(2026, 1, 2): Decimal("930")}})
+    [c] = coupons({1: inv}, prices, date(2026, 7, 1))
+    assert c.key == 1 and c.day == date(2026, 7, 1) and c.quantity == Decimal("3")
+    assert round(c.gross, 2) == Decimal("146.43")  # 3 x 1000 x (1.10^0.5 - 1)
+    assert round(c.ir, 2) == Decimal("32.95")  # 180 days: 22.5%
+    assert round(c.net, 2) == Decimal("113.48")
+    assert c.estimated is False
+
+
+def test_ipca_coupon_uses_vna_and_maturity_month():
+    inv = Treasury(NTNB, date(2026, 1, 2), Decimal("2"), Decimal("4400"))
+    prices = Prices({NTNB: {date(2026, 1, 2): Decimal("4400")}}, FLAT_IPCA)
+    [c] = coupons({1: inv}, prices, date(2026, 6, 1))
+    assert c.day == date(2026, 5, 15)
+    assert round(c.gross, 2) == Decimal("59.13")  # 2 x 1000 x (1.06^0.5 - 1)
+    assert c.estimated is False
+
+
+def test_vna_grows_with_ipca_since_july_2000():
+    ipca = FLAT_IPCA | {date(2000, 7, 1): Decimal("1"), date(2026, 4, 1): Decimal("1")}
+    value, estimated = vna(date(2026, 5, 15), ipca)
+    assert value == Decimal("1000") * Decimal("1.01") * Decimal("1.01")
+    assert estimated is False
+    # May's IPCA only counts from June 15 on.
+    assert vna(date(2026, 5, 15), ipca | {date(2026, 5, 1): Decimal("5")})[0] == value
+
+
+def test_vna_repeats_last_ipca_when_month_missing():
+    ipca = {d: v for d, v in FLAT_IPCA.items() if d < date(2026, 3, 1)}
+    ipca[date(2026, 2, 1)] = Decimal("1")
+    value, estimated = vna(date(2026, 5, 15), ipca)
+    assert estimated is True
+    assert value == Decimal("1000") * Decimal("1.01") ** 3  # Feb, then Mar and Apr repeat it
+
+
+def test_coupon_only_for_units_still_held():
+    inv = Treasury(
+        NTNF, date(2026, 1, 2), Decimal("3"), Decimal("930"),
+        (Sale(date(2026, 3, 2), Decimal("2"), Decimal("940")),),
+    )  # fmt: skip
+    [c] = coupons({1: inv}, Prices({NTNF: {date(2026, 1, 2): Decimal("930")}}), date(2026, 7, 1))
+    assert c.quantity == Decimal("1")
+
+
+def test_no_coupon_on_the_purchase_day_nor_after_selling_out():
+    inv = Treasury(
+        NTNF, date(2026, 1, 1), Decimal("1"), Decimal("930"),
+        (Sale(date(2026, 3, 2), Decimal("1"), Decimal("940")),),
+    )  # fmt: skip
+    assert (
+        coupons({1: inv}, Prices({NTNF: {date(2026, 1, 2): Decimal("930")}}), date(2027, 1, 1))
+        == []
+    )
+
+
+def test_status():
+    t = Title(TitleKind.PREFIXADO, date(2026, 1, 1))
+    inv = Treasury(t, date(2025, 6, 2), Decimal("1"), Decimal("930"))
+    before = {date(2025, 6, 2): Decimal("930"), date(2025, 12, 30): Decimal("999.80")}
+    assert status(inv, Prices({t: before})) == "ACTIVE"
+    assert status(inv, Prices({t: before, P: {date(2026, 1, 5): Decimal("1")}})) == "MATURED"
+    sold = Treasury(t, date(2025, 6, 2), Decimal("1"), Decimal("930"),
+                    (Sale(date(2025, 7, 1), Decimal("1"), Decimal("940")),))  # fmt: skip
+    assert status(sold, Prices({t: before})) == "SOLD"
+
+
+def test_matured_without_price_on_maturity_uses_last_price():
+    t = Title(TitleKind.PREFIXADO, date(2026, 1, 1))
+    inv = Treasury(t, date(2025, 6, 2), Decimal("1"), Decimal("930"))
+    prices = Prices({t: {date(2025, 6, 2): Decimal("930"), date(2025, 12, 30): Decimal("999.80")}})
+    days = [date(2025, 6, 2), date(2025, 12, 30), date(2026, 1, 2)]
+    values, flows = daily_series({1: inv}, prices, days)
+    assert flows[date(2025, 12, 30)] == Decimal("-999.80")
+    assert date(2025, 12, 30) not in values and date(2026, 1, 2) not in values
+    assert money_in({1: inv}, prices, date(2026, 1, 2)) == Decimal("930") - Decimal("999.80")
+
+
+def test_series_flows_match_money_in():
+    inv = Treasury(NTNF, date(2026, 1, 2), Decimal("3"), Decimal("930"))
+    days = [date(2026, 1, 2), date(2026, 7, 1)]
+    prices = Prices({NTNF: {d: Decimal("930") for d in days}})
+    values, flows = daily_series({1: inv}, prices, days)
+    assert flows[date(2026, 1, 2)] == Decimal("2790")
+    assert values[date(2026, 1, 2)] == Decimal("2790")
+    assert round(flows[date(2026, 7, 1)], 2) == Decimal("-146.43")
+    assert values[date(2026, 7, 1)] == Decimal("2790")
+    assert money_in({1: inv}, prices, date(2026, 7, 1)) == Decimal("2790") + flows[date(2026, 7, 1)]
+
+
+def test_events_on_holidays_move_to_the_next_business_day():
+    # 1 Jan is a holiday: that coupon is counted on the next day with data.
+    inv = Treasury(NTNF, date(2025, 12, 1), Decimal("1"), Decimal("930"))
+    days = [date(2025, 12, 1), date(2025, 12, 31), date(2026, 1, 2)]
+    prices = Prices({NTNF: {d: Decimal("930") for d in days}})
+    _, flows = daily_series({1: inv}, prices, days)
+    assert flows[date(2026, 1, 2)] < 0
+
+
+def test_sale_is_money_out_and_value_drops():
+    inv = Treasury(
+        P, date(2026, 1, 2), Decimal("4"), Decimal("100"),
+        (Sale(date(2026, 3, 3), Decimal("1"), Decimal("110")),),
+    )  # fmt: skip
+    days = [date(2026, 1, 2), date(2026, 3, 3)]
+    prices = Prices({P: {date(2026, 1, 2): Decimal("100"), date(2026, 3, 3): Decimal("110")}})
+    values, flows = daily_series({1: inv}, prices, days)
+    assert flows == {date(2026, 1, 2): Decimal("400"), date(2026, 3, 3): Decimal("-110")}
+    assert values[date(2026, 3, 3)] == Decimal("330")
+    net = daily_net_values({1: inv}, prices, days)
+    assert net[date(2026, 1, 2)] == Decimal("400")
+    assert net[date(2026, 3, 3)] < Decimal("330")
+
+
+def test_series_skip_a_title_without_prices_yet():
+    inv = Treasury(P, date(2026, 1, 2), Decimal("1"), Decimal("800"))
+    assert daily_series({1: inv}, Prices({}), [date(2026, 1, 2)]) == ({}, {})
+
+
+def test_money_in_unknown_when_maturity_price_unknown():
+    t = Title(TitleKind.PREFIXADO, date(2026, 1, 1))
+    inv = Treasury(t, date(2025, 6, 2), Decimal("1"), Decimal("930"))
+    assert money_in({1: inv}, Prices({}), date(2026, 1, 2)) is None
+
+
+def test_maturity_value_only_for_prefixado():
+    prefixado = Treasury(P, date(2026, 1, 2), Decimal("2"), Decimal("800"))
+    assert maturity_value(prefixado, date(2026, 7, 1)) == Decimal("2000")
+    semiannual = Treasury(NTNF, date(2026, 1, 2), Decimal("2"), Decimal("900"))
+    assert maturity_value(semiannual, date(2026, 7, 1)) is None

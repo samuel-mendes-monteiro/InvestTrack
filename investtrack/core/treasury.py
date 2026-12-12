@@ -26,14 +26,34 @@ units it sells.
 Taxes on a sale (or on the value, if sold that day), as for a CDB:
 - IOF on the gain, if sold within 30 days (Decreto 6.306/2007);
 - income tax on the gain minus IOF, by calendar days held (Lei 11.033/2004).
+
+Coupons (titles "com Juros Semestrais"), paid for the units held the day
+before:
+- Prefixado: 10% a year on R$ 1,000, i.e. 1000 x (1.10^0.5 - 1) per unit,
+  on 1 January and 1 July;
+- IPCA+: 6% a year on the VNA, i.e. VNA x (1.06^0.5 - 1) per unit, on the
+  15th of the maturity's month and of the month six months off it. The VNA
+  is R$ 1,000 on 15/07/2000 grown by each month's IPCA, a month's IPCA
+  counting from the 15th of the next month; a month not published yet
+  repeats the last one, and the coupon is flagged as an estimate.
+Income tax is withheld on the whole coupon, by days since the purchase.
+(The Tesouro deducts from the first coupon the interest already accrued
+when the title was bought; the app doesn't, so that first coupon's tax is
+a little higher here.)
+
+For the return, a coupon is money taken out of the investment, like a sale.
+A title still held at maturity is paid at its last price on or before the
+maturity date (the file stops a few days before it).
 """
 
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
+from collections import defaultdict
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
 from enum import StrEnum
+from typing import Literal
 
 from investtrack.core.fixed_income import iof_rate, ir_rate
 from investtrack.core.portfolio import ONE, ZERO
@@ -316,3 +336,220 @@ def sale_valuations(
         ]
         for key, inv in investments.items()
     }
+
+
+# --- coupons, maturity and series ---------------------------------------------
+
+PREFIXADO_COUPON = Decimal(1000) * (Decimal("1.10").sqrt() - 1)
+IPCA_COUPON_RATE = Decimal("1.06").sqrt() - 1
+VNA_BASE = date(2000, 7, 15)
+VNA_START = Decimal(1000)
+
+
+@dataclass(frozen=True)
+class Coupon:
+    key: int
+    day: date
+    quantity: Decimal
+    gross: Decimal
+    ir: Decimal
+    estimated: bool  # an IPCA coupon using an IPCA not published yet
+
+    @property
+    def net(self) -> Decimal:
+        return self.gross - self.ir
+
+
+def _add_months(day: date, months: int) -> date:
+    month = day.month - 1 + months
+    return day.replace(year=day.year + month // 12, month=month % 12 + 1)
+
+
+def coupon_dates(title: Title) -> list[date]:
+    """Every coupon date until the maturity (inclusive), oldest first."""
+    if title.kind is TitleKind.PREFIXADO_JS:
+        last = title.maturity.replace(day=1)
+    elif title.kind is TitleKind.IPCA_JS:
+        last = title.maturity.replace(day=15)
+    else:
+        return []
+    dates = []
+    day = last
+    while day >= VNA_BASE:
+        dates.append(day)
+        day = _add_months(day, -6)
+    return sorted(dates)
+
+
+def vna(day: date, ipca: Mapping[date, Decimal]) -> tuple[Decimal, bool]:
+    """The IPCA+ title's updated face value on a 15th, and whether it is estimated."""
+    value, estimated = VNA_START, False
+    month = date(2000, 7, 1)
+    last_month = _add_months(day.replace(day=1), -1)  # this month's IPCA counts next month
+    known = sorted(ipca)
+    while month <= last_month:
+        if month in ipca:
+            rate = ipca[month]
+        else:
+            estimated = True
+            i = bisect_left(known, month)
+            rate = ipca[known[i - 1]] if i else ZERO
+        value *= 1 + rate / 100
+        month = _add_months(month, 1)
+    return value, estimated
+
+
+def coupons(investments: Mapping[int, Treasury], prices: Prices, until: date) -> list[Coupon]:
+    """Coupons paid until `until`, by day."""
+    result = []
+    for key, inv in investments.items():
+        for day in coupon_dates(inv.title):
+            if not inv.start < day <= until:
+                continue
+            quantity = inv.held_on(day - timedelta(days=1))
+            if quantity <= 0:
+                continue
+            if inv.title.kind is TitleKind.PREFIXADO_JS:
+                per_unit, estimated = PREFIXADO_COUPON, False
+            else:
+                value, estimated = vna(day, prices.ipca)
+                per_unit = value * IPCA_COUPON_RATE
+            gross = quantity * per_unit
+            ir = gross * ir_rate((day - inv.start).days)
+            result.append(Coupon(key, day, quantity, gross, ir, estimated))
+    return sorted(result, key=lambda c: (c.day, c.key))
+
+
+def status(investment: Treasury, prices: Prices) -> Literal["ACTIVE", "SOLD", "MATURED"]:
+    if investment.sold_out_on is not None:
+        return "SOLD"
+    last = prices.last_day
+    if last is not None and last >= investment.title.maturity:
+        return "MATURED"
+    return "ACTIVE"
+
+
+def maturity_value(investment: Treasury, day: date) -> Decimal | None:
+    """What a Tesouro Prefixado pays at maturity: R$ 1,000 per unit held.
+
+    None for the others: Selic and IPCA+ depend on rates not known yet, and
+    the semiannual ones pay part of it as coupons.
+    """
+    if investment.title.kind is not TitleKind.PREFIXADO:
+        return None
+    return investment.held_on(day) * 1000
+
+
+def _on_or_after(days: list[date], day: date) -> date | None:
+    """The first day with data on or after `day`: holidays move to the next one."""
+    i = bisect_left(days, day)
+    return days[i] if i < len(days) else None
+
+
+def _matures_on(inv: Treasury, days: list[date]) -> date | None:
+    """The day of `days` the maturity is paid: the last one on or before it.
+
+    Only once `days` go past the maturity; None if it is still to come (or
+    nothing was held then).
+    """
+    if not days or days[-1] < inv.title.maturity or inv.sold_out_on is not None:
+        return None
+    i = bisect_right(days, inv.title.maturity)
+    return days[i - 1] if i else None
+
+
+def _unit_price(inv: Treasury, prices: Prices, day: date) -> Decimal:
+    """Price per unit at the close of `day`: what was paid until a price after the purchase."""
+    found = prices.price_day(inv.title, day)
+    if found is None or found < inv.start:
+        return inv.unit_price
+    return prices.by_title[inv.title][found]
+
+
+def _series(investments: Mapping[int, Treasury], prices: Prices, days: list[date]):
+    """(key, day, held, unit price) for each day valued, and the flows by day."""
+    held_days = []
+    flows: dict[date, Decimal] = defaultdict(lambda: ZERO)
+    paid = coupons(investments, prices, days[-1]) if days else []
+    for key, inv in investments.items():
+        if not prices.by_title.get(inv.title):
+            continue  # no price at all yet: unknown, as for a CDB without CDI
+        first = _on_or_after(days, inv.start)
+        if first is None:
+            continue
+        flows[first] += inv.quantity * inv.unit_price
+        for sale in inv.sales:
+            day = _on_or_after(days, sale.day)
+            if day is not None:
+                flows[day] -= sale.quantity * sale.unit_price
+        for c in paid:
+            day = _on_or_after(days, c.day)
+            if c.key == key and day is not None:
+                flows[day] -= c.gross
+        matured = _matures_on(inv, days)
+        if matured is not None:
+            flows[matured] -= inv.held_on(matured) * _unit_price(inv, prices, matured)
+        for day in days[days.index(first) :]:
+            if matured is not None and day >= matured:
+                break
+            held = inv.held_on(day)
+            if held <= 0:
+                break
+            held_days.append((key, day, held, _unit_price(inv, prices, day)))
+    return held_days, flows
+
+
+def daily_series(
+    investments: Mapping[int, Treasury], prices: Prices, days: list[date]
+) -> tuple[dict[date, Decimal], dict[date, Decimal]]:
+    """Gross values and flows of all purchases, ready to join the TWR.
+
+    The same contract as fixed_income.daily_series: buying is money in on
+    the first day, sales, coupons and the maturity are money out, and a
+    value is what is left after that day's flows. An event on a day without
+    data (a holiday) counts on the next day with data.
+    """
+    held_days, flows = _series(investments, prices, days)
+    values: dict[date, Decimal] = defaultdict(lambda: ZERO)
+    for _, day, held, price in held_days:
+        values[day] += held * price
+    return dict(values), dict(flows)
+
+
+def daily_net_values(
+    investments: Mapping[int, Treasury], prices: Prices, days: list[date]
+) -> dict[date, Decimal]:
+    """Net values (after custody, IOF and income tax) on the days daily_series values."""
+    held_days, _ = _series(investments, prices, days)
+    if not held_days:
+        return {}
+    curves = _custody_per_unit(investments, prices, days[-1])
+    values: dict[date, Decimal] = defaultdict(lambda: ZERO)
+    for key, day, held, price in held_days:
+        inv = investments[key]
+        custody = held * curves[key].get(day, ZERO)
+        v = _taxed(inv.start, day, held, held * price, held * inv.unit_price, custody)
+        values[day] += v.net
+    return dict(values)
+
+
+def money_in(investments: Mapping[int, Treasury], prices: Prices, today: date) -> Decimal | None:
+    """Money put into Tesouro minus what came out (sales, coupons, maturity) until `today`.
+
+    None while a maturity's payout is unknown.
+    """
+    total = ZERO
+    for inv in investments.values():
+        if inv.start > today:
+            continue
+        total += inv.quantity * inv.unit_price
+        total -= sum((s.quantity * s.unit_price for s in inv.sales if s.day <= today), ZERO)
+        if inv.title.maturity <= today:
+            held = inv.held_on(inv.title.maturity)
+            if held > 0:
+                price = prices.price_on(inv.title, inv.title.maturity)
+                if price is None:
+                    return None
+                total -= held * price
+    total -= sum((c.gross for c in coupons(investments, prices, today)), ZERO)
+    return total
