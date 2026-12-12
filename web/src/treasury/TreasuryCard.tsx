@@ -70,7 +70,7 @@ export function TreasuryCard() {
       </dl>
 
       <div className="table-wrap">
-        <table className="data treasury-table" aria-label="Títulos do Tesouro">
+        <table className="data compact-table" aria-label="Títulos do Tesouro">
           <thead>
             <tr>
               <th>Título</th>

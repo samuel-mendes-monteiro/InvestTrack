@@ -321,12 +321,13 @@ table.data .cell-note {
   font-weight: 400;
 }
 
-/* Long Tesouro names wrap instead of pushing the table past the card. */
-table.treasury-table tbody th {
+/* Long names wrap instead of pushing the table past the card (fixed
+   income, Tesouro), and the cells sit a little closer. */
+table.compact-table tbody th {
   white-space: normal;
   min-width: 10rem;
 }
 
-table.treasury-table :is(th, td) {
+table.compact-table :is(th, td) {
   padding-inline: 6px;
 }

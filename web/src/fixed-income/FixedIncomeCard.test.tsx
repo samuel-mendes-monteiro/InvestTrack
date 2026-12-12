@@ -219,3 +219,21 @@ test('moves an investment to another wallet from its dialog', async () => {
   await vi.waitFor(() => expect(api.requests.some((r) => r.url.endsWith('/fixed-income/1/wallet'))).toBe(true))
   expect(await api.sent('PUT /fixed-income/1/wallet')).toEqual([{ wallet_id: 3 }])
 })
+
+test('fits in fewer columns: rate and maturity under the name', async () => {
+  fakeApi({ 'GET /fixed-income': { body: [fixedIncome(), LCI] } })
+  renderWithApp(<FixedIncomeCard />)
+
+  const table = await screen.findByRole('table', { name: 'Aplicações' })
+  expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
+    'Nome',
+    'Aplicado',
+    'Bruto',
+    'Líquido',
+    'Rent. bruta',
+    'Ações',
+  ])
+  expect(within(table).getByRole('row', { name: /LCI Banco Y/ })).toHaveTextContent(
+    `IPCA + 6,5% a.a. · vence ${LCI.maturity.split('-').reverse().join('/')}`,
+  )
+})
