@@ -1941,6 +1941,7 @@ def test_declaration_has_every_section():
             "code": "MISSING_CNPJ",
             "tickers": [],
             "fixed_income_ids": [lci_id],
+            "treasury_ids": [],
             "months": [],
             "monthly_warning": None,
         }

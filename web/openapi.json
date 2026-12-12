@@ -397,6 +397,14 @@
             "title": "Partial",
             "type": "boolean"
           },
+          "treasury": {
+            "description": "Tesouro Direto, at cost",
+            "items": {
+              "$ref": "#/components/schemas/FixedIncomeItemOut"
+            },
+            "title": "Treasury",
+            "type": "array"
+          },
           "variable_income": {
             "items": {
               "$ref": "#/components/schemas/VariableIncomeMonthOut"
@@ -423,6 +431,7 @@
           "codes_year",
           "assets",
           "fixed_income",
+          "treasury",
           "isentos",
           "exclusiva",
           "variable_income",
@@ -488,6 +497,15 @@
               "type": "string"
             },
             "title": "Tickers",
+            "type": "array"
+          },
+          "treasury_ids": {
+            "default": [],
+            "description": "MISSING_CNPJ: Tesouro purchases without the broker's CNPJ",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Treasury Ids",
             "type": "array"
           }
         },
@@ -1659,6 +1677,14 @@
             },
             "title": "Tickers",
             "type": "array"
+          },
+          "treasury_ids": {
+            "description": "Tesouro purchases whose sales, coupons or maturity make up the line",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Treasury Ids",
+            "type": "array"
           }
         },
         "required": [
@@ -1668,6 +1694,7 @@
           "name",
           "tickers",
           "fixed_income_ids",
+          "treasury_ids",
           "amount"
         ],
         "title": "IncomeLineOut",
@@ -2536,6 +2563,18 @@
               }
             ],
             "title": "Result Pct"
+          },
+          "treasury": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Net value of the Tesouro titles still held; None while some value is unknown",
+            "title": "Treasury"
           }
         },
         "required": [
@@ -2546,7 +2585,8 @@
           "realized_profit",
           "income",
           "income_pending",
-          "fixed_income"
+          "fixed_income",
+          "treasury"
         ],
         "title": "PortfolioTotals",
         "type": "object"
@@ -2696,7 +2736,8 @@
         "enum": [
           "CDB",
           "LCI",
-          "LCA"
+          "LCA",
+          "TESOURO"
         ],
         "title": "Product",
         "type": "string"

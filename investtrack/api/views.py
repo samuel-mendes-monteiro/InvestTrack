@@ -320,6 +320,14 @@ def list_treasury(
     ]
 
 
+def active_treasury_net(titles: list[TreasuryOut]) -> Decimal | None:
+    """Net value of the Tesouro titles still held; None while one is unknown."""
+    active = [t for t in titles if t.status == "ACTIVE"]
+    if any(t.net is None for t in active):
+        return None
+    return sum((t.net for t in active), Decimal("0"))
+
+
 def active_net(investments: list[FixedIncomeOut]) -> Decimal | None:
     """Net value of the fixed income still invested.
 
@@ -342,7 +350,7 @@ def current_value(
     background: BackgroundTasks,
     wallet_id: int | None,
 ) -> Decimal | None:
-    """Open positions at the current quote plus active fixed income, net:
+    """Open positions at the current quote plus active fixed income and Tesouro, net:
     the net worth the Carteira shows. None if any of it is unknown."""
     total = Decimal("0")
     for pos in repository.get_portfolio(session, user_id, events, wallet_id=wallet_id).values():
@@ -352,4 +360,9 @@ def current_value(
                 return None
             total += value_position(pos, quote.price).current_value
     fixed = active_net(list_fixed_income(session, user_id, market, background, wallet_id=wallet_id))
-    return None if fixed is None else total + fixed
+    treasury = active_treasury_net(
+        list_treasury(session, user_id, market, background, wallet_id=wallet_id)
+    )
+    if fixed is None or treasury is None:
+        return None
+    return total + fixed + treasury

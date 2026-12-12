@@ -196,3 +196,57 @@ def test_export_includes_treasury(client):
     [exported] = client.get("/auth/export").json()["treasury"]
     assert exported["kind"] == "PREFIXADO" and exported["quantity"] == "2"
     assert exported["sales"] == [{"date": "2026-03-03", "quantity": "1", "unit_price": "585"}]
+
+
+# --- in the portfolio, the return and the declaration -------------------------
+
+
+def test_portfolio_totals_include_treasury(client):
+    first = client.post("/treasury", json=purchase()).json()
+    second = client.post("/treasury", json=purchase(kind="SELIC", maturity="2029-03-01")).json()
+    totals = client.get("/portfolio").json()["totals"]
+    assert totals["treasury"] == str(
+        (Decimal(first["net"]) + Decimal(second["net"])).quantize(Decimal("0.01"))
+    )
+    assert client.get("/portfolio").json()["syncing"] is False
+
+
+def test_unknown_treasury_value_makes_total_unknown():
+    no_prices = StaticMarketData(series=MARKET._series, last_day=WED)
+    with api_client(market_data=no_prices) as c:
+        c.post("/treasury", json=purchase())
+        body = c.get("/portfolio").json()
+    assert body["totals"]["treasury"] is None
+    assert body["syncing"] is True
+
+
+def test_performance_counts_treasury_flows():
+    market = StaticMarketData(
+        series={"IBOV": {d: Decimal("100") for d in (date(2026, 2, 27), MON, TUE)}},
+        treasury={PRE: rows(PRE, {MON: "100", TUE: "110"})},
+        last_day=TUE,
+    )
+    with api_client(market_data=market) as c:
+        c.post("/treasury", json=purchase(quantity="1", unit_price="100"))
+        body = c.get("/performance").json()
+    assert body["twr"] == "10.00"
+    assert body["points"][-1]["invested"] == "100.00"
+
+
+def test_declaration_lists_treasury(client):
+    created = client.post("/treasury", json=purchase()).json()
+    client.post(
+        f"/treasury/{created['id']}/sales",
+        json={"date": "2026-03-04", "quantity": "1", "unit_price": "590"},
+    )
+    body = client.get("/tax/2026/declaration").json()
+    [item] = body["treasury"]
+    assert item["id"] == created["id"] and item["product"] == "TESOURO"
+    assert (item["group"], item["code"]) == ("04", "02")
+    assert item["value"] == "582.00"  # 1 unit left, at cost
+    assert body["fixed_income"] == []
+    [line] = [x for x in body["exclusiva"] if x["treasury_ids"]]
+    assert line["treasury_ids"] == [created["id"]] and line["fixed_income_ids"] == []
+    assert line["name"] == "Tesouro Prefixado 2031"
+    [warning] = [w for w in body["warnings"] if w["code"] == "MISSING_CNPJ"]
+    assert warning["treasury_ids"] == [created["id"]]

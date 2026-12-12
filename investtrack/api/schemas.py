@@ -199,6 +199,9 @@ class PortfolioTotals(BaseModel):
     fixed_income: Money | None = Field(
         description="Net value of fixed income still invested; None while some value is unknown"
     )
+    treasury: Money | None = Field(
+        description="Net value of the Tesouro titles still held; None while some value is unknown"
+    )
 
 
 class PriceOut(BaseModel):
@@ -737,6 +740,9 @@ class IncomeLineOut(BaseModel):
     fixed_income_ids: list[int] = Field(
         description="Fixed-income investments whose redemptions make up the line"
     )
+    treasury_ids: list[int] = Field(
+        description="Tesouro purchases whose sales, coupons or maturity make up the line"
+    )
     amount: Money
 
 
@@ -770,6 +776,9 @@ class DeclarationWarningOut(BaseModel):
     fixed_income_ids: list[int] = Field(
         default=[], description="MISSING_CNPJ: investments without the bank's CNPJ"
     )
+    treasury_ids: list[int] = Field(
+        default=[], description="MISSING_CNPJ: Tesouro purchases without the broker's CNPJ"
+    )
     months: list[date] = []
     monthly_warning: TaxWarning | None = Field(
         default=None, description="MONTHLY: which of the monthly page's warnings"
@@ -783,6 +792,7 @@ class DeclarationOut(BaseModel):
     codes_year: int = Field(description="Year of the IRPF program the codes come from")
     assets: list[AssetItemOut]
     fixed_income: list[FixedIncomeItemOut]
+    treasury: list[FixedIncomeItemOut] = Field(description="Tesouro Direto, at cost")
     isentos: list[IncomeLineOut]
     exclusiva: list[IncomeLineOut]
     variable_income: list[VariableIncomeMonthOut]

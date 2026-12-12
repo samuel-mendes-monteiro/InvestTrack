@@ -1180,6 +1180,11 @@ export interface components {
              * @description True for the current year: values up to today
              */
             partial: boolean;
+            /**
+             * Treasury
+             * @description Tesouro Direto, at cost
+             */
+            treasury: components["schemas"]["FixedIncomeItemOut"][];
             /** Variable Income */
             variable_income: components["schemas"]["VariableIncomeMonthOut"][];
             /** Warnings */
@@ -1215,6 +1220,12 @@ export interface components {
              * @default []
              */
             tickers: string[];
+            /**
+             * Treasury Ids
+             * @description MISSING_CNPJ: Tesouro purchases without the broker's CNPJ
+             * @default []
+             */
+            treasury_ids: number[];
         };
         /** ElsewhereOut */
         ElsewhereOut: {
@@ -1683,6 +1694,11 @@ export interface components {
             name: string | null;
             /** Tickers */
             tickers: string[];
+            /**
+             * Treasury Ids
+             * @description Tesouro purchases whose sales, coupons or maturity make up the line
+             */
+            treasury_ids: number[];
         };
         /** IncomeOut */
         IncomeOut: {
@@ -2049,6 +2065,11 @@ export interface components {
             result: string | null;
             /** Result Pct */
             result_pct: string | null;
+            /**
+             * Treasury
+             * @description Net value of the Tesouro titles still held; None while some value is unknown
+             */
+            treasury: string | null;
         };
         /** PositionOut */
         PositionOut: {
@@ -2108,7 +2129,7 @@ export interface components {
          * Product
          * @enum {string}
          */
-        Product: "CDB" | "LCI" | "LCA";
+        Product: "CDB" | "LCI" | "LCA" | "TESOURO";
         /** RedeemIn */
         RedeemIn: {
             /**

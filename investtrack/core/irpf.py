@@ -41,6 +41,13 @@ from investtrack.core.portfolio import (
     calculate_position,
 )
 from investtrack.core.tax import TaxClass, TaxGroup, TaxMonth, tax_group
+from investtrack.core.treasury import (
+    Prices,
+    Treasury,
+    coupons,
+    sale_valuations,
+    valuations,
+)
 
 CODES_YEAR = 2026
 
@@ -128,6 +135,7 @@ FIXED_INCOME_CODES: dict[Product, tuple[str, str]] = {
     Product.CDB: ("04", "02"),  # CDB
     Product.LCI: ("04", "03"),  # LCI
     Product.LCA: ("04", "03"),  # LCA
+    Product.TESOURO: ("04", "02"),  # títulos públicos (Tesouro Direto), like a CDB
 }
 
 
@@ -230,6 +238,7 @@ class Redemption:
     principal: Decimal  # the money invested in what was redeemed
     iof: Decimal
     ir: Decimal
+    custody: Decimal = ZERO  # Tesouro: B3's custody on what was redeemed
 
     @property
     def gain(self) -> Decimal:
@@ -237,7 +246,7 @@ class Redemption:
 
     @property
     def net_gain(self) -> Decimal:
-        return self.gain - self.iof - self.ir
+        return self.gain - self.custody - self.iof - self.ir
 
 
 def _redemption(key: int, inv: FixedIncome, v: Valuation) -> Redemption:
@@ -272,6 +281,84 @@ def redemptions(
                 # itself (which may not be a business day).
                 share = left.principal / inv.amount
                 result.append(_redemption(key, inv, taxes(inv, inv.end, left.gross, share)))
+    return sorted(result, key=lambda r: (r.day, r.key))
+
+
+# --- Tesouro Direto: keys are -id, so they never meet a fixed income's id. ---
+
+
+def treasury_items(
+    investments: Mapping[int, Treasury], year: int, end: date, prices: Prices
+) -> list[FixedIncomeItem]:
+    """Bens e Direitos lines for Tesouro, at cost (units held x price paid).
+
+    The Receita asks titles at their acquisition cost, as the broker's
+    report shows them; the market value is not reported.
+    """
+    before_day = date(year - 1, 12, 31)
+    items = []
+    for key, inv in investments.items():
+        before = inv.held_on(before_day) * inv.unit_price
+        now = inv.held_on(min(end, inv.title.maturity - timedelta(days=1))) * inv.unit_price
+        if end >= inv.title.maturity:
+            now = ZERO
+        if before == ZERO and now == ZERO:
+            continue
+        group, code = FIXED_INCOME_CODES[Product.TESOURO]
+        items.append(
+            FixedIncomeItem(
+                key=-key,
+                name=inv.title.label,
+                product=Product.TESOURO,
+                group=group,
+                code=code,
+                value_before=before,
+                value=now,
+                estimated=False,
+            )
+        )
+    return sorted(items, key=lambda i: (i.group, i.code, i.name, i.key))
+
+
+def treasury_redemptions(
+    investments: Mapping[int, Treasury], year: int, end: date, prices: Prices
+) -> list[Redemption]:
+    """Sales, coupons and maturities of Tesouro in `year`, up to `end`."""
+
+    def counts(day: date) -> bool:
+        return day.year == year and day <= end
+
+    result: list[Redemption] = []
+    for key, sold in sale_valuations(investments, prices).items():
+        inv = investments[key]
+        for sale, v in zip(inv.sales, sold, strict=True):
+            if counts(sale.day):
+                result.append(
+                    Redemption(
+                        -key,
+                        Product.TESOURO,
+                        sale.day,
+                        v.gross,
+                        v.principal,
+                        v.iof,
+                        v.ir,
+                        v.custody,
+                    )
+                )
+    for c in coupons(investments, prices, end):
+        if counts(c.day):
+            result.append(Redemption(-c.key, Product.TESOURO, c.day, c.gross, ZERO, ZERO, c.ir))
+    for maturity in {i.title.maturity for i in investments.values() if counts(i.title.maturity)}:
+        values = valuations(investments, prices, maturity)
+        for key, inv in investments.items():
+            v = values[key]
+            if inv.title.maturity != maturity or v is None or v.quantity <= 0:
+                continue
+            result.append(
+                Redemption(
+                    -key, Product.TESOURO, maturity, v.gross, v.principal, v.iof, v.ir, v.custody
+                )
+            )
     return sorted(result, key=lambda r: (r.day, r.key))
 
 

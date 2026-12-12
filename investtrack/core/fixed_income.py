@@ -44,6 +44,9 @@ class Product(StrEnum):
     CDB = "CDB"
     LCI = "LCI"
     LCA = "LCA"
+    # Only to tell Tesouro apart in the IRPF report (core/treasury.py values
+    # it); a FixedIncome is never one.
+    TESOURO = "TESOURO"
 
 
 class Indexer(StrEnum):
@@ -122,6 +125,8 @@ class FixedIncome:
             raise ValueError("name must not be empty")
         object.__setattr__(self, "name", self.name.strip())
         object.__setattr__(self, "product", Product(self.product))
+        if self.product is Product.TESOURO:
+            raise ValueError("Tesouro Direto is not a CDB: use the Tesouro screen")
         object.__setattr__(self, "indexer", Indexer(self.indexer))
         for field in ("rate", "amount"):
             if not isinstance(getattr(self, field), Decimal):
