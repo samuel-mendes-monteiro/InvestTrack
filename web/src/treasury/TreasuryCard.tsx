@@ -1,9 +1,12 @@
+import { useState } from 'react'
 import { Link } from 'react-router'
 import { useDeleteTreasury, useTreasury, type TreasuryPurchase } from '../api/queries'
+import { Modal } from '../components/Modal'
 import { useConfirm } from '../components/useConfirm'
 import { brDate, pct, quantity, sumDecimals, toneOf } from '../format'
 import { usePrivateFormat } from '../privacy'
 import { rateText } from './rate'
+import { TreasuryForm } from './TreasuryForm'
 
 /**
  * Tesouro Direto on the Carteira, under the fixed income: each purchase with
@@ -15,6 +18,8 @@ export function TreasuryCard() {
   const purchases = useTreasury()
   const remove = useDeleteTreasury()
   const confirm = useConfirm()
+  // The id, not the object: the dialog must show the refetched purchase.
+  const [editingId, setEditingId] = useState<number | null>(null)
 
   if (purchases.isPending) return null // the rest of the Carteira shows meanwhile
   if (purchases.isError) return <p className="alert error">{purchases.error.message}</p>
@@ -22,6 +27,7 @@ export function TreasuryCard() {
   const all = purchases.data
   if (!all.length) return null
   const active = all.filter((t) => t.status === 'ACTIVE')
+  const editing = all.find((t) => t.id === editingId)
   // Unknown if any value is unknown: a partial sum shown as the total would be wrong.
   const total = (key: 'principal' | 'gross' | 'net') => {
     const values = active.map((t) => t[key])
@@ -96,6 +102,9 @@ export function TreasuryCard() {
                 <td className={`num ${toneOf(t.gross_return) ?? ''}`}>{pct(t.gross_return)}</td>
                 <td>
                   <div className="row-actions">
+                    <button onClick={() => setEditingId(t.id)} aria-label={`Editar ${t.label}`}>
+                      Editar
+                    </button>
                     <button
                       className="danger"
                       onClick={() => ask(t)}
@@ -115,6 +124,11 @@ export function TreasuryCard() {
         Pelo preço de recompra do último dia publicado pelo Tesouro. Custódia da B3 de 0,20% a.a. (o Tesouro Selic é
         isento até R$ 10 mil); IR e IOF como num CDB.
       </p>
+      {editing && (
+        <Modal title={`Editar ${editing.label}`} onClose={() => setEditingId(null)}>
+          <TreasuryForm key={editing.id} purchase={editing} onClose={() => setEditingId(null)} />
+        </Modal>
+      )}
     </section>
   )
 }

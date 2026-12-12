@@ -4,6 +4,8 @@ import { expect, test, vi } from 'vitest'
 import { fakeApi } from '../test/fakeApi'
 import { renderWithApp } from '../test/render'
 import { NewOperationDialog } from '../operations/NewOperationDialog'
+import { treasury } from '../test/samples'
+import { TreasuryForm } from './TreasuryForm'
 
 const TITLES = [
   { kind: 'IPCA', maturity: '2035-05-15', label: 'Tesouro IPCA+ 2035', pu_buy: '2624.47', rate_buy: '7.46' },
@@ -71,4 +73,29 @@ test('an invalid purchase shows the API message', async () => {
   await user.type(within(dialog).getByLabelText(/^Quantidade/), '0,005')
   await user.click(within(dialog).getByRole('button', { name: 'Registrar' }))
   expect(await within(dialog).findByRole('alert')).toHaveTextContent('A quantidade vai em centésimos de título')
+})
+
+
+test('editing starts from the purchase, keeps its price and saves with PUT', async () => {
+  const api = fakeApi({
+    'GET /treasury/titles': { body: [] }, // no longer on sale that day: the purchase's title still shows
+    'PUT /treasury/1': { body: treasury() },
+  })
+  const onClose = vi.fn()
+  renderWithApp(<TreasuryForm purchase={treasury()} onClose={onClose} />)
+  const user = userEvent.setup()
+
+  expect(screen.getByLabelText('Data da compra')).toHaveValue('2025-06-02')
+  expect(screen.getByLabelText(/^Título/)).toHaveDisplayValue('Tesouro IPCA+ 2035')
+  expect(screen.getByLabelText('Preço unitário (R$)')).toHaveValue('2300')
+  const units = screen.getByLabelText(/^Quantidade/)
+  expect(units).toHaveValue('1,5')
+  await user.clear(units)
+  await user.type(units, '2')
+  await user.click(screen.getByRole('button', { name: 'Salvar' }))
+
+  await vi.waitFor(() => expect(onClose).toHaveBeenCalled())
+  expect(await api.sent('PUT /treasury/1')).toEqual([
+    { kind: 'IPCA', maturity: '2035-05-15', start: '2025-06-02', quantity: '2', unit_price: '2300' },
+  ])
 })

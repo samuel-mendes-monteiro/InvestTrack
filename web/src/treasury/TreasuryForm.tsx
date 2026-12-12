@@ -1,5 +1,12 @@
 import { useState, type FormEvent } from 'react'
-import { useCreateTreasury, useTreasuryTitles, type Schemas, type TreasuryInput } from '../api/queries'
+import {
+  useCreateTreasury,
+  useTreasuryTitles,
+  useUpdateTreasury,
+  type Schemas,
+  type TreasuryInput,
+  type TreasuryPurchase,
+} from '../api/queries'
 import { decimalField, quantity, todayIso } from '../format'
 import { WalletLine } from '../wallets/WalletLine'
 import { rateText } from './rate'
@@ -17,18 +24,28 @@ const asTyped = (value: string) => quantity(value).replace(/\./g, '')
  * A Tesouro Direto purchase, inside NewOperationDialog. The titles come from
  * the Tesouro's own prices for the purchase day, and picking one fills in
  * that day's price (editable: the user may have paid a little more or less).
+ * With `purchase`, it edits that purchase: it starts from what was paid, and
+ * its wallet and sales stay.
  */
-export function TreasuryForm({ onClose }: { onClose: () => void }) {
+export function TreasuryForm({ onClose, purchase }: { onClose: () => void; purchase?: TreasuryPurchase }) {
   const today = todayIso()
-  const [start, setStart] = useState(today)
-  const [chosen, setChosen] = useState<string | null>(null)
-  const [count, setCount] = useState('')
-  const [price, setPrice] = useState<string | null>(null) // null: the title's price, untouched
+  const [start, setStart] = useState(purchase?.start ?? today)
+  const [chosen, setChosen] = useState<string | null>(purchase ? keyOf(purchase) : null)
+  const [count, setCount] = useState(purchase ? asTyped(purchase.quantity) : '')
+  // null: the title's price, untouched. Editing keeps the price paid.
+  const [price, setPrice] = useState<string | null>(purchase ? asTyped(purchase.unit_price) : null)
   const [invalid, setInvalid] = useState<string | null>(null)
   const titles = useTreasuryTitles(start)
   const create = useCreateTreasury()
+  const update = useUpdateTreasury()
+  const saving = purchase ? update : create
 
-  const list = titles.data ?? []
+  // The purchase's own title stays a choice even on a day it wasn't on sale.
+  const own: Title | null = purchase
+    ? { kind: purchase.kind, maturity: purchase.maturity, label: purchase.label, pu_buy: purchase.unit_price, rate_buy: purchase.rate }
+    : null
+  const fetched = titles.data ?? []
+  const list = own && !fetched.some((t) => keyOf(t) === keyOf(own)) ? [own, ...fetched] : fetched
   const title = list.find((t) => keyOf(t) === chosen) ?? list[0]
   const shownPrice = price ?? (title ? asTyped(title.pu_buy) : '')
 
@@ -54,14 +71,15 @@ export function TreasuryForm({ onClose }: { onClose: () => void }) {
       return
     }
     setInvalid(null)
-    create.mutate(body, { onSuccess: onClose })
+    if (purchase) update.mutate({ id: purchase.id, body }, { onSuccess: onClose })
+    else create.mutate(body, { onSuccess: onClose })
   }
 
-  const error = invalid ?? create.error?.message ?? null
+  const error = invalid ?? saving.error?.message ?? null
 
   return (
     <form onSubmit={submit} className="stack">
-      <WalletLine />
+      {!purchase && <WalletLine />}
       <div className="grid2">
         <label>
           Data da compra
@@ -88,7 +106,7 @@ export function TreasuryForm({ onClose }: { onClose: () => void }) {
           <input inputMode="decimal" value={shownPrice} onChange={(e) => setPrice(e.target.value)} />
         </label>
       </div>
-      {titles.isSuccess && !list.length && (
+      {titles.isSuccess && !fetched.length && !purchase && (
         <p className="alert warning">Aguardando os preços do Tesouro. A lista aparece sozinha em instantes.</p>
       )}
       {titles.isError && <p className="alert error">{titles.error.message}</p>}
@@ -101,8 +119,8 @@ export function TreasuryForm({ onClose }: { onClose: () => void }) {
         <button type="button" onClick={onClose}>
           Cancelar
         </button>
-        <button type="submit" className="primary" disabled={create.isPending}>
-          Registrar
+        <button type="submit" className="primary" disabled={saving.isPending}>
+          {purchase ? 'Salvar' : 'Registrar'}
         </button>
       </div>
     </form>

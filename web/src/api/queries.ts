@@ -285,6 +285,15 @@ export function useTreasuryHistory(title: { kind: Schemas['TitleKind']; maturity
   })
 }
 
+export function useUpdateTreasury() {
+  const invalidate = useInvalidateAll()
+  return useMutation({
+    mutationFn: ({ id, body }: { id: number; body: TreasuryInput }) =>
+      call(api.PUT('/api/treasury/{investment_id}', { ...investment(id), body })),
+    onSuccess: invalidate,
+  })
+}
+
 export function useDeleteTreasury() {
   const invalidate = useInvalidateAll()
   return useMutation({

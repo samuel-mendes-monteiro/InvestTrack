@@ -496,6 +496,7 @@ test('a Tesouro purchase can be deleted and moved from the history', async () =>
     'GET /stock-events': { body: [] },
     'PUT /treasury/5/wallet': { body: TESOURO },
     'DELETE /treasury/5': { status: 204 },
+    'GET /treasury/titles': { body: [] },
   })
   renderWithApp(<OperationsPage />)
   const user = userEvent.setup()
@@ -505,6 +506,10 @@ test('a Tesouro purchase can be deleted and moved from the history', async () =>
   await user.click(boxes[0])
   await user.selectOptions(screen.getByLabelText('Mover para…'), 'Aposentadoria')
   expect(await api.sent('PUT /treasury/5/wallet')).toEqual([{ wallet_id: 3 }])
+
+  await user.click(screen.getByRole('button', { name: 'Editar Tesouro IPCA+ 2035' }))
+  expect(screen.getByRole('dialog', { name: 'Editar Tesouro IPCA+ 2035' })).toBeInTheDocument()
+  await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancelar' }))
 
   await user.click(screen.getByRole('button', { name: 'Apagar Tesouro IPCA+ 2035' }))
   await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Apagar' }))

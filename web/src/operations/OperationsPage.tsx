@@ -19,6 +19,7 @@ import { Metric } from '../components/Metric'
 import { Modal } from '../components/Modal'
 import { FixedIncomeForm } from '../fixed-income/FixedIncomeForm'
 import { InvestmentDialog } from '../fixed-income/InvestmentDialog'
+import { TreasuryForm } from '../treasury/TreasuryForm'
 import { useDeleteInvestment } from '../fixed-income/useDeleteInvestment'
 import { brDate, multiplyDecimals, sumDecimals } from '../format'
 import { usePrivateFormat } from '../privacy'
@@ -159,6 +160,7 @@ export function OperationsPage() {
   const moveTd = useMoveTreasury()
   const removeTd = useDeleteTreasury()
   const [checkedTd, setCheckedTd] = useState<number[]>([])
+  const [editingTd, setEditingTd] = useState<number | null>(null)
   const remove = useDeleteOperation()
   const move = useMoveOperations()
   const moveFi = useMoveFixedIncome()
@@ -252,6 +254,7 @@ export function OperationsPage() {
     )
   }
   const fiRedeeming = investments.find((f) => f.id === redeemingFi)
+  const tdEditing = purchases.find((t) => t.id === editingTd)
 
   async function confirmDeleteTd(t: TreasuryPurchase) {
     const message = `${t.label} comprado em ${brDate(t.start)}, com as vendas dele. Isso não pode ser desfeito.`
@@ -452,6 +455,11 @@ export function OperationsPage() {
                         </>
                       )}
                       {r.td && !r.td.sale && (
+                        <button onClick={() => setEditingTd(r.td!.purchase.id)} aria-label={`Editar ${r.asset}`}>
+                          Editar
+                        </button>
+                      )}
+                      {r.td && !r.td.sale && (
                         <button
                           className="danger"
                           onClick={() => confirmDeleteTd(r.td!.purchase)}
@@ -499,6 +507,11 @@ export function OperationsPage() {
       {fiEditing && (
         <Modal title={`Editar ${fiEditing.name}`} onClose={() => setEditingFi(null)}>
           <FixedIncomeForm key={fiEditing.id} investment={fiEditing} onClose={() => setEditingFi(null)} />
+        </Modal>
+      )}
+      {tdEditing && (
+        <Modal title={`Editar ${tdEditing.label}`} onClose={() => setEditingTd(null)}>
+          <TreasuryForm key={tdEditing.id} purchase={tdEditing} onClose={() => setEditingTd(null)} />
         </Modal>
       )}
       {fiRedeeming && <InvestmentDialog investment={fiRedeeming} onClose={() => setRedeemingFi(null)} />}
