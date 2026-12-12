@@ -333,15 +333,12 @@ table.compact-table :is(th, td) {
 }
 
 /* "Nova operação" → Resgate: what the chosen investment has, gross and net
-   side by side (label over value, like the card totals), the date under them. */
+   side by side (label over value, like the card totals), the date under them.
+   No box: flush with the form's labels. */
 .available {
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 10px 14px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--raised);
 }
 
 .available dl {
