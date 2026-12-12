@@ -307,3 +307,12 @@
 .chart-legend .swatch {
   margin-right: 6px;
 }
+
+.promo-video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #000;
+}

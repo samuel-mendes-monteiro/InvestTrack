@@ -108,6 +108,14 @@ export function LandingPage() {
           <HeroPreview />
         </section>
 
+        <section id="video" className="landing-section" aria-labelledby="video-title">
+          <h2 id="video-title">Veja em 30 segundos</h2>
+          {/* preload="none": nothing is downloaded until play, only the poster. */}
+          <video className="promo-video" controls preload="none" poster="/promo/poster.jpg" playsInline>
+            <source src="/promo/promo.mp4" type="video/mp4" />
+          </video>
+        </section>
+
         <section id="recursos" className="landing-section" aria-labelledby="recursos-title">
           <h2 id="recursos-title">Tudo o que a planilha não faz direito</h2>
           <div className="feature-groups">
