@@ -6,9 +6,11 @@ from unittest.mock import Mock
 
 import pytest
 
+from investtrack.core.treasury import Title, TitleKind
 from investtrack.sources.history import HistoryUnavailableError, NotPublishedError
+from investtrack.sources.tesouro import TreasuryPriceRow
 from investtrack.storage.db import init_db
-from investtrack.storage.market_data import CDI, IBOV, MarketData
+from investtrack.storage.market_data import CDI, IBOV, TESOURO, MarketData, StaticMarketData
 from tests.conftest import fresh_engine
 
 TODAY = date(2026, 11, 14)  # a Saturday
@@ -40,7 +42,24 @@ def fake_cotahist(missing_months=(), holidays=()):
     return client
 
 
-def market(engine, cotahist, today=TODAY):
+SELIC = Title(TitleKind.SELIC, date(2029, 3, 1))
+IPCA35 = Title(TitleKind.IPCA, date(2035, 5, 15))
+
+
+def treasury_row(title, day, pu_sell, pu_buy=None, rate_buy=None):
+    return TreasuryPriceRow(title, day, rate_buy, None, pu_buy, pu_sell)
+
+
+TREASURY_ROWS = [
+    treasury_row(SELIC, date(2026, 11, 12), Decimal("17000"), Decimal("17010"), Decimal("0.05")),
+    treasury_row(SELIC, date(2026, 11, 13), Decimal("17005"), Decimal("17015"), Decimal("0.06")),
+    treasury_row(IPCA35, date(2026, 11, 12), Decimal("2500"), Decimal("2520"), Decimal("7.4")),
+    # no longer on sale: only bought back
+    treasury_row(IPCA35, date(2026, 11, 13), Decimal("2501")),
+]
+
+
+def market(engine, cotahist, today=TODAY, treasury=None):
     # Noon UTC: the same calendar day in Brazil and on a UTC machine (CI).
     noon = datetime(today.year, today.month, today.day, 15, tzinfo=UTC)
     return MarketData(
@@ -49,6 +68,7 @@ def market(engine, cotahist, today=TODAY):
         fetch_ibovespa=Mock(return_value=[(date(2026, 9, 30), Decimal("170000"))]),
         fetch_cdi_rates=Mock(return_value=[(date(2026, 10, 1), Decimal("0.05"))]),
         fetch_ipca_rates=Mock(return_value=[(date(2026, 10, 1), Decimal("0.14"))]),
+        fetch_treasury=treasury or Mock(return_value=list(TREASURY_ROWS)),
         clock=lambda: noon,
     )
 
@@ -256,3 +276,79 @@ def test_tickers_are_empty_when_b3_is_down(engine):
     cotahist = fake_cotahist()
     cotahist.fetch_day.side_effect = HistoryUnavailableError("down")
     assert market(engine, cotahist).tickers() == []
+
+
+# --- Tesouro Direto -----------------------------------------------------------
+
+
+def test_treasury_prices_are_loaded_once_a_day(engine):
+    m = market(engine, fake_cotahist())
+    assert TESOURO in m.missing(date(2026, 11, 12), prices=False, treasury=True)
+    m.sync(date(2026, 11, 12), prices=False, treasury=True)
+    m.sync(date(2026, 11, 12), prices=False, treasury=True)
+    m._fetch_treasury.assert_called_once_with()
+    assert TESOURO not in m.missing(date(2026, 11, 12), prices=False, treasury=True)
+    assert m.treasury_prices({SELIC}, date(2026, 1, 1)) == {
+        SELIC: {date(2026, 11, 12): Decimal("17000"), date(2026, 11, 13): Decimal("17005")}
+    }
+    assert m.treasury_prices({SELIC}, date(2026, 11, 13)) == {
+        SELIC: {date(2026, 11, 13): Decimal("17005")}
+    }
+
+
+def test_treasury_reload_inserts_only_new_days(engine):
+    market(engine, fake_cotahist()).sync(date(2026, 11, 12), prices=False, treasury=True)
+    newer = treasury_row(SELIC, date(2026, 11, 16), Decimal("17020"))
+    later = market(
+        engine,
+        fake_cotahist(),
+        today=date(2026, 11, 17),
+        treasury=Mock(return_value=[*TREASURY_ROWS, newer]),
+    )
+    later.sync(date(2026, 11, 12), prices=False, treasury=True)
+    prices = later.treasury_prices({SELIC, IPCA35}, date(2026, 1, 1))
+    assert len(prices[SELIC]) == 3 and len(prices[IPCA35]) == 2
+
+
+def test_treasury_failure_does_not_stop_other_downloads(engine):
+    failing = Mock(side_effect=HistoryUnavailableError("down"))
+    m = market(engine, fake_cotahist(), treasury=failing)
+    m.sync(date(2026, 10, 1), prices=False, treasury=True)
+    assert m.series(CDI, date(2026, 10, 1)) == {date(2026, 10, 1): Decimal("0.05")}
+    assert TESOURO in m.missing(date(2026, 10, 1), prices=False, treasury=True)
+
+
+def test_treasury_titles_on_a_day(engine):
+    m = market(engine, fake_cotahist())
+    m.sync(date(2026, 11, 12), prices=False, treasury=True)
+    # On the 13th only the Selic is on sale; a Sunday uses the Friday before.
+    assert m.treasury_titles(date(2026, 11, 15)) == [SELIC]
+    assert m.treasury_titles(date(2026, 11, 12)) == [
+        IPCA35,
+        SELIC,
+    ]  # sorted: by kind, then maturity
+    assert m.treasury_titles(date(2026, 1, 1)) == []
+
+
+def test_treasury_quote_uses_last_day_before(engine):
+    m = market(engine, fake_cotahist())
+    m.sync(date(2026, 11, 12), prices=False, treasury=True)
+    quote = m.treasury_quote(SELIC, date(2026, 11, 15))
+    assert quote.day == date(2026, 11, 13) and quote.pu_buy == Decimal("17015")
+    assert quote.rate_buy == Decimal("0.06")
+    assert m.treasury_quote(SELIC, date(2026, 1, 1)) is None
+
+
+def test_static_market_data_serves_treasury():
+    row = treasury_row(SELIC, date(2026, 11, 12), Decimal("17000"), Decimal("17010"))
+    m = StaticMarketData(treasury={SELIC: {row.day: row}})
+    assert m.treasury_prices({SELIC}, date(2026, 1, 1)) == {SELIC: {row.day: Decimal("17000")}}
+    assert m.treasury_quote(SELIC, date(2026, 11, 13)) == row
+    assert m.treasury_titles(date(2026, 11, 13)) == [SELIC]
+
+
+def test_treasury_prices_are_downloaded_only_when_asked(engine):
+    m = market(engine, fake_cotahist())
+    assert TESOURO not in m.missing(date(2026, 10, 1), prices=False)
+    m.sync(date(2026, 10, 1), prices=False)
+    m._fetch_treasury.assert_not_called()

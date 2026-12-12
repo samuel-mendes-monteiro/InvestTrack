@@ -71,7 +71,7 @@ def test_v04_database_keeps_its_data_and_gets_owners(v04):
     engine = v04
     init_db(engine)
     with engine.connect() as c:
-        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0008"
+        assert c.execute(text("SELECT version_num FROM alembic_version")).scalar() == "0009"
         quantity, owner = c.execute(text("SELECT quantity, user_id FROM operations")).one()
         assert (Decimal(quantity), owner) == (Decimal("100"), None)
         ticker, unit_cost = c.execute(text("SELECT ticker, unit_cost FROM bonus_costs")).one()
@@ -197,3 +197,20 @@ def test_wallets_come_and_go_with_0008(engine):
             assert "wallet_id" not in columns(engine, table)
             assert c.execute(text(f"SELECT count(*) FROM {table}")).scalar() == 1
         assert c.execute(text("SELECT count(*) FROM partial_redemptions")).scalar() == 1
+
+
+def test_treasury_tables_come_and_go_with_0009(engine):
+    alembic(engine, "upgrade", "0009")
+    assert {"kind", "maturity", "date", "pu_buy", "pu_sell", "rate_buy", "rate_sell"} <= columns(
+        engine, "treasury_prices"
+    )
+    assert {
+        "id", "user_id", "wallet_id", "kind", "maturity", "start",
+        "quantity", "unit_price", "rate", "broker_cnpj",
+    } <= columns(engine, "treasury")  # fmt: skip
+    assert {"id", "treasury_id", "date", "quantity", "unit_price"} <= columns(
+        engine, "treasury_sales"
+    )
+    alembic(engine, "downgrade", "0008")
+    tables = set(inspect(engine).get_table_names())
+    assert not {"treasury", "treasury_sales", "treasury_prices"} & tables

@@ -16,6 +16,7 @@ from investtrack.core.fixed_income import Indexer, Product
 from investtrack.core.income import IncomeType
 from investtrack.core.portfolio import AssetType, OpType, StockEventType
 from investtrack.core.tax import TaxClass
+from investtrack.core.treasury import TitleKind
 from investtrack.storage.db import Base, SafeDecimal
 
 
@@ -286,6 +287,66 @@ class HistoryLoad(Base):
 
     period: Mapped[str] = mapped_column(String(30), primary_key=True)
     loaded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class TreasuryPrice(Base):
+    """A Tesouro title's prices and rates on one day, from Tesouro Transparente.
+
+    Shared by every user, like the daily share prices. A price or rate the
+    Tesouro left at 0 (not on sale that day) is NULL.
+    """
+
+    __tablename__ = "treasury_prices"
+
+    kind: Mapped[TitleKind] = mapped_column(
+        Enum(TitleKind, native_enum=False, length=15), primary_key=True
+    )
+    maturity: Mapped[date] = mapped_column(Date, primary_key=True)
+    date: Mapped[date] = mapped_column(Date, primary_key=True, index=True)
+    rate_buy: Mapped[Decimal | None] = mapped_column(SafeDecimal)
+    rate_sell: Mapped[Decimal | None] = mapped_column(SafeDecimal)
+    pu_buy: Mapped[Decimal | None] = mapped_column(SafeDecimal)
+    pu_sell: Mapped[Decimal | None] = mapped_column(SafeDecimal)
+
+
+class TreasuryRecord(Base):
+    """One purchase of a Tesouro title. Its value comes from the daily prices."""
+
+    __tablename__ = "treasury"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int | None] = owner_column()
+    wallet_id: Mapped[int | None] = wallet_column()
+    kind: Mapped[TitleKind] = mapped_column(Enum(TitleKind, native_enum=False, length=15))
+    maturity: Mapped[date] = mapped_column(Date)
+    start: Mapped[date] = mapped_column(Date)
+    quantity: Mapped[Decimal] = mapped_column(SafeDecimal)
+    unit_price: Mapped[Decimal] = mapped_column(SafeDecimal)
+    rate: Mapped[Decimal | None] = mapped_column(SafeDecimal)  # the file's rate that day
+    broker_cnpj: Mapped[str | None] = mapped_column(String(14))  # typed in the IRPF report only
+
+    sales: Mapped[list["TreasurySaleRecord"]] = relationship(
+        back_populates="investment",
+        cascade="all, delete-orphan",
+        lazy="selectin",
+        order_by="TreasurySaleRecord.date, TreasurySaleRecord.id",
+    )
+
+
+class TreasurySaleRecord(Base):
+    """Units of a purchase sold back to the Tesouro. Owned through the purchase."""
+
+    __tablename__ = "treasury_sales"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    treasury_id: Mapped[int] = mapped_column(
+        ForeignKey("treasury.id", ondelete="CASCADE"), index=True
+    )
+    date: Mapped[date] = mapped_column(Date)
+    quantity: Mapped[Decimal] = mapped_column(SafeDecimal)
+    unit_price: Mapped[Decimal] = mapped_column(SafeDecimal)
+
+    investment: Mapped[TreasuryRecord] = relationship(back_populates="sales")
 
 
 class FixedIncomeRecord(Base):

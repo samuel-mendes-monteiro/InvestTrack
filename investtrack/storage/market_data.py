@@ -1,4 +1,4 @@
-"""Historical market data kept in the database: prices, Ibovespa, CDI and IPCA.
+"""Historical market data kept in the database: prices, Ibovespa, CDI, IPCA and Tesouro.
 
 The first download for a year of trades is about 100 MB (one COTAHIST file
 per month), so it must not run inside an HTTP request: the API starts it
@@ -11,7 +11,10 @@ first trade until yesterday) with the periods recorded in history_loads:
 - the current month: one daily file per weekday (today's is only published
   in the evening, so the history goes until yesterday);
 - a weekday without a file is a holiday, recorded so it isn't asked again;
-- Ibovespa, CDI and IPCA are refreshed once a day.
+- Ibovespa, CDI and IPCA are refreshed once a day;
+- the Tesouro Direto prices too, but only when asked for (`treasury=True`,
+  for users with Tesouro): the file is ~15 MB with the whole history, so
+  only days newer than the ones stored are inserted.
 """
 
 import logging
@@ -25,6 +28,7 @@ from typing import Protocol
 from sqlalchemy import Engine, delete, func, insert, select
 from sqlalchemy.orm import Session
 
+from investtrack.core.treasury import Title
 from investtrack.sources.history import (
     CotahistClient,
     HistoryUnavailableError,
@@ -33,11 +37,13 @@ from investtrack.sources.history import (
     fetch_ibovespa_year,
     fetch_ipca,
 )
-from investtrack.storage.models import BenchmarkValue, DailyPrice, HistoryLoad
+from investtrack.sources.tesouro import TreasuryPriceRow, fetch_treasury_prices
+from investtrack.storage.models import BenchmarkValue, DailyPrice, HistoryLoad, TreasuryPrice
 
 log = logging.getLogger(__name__)
 
-IBOV, CDI, IPCA = "IBOV", "CDI", "IPCA"
+IBOV, CDI, IPCA, TESOURO = "IBOV", "CDI", "IPCA", "TESOURO"
+TREASURY_CHUNK = 5000  # rows per INSERT: the first load is ~165 000
 # The whole IPCA series since the Real stabilised is ~350 numbers: always
 # downloading all of it is simpler than tracking which months are missing.
 IPCA_SINCE = date(2000, 1, 1)
@@ -47,13 +53,18 @@ class MarketDataSource(Protocol):
     syncing: bool
     progress: float | None
 
-    def is_synced(self, start: date, *, prices: bool = True) -> bool: ...
-    def sync(self, start: date, *, prices: bool = True) -> None: ...
+    def is_synced(self, start: date, *, prices: bool = True, treasury: bool = False) -> bool: ...
+    def sync(self, start: date, *, prices: bool = True, treasury: bool = False) -> None: ...
     def last_day(self) -> date: ...
     def load_closes_before(self, ticker: str, day: date) -> None: ...
     def tickers(self) -> list[str]: ...
     def closes(self, tickers: set[str], start: date) -> dict[str, dict[date, Decimal]]: ...
     def series(self, name: str, start: date) -> dict[date, Decimal]: ...
+    def treasury_prices(
+        self, titles: set[Title], start: date
+    ) -> dict[Title, dict[date, Decimal]]: ...
+    def treasury_quote(self, title: Title, day: date) -> TreasuryPriceRow | None: ...
+    def treasury_titles(self, day: date) -> list[Title]: ...
 
 
 def _months(start: date, end: date):
@@ -88,6 +99,7 @@ class MarketData:
         fetch_ibovespa: Callable[[int], list[tuple[date, Decimal]]] = fetch_ibovespa_year,
         fetch_cdi_rates: Callable[[date, date], list[tuple[date, Decimal]]] = fetch_cdi,
         fetch_ipca_rates: Callable[[date, date], list[tuple[date, Decimal]]] = fetch_ipca,
+        fetch_treasury: Callable[[], list[TreasuryPriceRow]] = fetch_treasury_prices,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ):
         self._engine = engine
@@ -95,6 +107,7 @@ class MarketData:
         self._fetch_ibovespa = fetch_ibovespa
         self._fetch_cdi = fetch_cdi_rates
         self._fetch_ipca = fetch_ipca_rates
+        self._fetch_treasury = fetch_treasury
         # One clock for "today" and for load timestamps, so tests control both.
         self._clock = clock
         self._lock = threading.Lock()
@@ -168,7 +181,7 @@ class MarketData:
             missing.append(IPCA)
         return missing
 
-    def missing(self, start: date, *, prices: bool = True) -> list[str]:
+    def missing(self, start: date, *, prices: bool = True, treasury: bool = False) -> list[str]:
         """What to download, smallest first.
 
         The benchmarks are a few requests and fixed income needs only them;
@@ -182,10 +195,12 @@ class MarketData:
                 select(func.min(BenchmarkValue.date)).where(BenchmarkValue.series == CDI)
             )
         benchmarks = self._missing_benchmarks(loaded, start, cdi_from)
+        if treasury and (TESOURO not in loaded or _day(loaded[TESOURO]) != self._today()):
+            benchmarks.append(TESOURO)
         return benchmarks + (self._missing_price_periods(loaded, start) if prices else [])
 
-    def is_synced(self, start: date, *, prices: bool = True) -> bool:
-        return not self.missing(start, prices=prices)
+    def is_synced(self, start: date, *, prices: bool = True, treasury: bool = False) -> bool:
+        return not self.missing(start, prices=prices, treasury=treasury)
 
     # --- downloading ---------------------------------------------------------
 
@@ -244,12 +259,12 @@ class MarketData:
             if found(d):
                 return
 
-    def sync(self, start: date, *, prices: bool = True) -> None:
+    def sync(self, start: date, *, prices: bool = True, treasury: bool = False) -> None:
         """Download what is missing. Does nothing if a sync is already running."""
         if not self._lock.acquire(blocking=False):
             return
         try:
-            todo = self.missing(start, prices=prices)
+            todo = self.missing(start, prices=prices, treasury=treasury)
             self._done, self._total = 0, len(todo)
             for period in todo:
                 try:
@@ -290,6 +305,8 @@ class MarketData:
             self._save_series(CDI, self._fetch_cdi(start, self._today()), period)
         elif kind == IPCA:
             self._save_series(IPCA, self._fetch_ipca(IPCA_SINCE, self._today()), period)
+        elif kind == TESOURO:
+            self._save_treasury(self._fetch_treasury())
 
     def _save_prices(self, rows, first: date, last: date, period: str) -> None:
         with self._write_lock, Session(self._engine) as session:
@@ -319,6 +336,29 @@ class MarketData:
             session.merge(HistoryLoad(period=period, loaded_at=self._clock()))
             session.commit()
 
+    def _save_treasury(self, rows: list[TreasuryPriceRow]) -> None:
+        """Insert the days newer than the newest stored: the file always has them all."""
+        with Session(self._engine) as session:
+            newest = session.scalar(select(func.max(TreasuryPrice.date)))
+            new = [
+                {
+                    "kind": r.title.kind,
+                    "maturity": r.title.maturity,
+                    "date": r.day,
+                    "rate_buy": r.rate_buy,
+                    "rate_sell": r.rate_sell,
+                    "pu_buy": r.pu_buy,
+                    "pu_sell": r.pu_sell,
+                }
+                for r in rows
+                if newest is None or r.day > newest
+            ]
+            for i in range(0, len(new), TREASURY_CHUNK):
+                session.execute(insert(TreasuryPrice), new[i : i + TREASURY_CHUNK])
+            session.merge(HistoryLoad(period=TESOURO, loaded_at=self._clock()))
+            session.commit()
+        log.info("Loaded %s (%d new prices)", TESOURO, len(new))
+
     # --- reading -------------------------------------------------------------
 
     def closes(self, tickers: set[str], start: date) -> dict[str, dict[date, Decimal]]:
@@ -342,6 +382,66 @@ class MarketData:
             )
             return dict(rows.all())
 
+    def treasury_prices(self, titles: set[Title], start: date) -> dict[Title, dict[date, Decimal]]:
+        result: dict[Title, dict[date, Decimal]] = defaultdict(dict)
+        kinds = {t.kind for t in titles}
+        with Session(self._engine) as session:
+            rows = session.execute(
+                select(
+                    TreasuryPrice.kind, TreasuryPrice.maturity, TreasuryPrice.date,
+                    TreasuryPrice.pu_sell,
+                ).where(
+                    TreasuryPrice.kind.in_(kinds),
+                    TreasuryPrice.date >= start,
+                    TreasuryPrice.pu_sell.is_not(None),
+                )
+            )  # fmt: skip
+            for kind, maturity, day, price in rows:
+                title = Title(kind, maturity)
+                if title in titles:
+                    result[title][day] = price
+        return dict(result)
+
+    def treasury_quote(self, title: Title, day: date) -> TreasuryPriceRow | None:
+        with Session(self._engine) as session:
+            row = session.scalars(
+                select(TreasuryPrice)
+                .where(
+                    TreasuryPrice.kind == title.kind,
+                    TreasuryPrice.maturity == title.maturity,
+                    TreasuryPrice.date <= day,
+                )
+                .order_by(TreasuryPrice.date.desc())
+                .limit(1)
+            ).first()
+            return _row(row) if row else None
+
+    def treasury_titles(self, day: date) -> list[Title]:
+        """Titles on sale on the newest day with prices on or before `day`."""
+        with Session(self._engine) as session:
+            newest = session.scalar(
+                select(func.max(TreasuryPrice.date)).where(TreasuryPrice.date <= day)
+            )
+            if newest is None:
+                return []
+            rows = session.execute(
+                select(TreasuryPrice.kind, TreasuryPrice.maturity).where(
+                    TreasuryPrice.date == newest, TreasuryPrice.pu_buy.is_not(None)
+                )
+            )
+            return sorted(Title(k, m) for k, m in rows)
+
+
+def _row(row: TreasuryPrice) -> TreasuryPriceRow:
+    return TreasuryPriceRow(
+        Title(row.kind, row.maturity),
+        row.date,
+        row.rate_buy,
+        row.rate_sell,
+        row.pu_buy,
+        row.pu_sell,
+    )
+
 
 def _day(value: datetime) -> date:
     """Day of a timestamp in local time (SQLite drops the timezone: it is UTC)."""
@@ -360,15 +460,17 @@ class StaticMarketData:
         closes: dict[str, dict[date, Decimal]] | None = None,
         series: dict[str, dict[date, Decimal]] | None = None,
         last_day: date | None = None,
+        treasury: dict[Title, dict[date, TreasuryPriceRow]] | None = None,
     ):
         self._closes = closes or {}
         self._series = series or {}
+        self._treasury = treasury or {}
         self._last_day = last_day or date.today() - timedelta(days=1)
 
-    def is_synced(self, start: date, *, prices: bool = True) -> bool:
+    def is_synced(self, start: date, *, prices: bool = True, treasury: bool = False) -> bool:
         return True
 
-    def sync(self, start: date, *, prices: bool = True) -> None:
+    def sync(self, start: date, *, prices: bool = True, treasury: bool = False) -> None:
         pass
 
     def last_day(self) -> date:
@@ -389,3 +491,24 @@ class StaticMarketData:
 
     def series(self, name: str, start: date) -> dict[date, Decimal]:
         return {d: v for d, v in self._series.get(name, {}).items() if d >= start}
+
+    def treasury_prices(self, titles: set[Title], start: date) -> dict[Title, dict[date, Decimal]]:
+        result = {
+            t: {d: r.pu_sell for d, r in rows.items() if d >= start and r.pu_sell is not None}
+            for t, rows in self._treasury.items()
+            if t in titles
+        }
+        return {t: by_day for t, by_day in result.items() if by_day}
+
+    def treasury_quote(self, title: Title, day: date) -> TreasuryPriceRow | None:
+        days = [d for d in self._treasury.get(title, {}) if d <= day]
+        return self._treasury[title][max(days)] if days else None
+
+    def treasury_titles(self, day: date) -> list[Title]:
+        days = [d for rows in self._treasury.values() for d in rows if d <= day]
+        if not days:
+            return []
+        newest = max(days)
+        return sorted(
+            t for t, rows in self._treasury.items() if newest in rows and rows[newest].pu_buy
+        )
