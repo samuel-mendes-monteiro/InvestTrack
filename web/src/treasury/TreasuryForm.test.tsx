@@ -55,7 +55,7 @@ test('a total fills the units, in whole hundredths, and says what is really boug
 
   await user.type(within(dialog).getByLabelText(/^Valor total/), '1000')
   expect(within(dialog).getByLabelText(/^Quantidade/)).toHaveValue('0,38')
-  expect(within(dialog).getByText('0,38 título(s) saem por R$ 997,30.')).toBeInTheDocument()
+  expect(within(dialog).getByText('0,38 título(s) = R$ 997,30.')).toBeInTheDocument()
   await user.click(within(dialog).getByRole('button', { name: 'Registrar' }))
 
   await vi.waitFor(() => expect(onClose).toHaveBeenCalled())

@@ -42,13 +42,14 @@ test('a sale pre-fills the buy-back price of the day and posts to the purchase',
     'Tesouro Selic 2029 · comprado em 05/01/2026 · 3 título(s)',
   ])
   fireEvent.change(within(dialog).getByLabelText('Data da venda'), { target: { value: '2026-03-03' } })
-  await vi.waitFor(() => expect(within(dialog).getByLabelText(/^Preço unitário/)).toHaveValue('2510,55'))
-  expect(within(dialog).getByText(/Preço de recompra do Tesouro em 03\/03\/2026/)).toBeInTheDocument()
-  await user.type(within(dialog).getByLabelText(/^Quantidade/), '0,5')
+  expect(await within(dialog).findByText(/R\$ 2\.510,55 por título · recompra do Tesouro em 03\/03\/2026/)).toBeInTheDocument()
+  expect(within(dialog).queryByLabelText(/Preço unitário/)).not.toBeInTheDocument()
+  await user.type(within(dialog).getByLabelText(/^Quantidade/), '2')
+  expect(within(dialog).getByLabelText(/^Valor total/)).toHaveValue('5.021,10')
   await user.click(within(dialog).getByRole('button', { name: 'Vender' }))
 
   await vi.waitFor(() => expect(onClose).toHaveBeenCalled())
-  expect(await api.sent('POST /treasury/1/sales')).toEqual([{ date: '2026-03-03', quantity: '0.5', unit_price: '2510.55' }])
+  expect(await api.sent('POST /treasury/1/sales')).toEqual([{ date: '2026-03-03', quantity: '2', unit_price: '2510.55' }])
 })
 
 test('selling more than held shows why', async () => {
@@ -73,4 +74,32 @@ test('without anything held there is nothing to sell', async () => {
   renderWithApp(<NewOperationDialog onClose={() => {}} />)
   const { dialog } = await openSale()
   expect(await within(dialog).findByText(/Nenhum título do Tesouro para vender/)).toBeInTheDocument()
+})
+
+
+test('a total to redeem fills the units, and the price can be adjusted', async () => {
+  const api = fakeApi({
+    'GET /treasury': { body: [treasury()] },
+    'GET /treasury/history': { body: treasuryHistory() }, // last price 2.598,40
+    'POST /treasury/1/sales': { status: 201, body: treasury() },
+  })
+  const onClose = vi.fn()
+  renderWithApp(<NewOperationDialog onClose={onClose} />)
+  const { user, dialog } = await openSale()
+  await within(dialog).findByText(/R\$ 2\.598,40 por título/)
+
+  await user.type(within(dialog).getByLabelText(/^Valor total/), '1000')
+  expect(within(dialog).getByLabelText(/^Quantidade/)).toHaveValue('0,38')
+  expect(within(dialog).getByText('0,38 título(s) = R$ 987,39.')).toBeInTheDocument()
+
+  await user.click(within(dialog).getByRole('button', { name: 'Ajustar preço' }))
+  const price = within(dialog).getByLabelText(/^Preço por título/)
+  expect(price).toHaveValue('2598,4')
+  await user.clear(price)
+  await user.type(price, '2500')
+  expect(within(dialog).getByLabelText(/^Quantidade/)).toHaveValue('0,4')
+  await user.click(within(dialog).getByRole('button', { name: 'Vender' }))
+
+  await vi.waitFor(() => expect(onClose).toHaveBeenCalled())
+  expect(await api.sent('POST /treasury/1/sales')).toEqual([{ date: expect.any(String), quantity: '0.4', unit_price: '2500' }])
 })

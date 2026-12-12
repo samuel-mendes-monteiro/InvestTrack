@@ -1,9 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { useSellTreasury, useTreasury, useTreasuryHistory, type TreasurySaleInput } from '../api/queries'
-import { brDate, decimalField, quantity, todayIso } from '../format'
-
-// Shown as typed in Brazil ("2624,47"), not as the API sends it ("2624.47").
-const asTyped = (value: string) => quantity(value).replace(/\./g, '')
+import { brDate, quantity, todayIso } from '../format'
+import { AmountFields } from './AmountFields'
+import { useAmounts } from './amounts'
 
 /** Ten days back: the last price on or before a day is always among them, holidays included. */
 function tenDaysBefore(day: string): string {
@@ -14,8 +13,9 @@ function tenDaysBefore(day: string): string {
 
 /**
  * Selling units of a purchase back to the Tesouro (an early redemption),
- * inside NewOperationDialog. The price fills in with the Tesouro's buy-back
- * price of that day (editable: the broker's statement has the exact one).
+ * inside NewOperationDialog, at the Tesouro's buy-back price of that day
+ * ("Ajustar preço" takes the broker's statement's). The units or the total
+ * in reais can be typed, as in the purchase.
  * The API checks the units were still held that day.
  */
 export function TreasurySaleForm({ onClose }: { onClose: () => void }) {
@@ -24,8 +24,6 @@ export function TreasurySaleForm({ onClose }: { onClose: () => void }) {
   const sell = useSellTreasury()
   const [chosen, setChosen] = useState<number | null>(null)
   const [day, setDay] = useState(today)
-  const [count, setCount] = useState('')
-  const [price, setPrice] = useState<string | null>(null) // null: the day's price, untouched
   const [invalid, setInvalid] = useState<string | null>(null)
 
   const held = (purchases.data ?? []).filter((t) => t.status === 'ACTIVE')
@@ -33,7 +31,7 @@ export function TreasurySaleForm({ onClose }: { onClose: () => void }) {
   const validDay = /^\d{4}-\d{2}-\d{2}$/.test(day)
   const history = useTreasuryHistory(purchase && validDay ? purchase : null, validDay ? tenDaysBefore(day) : today)
   const quote = history.data?.points.filter((p) => p.date <= day).at(-1)
-  const shownPrice = price ?? (quote ? asTyped(quote.pu_sell) : '')
+  const amounts = useAmounts(quote?.pu_sell ?? null)
 
   if (purchases.isPending) return <p className="muted">Carregando suas compras…</p>
   if (purchases.isError) return <p className="alert error">{purchases.error.message}</p>
@@ -49,8 +47,7 @@ export function TreasurySaleForm({ onClose }: { onClose: () => void }) {
     try {
       body = {
         date: day,
-        quantity: decimalField('Quantidade', count),
-        unit_price: decimalField('Preço unitário', shownPrice),
+        ...amounts.body(),
       }
     } catch (e) {
       setInvalid((e as Error).message)
@@ -71,7 +68,7 @@ export function TreasurySaleForm({ onClose }: { onClose: () => void }) {
             value={purchase.id}
             onChange={(e) => {
               setChosen(Number(e.target.value))
-              setPrice(null) // another title has another price
+              amounts.setCustom(null) // another title has another price
             }}
           >
             {held.map((t) => (
@@ -91,20 +88,14 @@ export function TreasurySaleForm({ onClose }: { onClose: () => void }) {
             value={day}
             onChange={(e) => {
               setDay(e.target.value)
-              setPrice(null) // a new day brings its own price
             }}
           />
         </label>
-        <label>
-          Quantidade
-          <input inputMode="decimal" value={count} onChange={(e) => setCount(e.target.value)} placeholder="0,5" />
-          <small>Em centésimos de título. Você tem {quantity(purchase.held)}.</small>
-        </label>
-        <label>
-          Preço unitário (R$)
-          <input inputMode="decimal" value={shownPrice} onChange={(e) => setPrice(e.target.value)} />
-          {quote && price == null && <small>Preço de recompra do Tesouro em {brDate(quote.date)}.</small>}
-        </label>
+        <AmountFields
+          amounts={amounts}
+          note={quote ? ` · recompra do Tesouro em ${brDate(quote.date)}` : ''}
+          unitsHint={`Em centésimos de título. Você tem ${quantity(purchase.held)}.`}
+        />
       </div>
       <p className="muted small">
         O Tesouro recompra pelo preço do dia. IR, IOF e custódia saem do ganho de cada título vendido, como na compra.
