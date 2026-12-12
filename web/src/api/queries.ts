@@ -566,6 +566,15 @@ export function useMoveIncome() {
   })
 }
 
+export function useMoveTreasury() {
+  const invalidate = useInvalidateAll()
+  return useMutation({
+    mutationFn: ({ id, walletId }: { id: number; walletId: Target }) =>
+      call(api.PUT('/api/treasury/{investment_id}/wallet', { ...investment(id), body: { wallet_id: walletId } })),
+    onSuccess: invalidate,
+  })
+}
+
 export function useMoveFixedIncome() {
   const invalidate = useInvalidateAll()
   return useMutation({
