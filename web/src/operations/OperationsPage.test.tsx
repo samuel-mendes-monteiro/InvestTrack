@@ -515,3 +515,18 @@ test('a Tesouro purchase can be deleted and moved from the history', async () =>
   await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Apagar' }))
   await expect.poll(() => api.requests.some((r) => r.method === 'DELETE')).toBe(true)
 })
+
+
+test('a Tesouro sale can be undone from the history', async () => {
+  const api = fakeApi({
+    'GET /operations': { body: [] },
+    'GET /treasury': { body: [TESOURO] },
+    'GET /stock-events': { body: [] },
+    'DELETE /treasury/5/sales/8': { body: TESOURO },
+  })
+  renderWithApp(<OperationsPage />)
+  const user = userEvent.setup()
+  await user.click(await screen.findByRole('button', { name: 'Desfazer venda de Tesouro IPCA+ 2035' }))
+  await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Desfazer venda' }))
+  await expect.poll(() => api.requests.some((r) => r.method === 'DELETE' && r.url.endsWith('/treasury/5/sales/8'))).toBe(true)
+})

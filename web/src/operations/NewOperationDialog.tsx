@@ -3,6 +3,7 @@ import { Modal } from '../components/Modal'
 import { FixedIncomeForm } from '../fixed-income/FixedIncomeForm'
 import { OperationFields } from './OperationForm'
 import { TreasuryForm } from '../treasury/TreasuryForm'
+import { TreasurySaleForm } from '../treasury/TreasurySaleForm'
 
 export type Kind = 'stock' | 'fixed-income' | 'treasury'
 
@@ -38,7 +39,25 @@ export function NewOperationDialog({
       </div>
       {kind === 'stock' && <OperationFields onClose={onClose} />}
       {kind === 'fixed-income' && <FixedIncomeForm onClose={onClose} />}
-      {kind === 'treasury' && <TreasuryForm onClose={onClose} />}
+      {kind === 'treasury' && <TreasuryTab onClose={onClose} />}
     </Modal>
+  )
+}
+
+/** Tesouro Direto: buying a title, or selling units of a purchase back (an early redemption). */
+function TreasuryTab({ onClose }: { onClose: () => void }) {
+  const [side, setSide] = useState<'buy' | 'sell'>('buy')
+  return (
+    <>
+      <div className="kind-switch" role="group" aria-label="Compra ou venda">
+        <button type="button" aria-pressed={side === 'buy'} onClick={() => setSide('buy')}>
+          Compra
+        </button>
+        <button type="button" aria-pressed={side === 'sell'} onClick={() => setSide('sell')}>
+          Venda (resgate)
+        </button>
+      </div>
+      {side === 'buy' ? <TreasuryForm onClose={onClose} /> : <TreasurySaleForm onClose={onClose} />}
+    </>
   )
 }

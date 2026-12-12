@@ -294,6 +294,31 @@ export function useUpdateTreasury() {
   })
 }
 
+export type TreasurySaleInput = Schemas['TreasurySaleIn']
+
+/** Sell units of a purchase back to the Tesouro (an early redemption). */
+export function useSellTreasury() {
+  const invalidate = useInvalidateAll()
+  return useMutation({
+    mutationFn: ({ id, body }: { id: number; body: TreasurySaleInput }) =>
+      call(api.POST('/api/treasury/{investment_id}/sales', { ...investment(id), body })),
+    onSuccess: invalidate,
+  })
+}
+
+export function useDeleteTreasurySale() {
+  const invalidate = useInvalidateAll()
+  return useMutation({
+    mutationFn: ({ id, saleId }: { id: number; saleId: number }) =>
+      call(
+        api.DELETE('/api/treasury/{investment_id}/sales/{sale_id}', {
+          params: { path: { investment_id: id, sale_id: saleId } },
+        }),
+      ),
+    onSuccess: invalidate,
+  })
+}
+
 export function useDeleteTreasury() {
   const invalidate = useInvalidateAll()
   return useMutation({

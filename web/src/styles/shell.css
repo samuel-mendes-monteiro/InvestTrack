@@ -150,6 +150,11 @@ label.inline {
   gap: 16px;
 }
 
+/* A field as wide as the whole grid, such as a long list to pick from. */
+.grid2 .span2 {
+  grid-column: 1 / -1;
+}
+
 fieldset.segmented {
   display: flex;
   gap: 16px;

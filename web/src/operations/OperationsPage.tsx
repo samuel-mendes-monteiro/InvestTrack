@@ -3,6 +3,7 @@ import { Link } from 'react-router'
 import {
   useDeleteOperation,
   useDeleteTreasury,
+  useDeleteTreasurySale,
   useFixedIncome,
   useMoveFixedIncome,
   useMoveOperations,
@@ -56,7 +57,7 @@ type Row = {
   walletId: number | null
   op?: Operation
   fi?: { investment: FixedIncome; redemption: boolean }
-  td?: { purchase: TreasuryPurchase; sale: boolean }
+  td?: { purchase: TreasuryPurchase; sale: boolean; saleId?: number }
 }
 
 function operationRow(o: Operation): Row {
@@ -134,7 +135,7 @@ function treasuryRows(t: TreasuryPurchase): Row[] {
       quantity: sale.quantity,
       price: sale.unit_price,
       total: sale.gross,
-      td: { purchase: t, sale: true },
+      td: { purchase: t, sale: true, saleId: sale.id },
     })),
   ]
   if (t.status === 'MATURED') {
@@ -159,6 +160,7 @@ export function OperationsPage() {
   const treasury = useTreasury()
   const moveTd = useMoveTreasury()
   const removeTd = useDeleteTreasury()
+  const undoSale = useDeleteTreasurySale()
   const [checkedTd, setCheckedTd] = useState<number[]>([])
   const [editingTd, setEditingTd] = useState<number | null>(null)
   const remove = useDeleteOperation()
@@ -256,6 +258,14 @@ export function OperationsPage() {
   const fiRedeeming = investments.find((f) => f.id === redeemingFi)
   const tdEditing = purchases.find((t) => t.id === editingTd)
 
+  async function confirmUndoSale(t: TreasuryPurchase, saleId: number) {
+    const sale = t.sales.find((s) => s.id === saleId)!
+    const message = `Venda de ${quantity(sale.quantity)} ${t.label} em ${brDate(sale.date)}. Os títulos voltam para a compra.`
+    if (await confirm({ title: 'Desfazer venda?', message, confirmLabel: 'Desfazer venda' })) {
+      undoSale.mutate({ id: t.id, saleId })
+    }
+  }
+
   async function confirmDeleteTd(t: TreasuryPurchase) {
     const message = `${t.label} comprado em ${brDate(t.start)}, com as vendas dele. Isso não pode ser desfeito.`
     if (await confirm({ title: 'Apagar compra?', message, confirmLabel: 'Apagar' })) removeTd.mutate(t.id)
@@ -276,6 +286,11 @@ export function OperationsPage() {
       {moveTd.isError && (
         <p className="alert error" role="alert">
           Não foi possível mover: {moveTd.error.message}
+        </p>
+      )}
+      {undoSale.isError && (
+        <p className="alert error" role="alert">
+          Não foi possível desfazer: {undoSale.error.message}
         </p>
       )}
       {removeTd.isError && (
@@ -453,6 +468,15 @@ export function OperationsPage() {
                             Apagar
                           </button>
                         </>
+                      )}
+                      {r.td?.saleId != null && (
+                        <button
+                          onClick={() => confirmUndoSale(r.td!.purchase, r.td!.saleId!)}
+                          disabled={undoSale.isPending}
+                          aria-label={`Desfazer venda de ${r.asset}`}
+                        >
+                          Desfazer
+                        </button>
                       )}
                       {r.td && !r.td.sale && (
                         <button onClick={() => setEditingTd(r.td!.purchase.id)} aria-label={`Editar ${r.asset}`}>
