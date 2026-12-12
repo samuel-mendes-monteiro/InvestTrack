@@ -4,7 +4,7 @@ The interactive reference (Swagger) runs at `/api/docs` on any instance, e.g. ht
 
 Every route is under `/api`. All except `/api/health`, `/api/auth/register` and `/api/auth/login` need the session cookie that `/api/auth/login` sets (with curl: `-c cookies.txt` on the login, `-b cookies.txt` afterwards).
 
-The pages' routes (`GET /portfolio`, `/performance`, `/income`, `/income/monthly`, `/operations`, `/stock-events` and `/fixed-income`) take an optional `?wallet=` id: only that wallet; absent, everything. The B3 import and its preview take the same parameter as where the trades go (absent: Geral), and `POST /operations`, `/fixed-income` and `/income` a `wallet_id` in the body (null: Geral). Tax routes ignore wallets.
+The pages' routes (`GET /portfolio`, `/performance`, `/income`, `/income/monthly`, `/operations`, `/stock-events`, `/fixed-income` and `/treasury`) take an optional `?wallet=` id: only that wallet; absent, everything. The B3 import and its preview take the same parameter as where the trades go (absent: Geral), and `POST /operations`, `/fixed-income` and `/income` a `wallet_id` in the body (null: Geral). Tax routes ignore wallets.
 
 | Method | Route | Description |
 |---|---|---|
@@ -41,6 +41,15 @@ The pages' routes (`GET /portfolio`, `/performance`, `/income`, `/income/monthly
 | `DELETE` | `/fixed-income/{id}` | Delete an investment |
 | `PUT` | `/fixed-income/{id}/wallet` | Move an investment to a wallet or to Geral |
 | `PUT` | `/fixed-income/{id}/cnpj` | The issuing bank's CNPJ, for the annual declaration |
+| `GET` | `/treasury/titles?day=` | Tesouro titles on sale that day, with price and rate (starts the price download the first time) |
+| `POST` | `/treasury` | Register a Tesouro Direto purchase: title (kind and maturity), date, units, price paid |
+| `GET` | `/treasury` | Each purchase at the last buy-back price, with custody, IOF, income tax, sales and coupons |
+| `PUT` | `/treasury/{id}` | Edit a purchase (422 if a sale no longer fits) |
+| `POST` | `/treasury/{id}/sales` | Sell units back (422 `SALE_TOO_LARGE` if more than held that day) |
+| `DELETE` | `/treasury/{id}/sales/{sid}` | Undo a sale |
+| `DELETE` | `/treasury/{id}` | Delete a purchase |
+| `PUT` | `/treasury/{id}/wallet` | Move a purchase to a wallet or to Geral |
+| `PUT` | `/treasury/{id}/cnpj` | The broker's CNPJ, for the annual declaration |
 | `GET` | `/wallets` | The goal wallets with each goal's progress; `?progress=false` skips the valuation and returns only names and goals |
 | `POST` | `/wallets` | Create a wallet, with an optional goal (amount and month); 409 if the name is taken, "Geral" included |
 | `PUT` | `/wallets/{id}` | Rename a wallet or change its goal |

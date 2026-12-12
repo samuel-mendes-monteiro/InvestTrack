@@ -29,6 +29,7 @@ InvestTrack is a web app where each person, with their own account, records thei
 - dividends, JCP and FII distributions, **computed automatically** from what B3 publishes and what you owned on each record date, including income still to be paid
 - how your portfolio is split across assets
 - fixed income (CDB, LCI, LCA) at % of CDI, pre-fixed or IPCA+, valued daily with IOF and regressive income tax, with partial redemptions
+- **Tesouro Direto** (Selic, Prefixado, IPCA+, Renda+, Educa+) at the Tesouro's own daily buy-back price, with B3's custody, IOF, income tax, sales and semiannual coupons
 - trades imported from **B3's trade statement** (Excel), with a preview and without duplicates
 - your **time-weighted return** since the first trade or over the last 7 days, month, 6 months or year, compared with the CDI and the Ibovespa, split into what came from **prices** and what came from **income**, with a switch to leave income out
 - your **net worth over time** and the **gain** in each period: how much it grew beyond the money you put in, fees included
@@ -88,6 +89,7 @@ The backend is split into layers, and imports only point downwards: `core` uses 
 | | [`core/income.py`](investtrack/core/income.py) | Income (dividends, JCP, FII distributions): computed from events and trades, monthly totals |
 | | [`core/performance.py`](investtrack/core/performance.py) | Time-weighted return and benchmarks (CDI, Ibovespa) |
 | | [`core/fixed_income.py`](investtrack/core/fixed_income.py) | CDB, LCI and LCA: value from the CDI, a fixed rate or IPCA+, IOF and income tax |
+| | [`core/treasury.py`](investtrack/core/treasury.py) | Tesouro Direto: value from the daily buy-back price, custody, IOF, income tax, sales and coupons |
 | | [`core/statement_import.py`](investtrack/core/statement_import.py) | Decides which statement rows are new, already registered, in conflict or invalid |
 | | [`core/tax.py`](investtrack/core/tax.py), [`calendar.py`](investtrack/core/calendar.py) | Monthly income tax on swing-trade sales, and the DARF's due date |
 | | [`core/irpf.py`](investtrack/core/irpf.py), [`cnpj.py`](investtrack/core/cnpj.py) | The annual declaration's lines, and CNPJ validation (alphanumeric included) |
@@ -145,7 +147,7 @@ Dockerfile, render.yaml how the single image is built and deployed
 pytest --cov
 ```
 
-715 tests, 98% coverage. Tests never touch the internet: the HTTP session, the quote source and even the clock are replaced by fakes, so they are fast, deterministic and don't spend the API quota. They run on an in-memory SQLite database, and on PostgreSQL when `TEST_DATABASE_URL` is set.
+816 tests, 98% coverage. Tests never touch the internet: the HTTP session, the quote source and even the clock are replaced by fakes, so they are fast, deterministic and don't spend the API quota. They run on an in-memory SQLite database, and on PostgreSQL when `TEST_DATABASE_URL` is set.
 
 ```bash
 cd web && npm test
@@ -279,6 +281,7 @@ The service's `onrender.com` address gets a random suffix and keeps it: renaming
 - [x] Annual income tax declaration (IRPF)
 - [x] Goal wallets (*carteiras por objetivo*) with progress towards each goal
 - [x] Redesigned web app: monochrome theme, sidebar with the wallet picker, new landing and Proventos pages
+- [x] Tesouro Direto, valued at the Tesouro's daily prices
 - [ ] Pro plan (R$ 99/year): income tax, the annual declaration, unlimited goal wallets and PDF reports
 
 ## License

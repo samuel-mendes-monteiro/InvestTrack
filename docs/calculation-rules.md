@@ -56,6 +56,21 @@ IPCA+:      value = pre-fixed value × IPCA accumulated since the start
 - Investments can be edited after the fact; their redemption and partial redemptions stay, and an edit they would no longer fit (a smaller amount than what was withdrawn, say) is refused.
 - **Partial redemptions** keep the rest running. Since the value grows in proportion to the money invested, withdrawing R from a value V leaves (1 − R/V) of everything, principal included. Each withdrawal pays tax on its own share of the gain, at the rate for the days since the start. A withdrawal must be smaller than the value on that day (taking everything is the full redemption) and on a business day with a known value.
 
+**Tesouro Direto** has a market price: the Tesouro buys every title back each business day at a price it publishes (*PU de venda*), and that price moves with interest rates. The prices come from Tesouro Transparente's open file (one CSV with every title since 2002, downloaded in the background once a day, and only for accounts that hold Tesouro).
+
+```
+value = units held × last published buy-back price
+```
+
+- Each purchase is valued on its own, with its own date, so each has its own income tax bracket. A day without a price (weekend, holiday, today before the file is updated) uses the last one; a purchase made after the last published day is worth what was paid.
+- **Custody**: B3 charges 0.20% a year on the value, accrued each calendar day. Tesouro Selic is exempt on the first R$ 10,000 the investor holds in Tesouro Selic: only the share above it pays, the same share for every Selic purchase. B3 collects it in January and July; the app tracks no cash, so the custody accrued since the purchase is deducted from the net value and, as the Tesouro does, from the gain before income tax.
+- IOF and income tax on the gain as for a CDB (above).
+- **Sales** are by units, at the price the Tesouro paid. Each unit carries the same custody, so a sale takes the custody of the units it sells. Selling more units than are held that day is refused.
+- **Coupons** (titles *com Juros Semestrais*), for the units held the day before: Prefixado, 10% a year on R$ 1,000, i.e. 1000 × (1.10^0.5 − 1) per unit on 1 January and 1 July; IPCA+, 6% a year on the VNA, i.e. VNA × (1.06^0.5 − 1) on the 15th of the maturity's month and of the month six months off it. The VNA is R$ 1,000 on 15/07/2000 grown by each month's IPCA, which counts from the 15th of the next month; a month not published yet repeats the last one, and the coupon is an estimate. Income tax is withheld on the whole coupon at the rate for the days since the purchase. (The Tesouro deducts from the first coupon the interest already accrued when the title was bought; the app doesn't, so that coupon's tax is a little higher here.)
+- At **maturity** a title still held is paid at its last price on or before the maturity date (the file stops a few days before it). The Tesouro Prefixado shows its value at maturity: R$ 1,000 per unit.
+- In the return, buying is money in and sales, coupons and the maturity are money out, like fixed income.
+- In the **annual declaration**, Tesouro is in Bens e Direitos group 04, code 02, at its **cost** (units held × price paid), as the Receita asks for titles; the gains of sales, coupons and maturities, net of custody and taxes, go to the exclusively taxed line of financial investments, by broker (the broker's CNPJ is typed in the report). IGP-M+ titles are not supported: no longer sold, and their coupons need the IGP-M.
+
 **Importing B3's trade statement** (Área do Investidor → Extratos → Negociação, in Excel) shows a preview first. Each row is:
 
 - **new**, to be added;
