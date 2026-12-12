@@ -96,3 +96,10 @@ def test_fetch_parses_the_body():
     session = Mock()
     session.get.return_value = Mock(ok=True, status_code=200, content=SAMPLE)
     assert len(fetch_treasury_prices(session=session)) == 3
+
+
+def test_rows_up_to_a_day_are_skipped():
+    # The daily refresh only needs the new days: older ones aren't even built.
+    rows = parse_treasury_csv(SAMPLE, after=date(2026, 12, 10))
+    assert [r.day for r in rows] == [date(2026, 12, 11), date(2026, 12, 11)]
+    assert parse_treasury_csv(SAMPLE, after=date(2026, 12, 11)) == []

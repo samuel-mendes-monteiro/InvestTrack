@@ -62,7 +62,10 @@ def _number(text: str) -> Decimal | None:
     return value or None  # 0,00 = no price that day
 
 
-def parse_treasury_csv(data: bytes) -> list[TreasuryPriceRow]:
+def parse_treasury_csv(data: bytes, after: date | None = None) -> list[TreasuryPriceRow]:
+    """Every row, or only those dated after `after` (the daily refresh): the
+    older ones are skipped before any number is parsed, which is most of the
+    work on a 15 MB file."""
     # latin-1 never fails to decode; the file is plain ASCII today anyway.
     reader = csv.reader(io.StringIO(data.decode("latin-1")), delimiter=";")
     next(reader, None)  # header
@@ -72,10 +75,13 @@ def parse_treasury_csv(data: bytes) -> list[TreasuryPriceRow]:
             continue
         try:
             name, maturity, day, rate_buy, rate_sell, pu_buy, pu_sell = fields[:7]
+            on = _day(day)
+            if after is not None and on <= after:
+                continue
             rows.append(
                 TreasuryPriceRow(
                     title=Title(KINDS[name.strip()], _day(maturity)),
-                    day=_day(day),
+                    day=on,
                     rate_buy=_number(rate_buy),
                     rate_sell=_number(rate_sell),
                     pu_buy=_number(pu_buy),
@@ -88,13 +94,14 @@ def parse_treasury_csv(data: bytes) -> list[TreasuryPriceRow]:
 
 
 def fetch_treasury_prices(
-    session: requests.Session | None = None, timeout: float = 120.0
+    after: date | None = None, session: requests.Session | None = None, timeout: float = 120.0
 ) -> list[TreasuryPriceRow]:
-    """The whole history (~15 MB): call it from a background sync, never a request."""
+    """The prices after `after` (None: the whole history). The file is ~15 MB
+    either way: call it from a background sync, never a request."""
     try:
         response = (session or requests.Session()).get(PRICES_URL, timeout=timeout)
     except requests.RequestException as e:
         raise HistoryUnavailableError(f"Tesouro prices: {e}") from e
     if not response.ok:
         raise HistoryUnavailableError(f"Tesouro prices: HTTP {response.status_code}")
-    return parse_treasury_csv(response.content)
+    return parse_treasury_csv(response.content, after)

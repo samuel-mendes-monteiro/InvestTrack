@@ -166,8 +166,11 @@ class Treasury:
         object.__setattr__(self, "sales", sales)
 
     def held_on(self, day: date) -> Decimal:
-        """Units held at the close of `day` (after that day's sales)."""
-        if day < self.start:
+        """Units held at the close of `day` (after that day's sales).
+
+        Zero after the maturity: it was paid out on that day.
+        """
+        if day < self.start or day > self.title.maturity:
             return ZERO
         return self.quantity - sum((s.quantity for s in self.sales if s.day <= day), ZERO)
 
@@ -404,7 +407,8 @@ def coupons(investments: Mapping[int, Treasury], prices: Prices, until: date) ->
     result = []
     for key, inv in investments.items():
         for day in coupon_dates(inv.title):
-            if not inv.start < day <= until:
+            # The last coupon is paid with the maturity: the last price has it.
+            if not inv.start < day <= until or day >= inv.title.maturity:
                 continue
             quantity = inv.held_on(day - timedelta(days=1))
             if quantity <= 0:
@@ -420,11 +424,11 @@ def coupons(investments: Mapping[int, Treasury], prices: Prices, until: date) ->
     return sorted(result, key=lambda c: (c.day, c.key))
 
 
-def status(investment: Treasury, prices: Prices) -> Literal["ACTIVE", "SOLD", "MATURED"]:
+def status(investment: Treasury, today: date) -> Literal["ACTIVE", "SOLD", "MATURED"]:
+    """By the calendar: the file stops days before a maturity, so no price ever passes it."""
     if investment.sold_out_on is not None:
         return "SOLD"
-    last = prices.last_day
-    if last is not None and last >= investment.title.maturity:
+    if today >= investment.title.maturity:
         return "MATURED"
     return "ACTIVE"
 

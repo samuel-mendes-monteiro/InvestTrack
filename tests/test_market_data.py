@@ -1,6 +1,6 @@
 """MarketData tests: what gets downloaded, and when. All sources are fakes."""
 
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 from unittest.mock import Mock
 
@@ -286,7 +286,7 @@ def test_treasury_prices_are_loaded_once_a_day(engine):
     assert TESOURO in m.missing(date(2026, 11, 12), prices=False, treasury=True)
     m.sync(date(2026, 11, 12), prices=False, treasury=True)
     m.sync(date(2026, 11, 12), prices=False, treasury=True)
-    m._fetch_treasury.assert_called_once_with()
+    m._fetch_treasury.assert_called_once_with(None)
     assert TESOURO not in m.missing(date(2026, 11, 12), prices=False, treasury=True)
     assert m.treasury_prices({SELIC}, date(2026, 1, 1)) == {
         SELIC: {date(2026, 11, 12): Decimal("17000"), date(2026, 11, 13): Decimal("17005")}
@@ -306,6 +306,7 @@ def test_treasury_reload_inserts_only_new_days(engine):
         treasury=Mock(return_value=[*TREASURY_ROWS, newer]),
     )
     later.sync(date(2026, 11, 12), prices=False, treasury=True)
+    later._fetch_treasury.assert_called_once_with(date(2026, 11, 13))  # newest stored
     prices = later.treasury_prices({SELIC, IPCA35}, date(2026, 1, 1))
     assert len(prices[SELIC]) == 3 and len(prices[IPCA35]) == 2
 
@@ -315,6 +316,17 @@ def test_treasury_failure_does_not_stop_other_downloads(engine):
     m = market(engine, fake_cotahist(), treasury=failing)
     m.sync(date(2026, 10, 1), prices=False, treasury=True)
     assert m.series(CDI, date(2026, 10, 1)) == {date(2026, 10, 1): Decimal("0.05")}
+    assert TESOURO not in m.missing(date(2026, 10, 1), prices=False, treasury=True)
+
+
+def test_treasury_failure_waits_before_trying_again(engine):
+    # A slow or failing Tesouro site must not be fetched on every request.
+    now = [datetime(2026, 11, 13, 15, tzinfo=UTC)]
+    m = market(engine, fake_cotahist(), treasury=Mock(side_effect=HistoryUnavailableError("down")))
+    m._clock = lambda: now[0]
+    m.sync(date(2026, 10, 1), prices=False, treasury=True)
+    assert TESOURO not in m.missing(date(2026, 10, 1), prices=False, treasury=True)
+    now[0] += timedelta(minutes=30)
     assert TESOURO in m.missing(date(2026, 10, 1), prices=False, treasury=True)
 
 

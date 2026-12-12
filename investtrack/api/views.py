@@ -241,7 +241,7 @@ def treasury_out(
         unit_price=investment.unit_price,
         rate=record.rate,
         held=held,
-        status=status(investment, prices),
+        status=status(investment, today),
         as_of=v.day if v else None,
         principal=held * investment.unit_price,
         gross=v.gross if v else None,

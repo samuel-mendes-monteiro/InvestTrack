@@ -637,3 +637,10 @@ def test_treasury_maturity_counts_as_a_redemption():
         Decimal("999.80"),
         Decimal("930"),
     )
+
+
+def test_a_matured_treasury_is_not_listed_in_later_years():
+    t = Title(TitleKind.PREFIXADO, date(2025, 1, 1))
+    inv = Treasury(t, d("2024-06-03"), Decimal("1"), Decimal("930"))
+    prices = Prices({t: {d("2024-06-03"): Decimal("930"), d("2024-12-30"): Decimal("999.80")}})
+    assert treasury_items({4: inv}, YEAR, END, prices) == []

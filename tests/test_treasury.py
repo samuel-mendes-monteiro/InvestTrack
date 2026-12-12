@@ -251,12 +251,11 @@ def test_no_coupon_on_the_purchase_day_nor_after_selling_out():
 def test_status():
     t = Title(TitleKind.PREFIXADO, date(2026, 1, 1))
     inv = Treasury(t, date(2025, 6, 2), Decimal("1"), Decimal("930"))
-    before = {date(2025, 6, 2): Decimal("930"), date(2025, 12, 30): Decimal("999.80")}
-    assert status(inv, Prices({t: before})) == "ACTIVE"
-    assert status(inv, Prices({t: before, P: {date(2026, 1, 5): Decimal("1")}})) == "MATURED"
+    assert status(inv, date(2025, 12, 30)) == "ACTIVE"
+    assert status(inv, date(2026, 1, 5)) == "MATURED"
     sold = Treasury(t, date(2025, 6, 2), Decimal("1"), Decimal("930"),
                     (Sale(date(2025, 7, 1), Decimal("1"), Decimal("940")),))  # fmt: skip
-    assert status(sold, Prices({t: before})) == "SOLD"
+    assert status(sold, date(2026, 1, 5)) == "SOLD"
 
 
 def test_matured_without_price_on_maturity_uses_last_price():
@@ -322,3 +321,51 @@ def test_maturity_value_only_for_prefixado():
     assert maturity_value(prefixado, date(2026, 7, 1)) == Decimal("2000")
     semiannual = Treasury(NTNF, date(2026, 1, 2), Decimal("2"), Decimal("900"))
     assert maturity_value(semiannual, date(2026, 7, 1)) is None
+
+
+# --- maturity (final review) ---------------------------------------------------
+
+
+def test_last_coupon_is_in_the_maturity_price_not_paid_twice():
+    # The last PU of an NTN-F (1048.40) already has the final coupon in it.
+    t = Title(TitleKind.PREFIXADO_JS, date(2027, 1, 1))
+    inv = Treasury(t, date(2026, 12, 1), Decimal("1"), Decimal("1048"))
+    days = [date(2026, 12, 1), date(2026, 12, 30), date(2027, 1, 4)]
+    prices = Prices(
+        {t: {date(2026, 12, 1): Decimal("1048"), date(2026, 12, 30): Decimal("1048.40")}}
+    )
+    assert coupons({1: inv}, prices, date(2027, 1, 4)) == []
+    _, flows = daily_series({1: inv}, prices, days)
+    assert flows[date(2026, 12, 30)] == Decimal("-1048.40")
+    assert date(2027, 1, 4) not in flows
+    assert money_in({1: inv}, prices, date(2027, 1, 4)) == Decimal("-0.40")
+
+
+def test_matured_by_the_calendar_even_without_later_prices():
+    # The file stops before the maturity; a user holding only this title never
+    # sees a price after it.
+    t = Title(TitleKind.PREFIXADO, date(2026, 1, 1))
+    inv = Treasury(t, date(2025, 6, 2), Decimal("1"), Decimal("930"))
+    assert status(inv, date(2025, 12, 31)) == "ACTIVE"
+    assert status(inv, date(2026, 1, 1)) == "MATURED"
+
+
+def test_nothing_is_held_after_the_maturity():
+    t = Title(TitleKind.PREFIXADO, date(2026, 1, 1))
+    inv = Treasury(t, date(2025, 6, 2), Decimal("2"), Decimal("930"))
+    assert inv.held_on(date(2026, 1, 1)) == Decimal("2")
+    assert inv.held_on(date(2026, 1, 2)) == 0
+
+
+def test_a_matured_selic_does_not_use_the_custody_exemption():
+    old = Title(TitleKind.SELIC, date(2025, 3, 1))
+    new = Treasury(S, date(2026, 1, 2), Decimal("0.5"), Decimal("15000"))
+    gone = Treasury(old, date(2024, 1, 2), Decimal("2"), Decimal("15000"))
+    prices = Prices({
+        old: {date(2024, 1, 2): Decimal("15000"), date(2025, 2, 27): Decimal("15000")},
+        S: {date(2026, 1, 2): Decimal("15000"), date(2026, 6, 1): Decimal("15000")},
+    })  # fmt: skip
+    alone = valuations({2: new}, prices, date(2026, 6, 1))[2]
+    both = valuations({1: gone, 2: new}, prices, date(2026, 6, 1))[2]
+    assert alone.custody == 0
+    assert both.custody == 0

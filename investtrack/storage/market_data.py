@@ -44,6 +44,9 @@ log = logging.getLogger(__name__)
 
 IBOV, CDI, IPCA, TESOURO = "IBOV", "CDI", "IPCA", "TESOURO"
 TREASURY_CHUNK = 5000  # rows per INSERT: the first load is ~165 000
+# After a failed Tesouro download, wait before trying again: the file is
+# 15 MB, and every request of a user with Tesouro would otherwise refetch it.
+TREASURY_RETRY = timedelta(minutes=20)
 # The whole IPCA series since the Real stabilised is ~350 numbers: always
 # downloading all of it is simpler than tracking which months are missing.
 IPCA_SINCE = date(2000, 1, 1)
@@ -99,7 +102,7 @@ class MarketData:
         fetch_ibovespa: Callable[[int], list[tuple[date, Decimal]]] = fetch_ibovespa_year,
         fetch_cdi_rates: Callable[[date, date], list[tuple[date, Decimal]]] = fetch_cdi,
         fetch_ipca_rates: Callable[[date, date], list[tuple[date, Decimal]]] = fetch_ipca,
-        fetch_treasury: Callable[[], list[TreasuryPriceRow]] = fetch_treasury_prices,
+        fetch_treasury: Callable[[date | None], list[TreasuryPriceRow]] = fetch_treasury_prices,
         clock: Callable[[], datetime] = lambda: datetime.now(UTC),
     ):
         self._engine = engine
@@ -119,6 +122,7 @@ class MarketData:
         # the sync thread and read by requests: each assignment is atomic.
         self._done = 0
         self._total = 0
+        self._treasury_failed_at: datetime | None = None
 
     def _today(self) -> date:
         return _day(self._clock())
@@ -195,7 +199,10 @@ class MarketData:
                 select(func.min(BenchmarkValue.date)).where(BenchmarkValue.series == CDI)
             )
         benchmarks = self._missing_benchmarks(loaded, start, cdi_from)
-        if treasury and (TESOURO not in loaded or _day(loaded[TESOURO]) != self._today()):
+        failed = self._treasury_failed_at
+        waiting = failed is not None and self._clock() - failed < TREASURY_RETRY
+        stale = TESOURO not in loaded or _day(loaded[TESOURO]) != self._today()
+        if treasury and stale and not waiting:
             benchmarks.append(TESOURO)
         return benchmarks + (self._missing_price_periods(loaded, start) if prices else [])
 
@@ -271,6 +278,8 @@ class MarketData:
                     self._load(period, start)
                 except HistoryUnavailableError as e:
                     log.warning("Could not load %s: %s", period, e)
+                    if period == TESOURO:
+                        self._treasury_failed_at = self._clock()
                 self._done += 1  # a failed file is done too: it waits for the next sync
         finally:
             self._done = self._total = 0
@@ -306,7 +315,9 @@ class MarketData:
         elif kind == IPCA:
             self._save_series(IPCA, self._fetch_ipca(IPCA_SINCE, self._today()), period)
         elif kind == TESOURO:
-            self._save_treasury(self._fetch_treasury())
+            with Session(self._engine) as session:
+                newest = session.scalar(select(func.max(TreasuryPrice.date)))
+            self._save_treasury(self._fetch_treasury(newest), newest)
 
     def _save_prices(self, rows, first: date, last: date, period: str) -> None:
         with self._write_lock, Session(self._engine) as session:
@@ -336,10 +347,9 @@ class MarketData:
             session.merge(HistoryLoad(period=period, loaded_at=self._clock()))
             session.commit()
 
-    def _save_treasury(self, rows: list[TreasuryPriceRow]) -> None:
+    def _save_treasury(self, rows: list[TreasuryPriceRow], newest: date | None) -> None:
         """Insert the days newer than the newest stored: the file always has them all."""
         with Session(self._engine) as session:
-            newest = session.scalar(select(func.max(TreasuryPrice.date)))
             new = [
                 {
                     "kind": r.title.kind,
