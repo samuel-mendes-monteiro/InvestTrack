@@ -90,10 +90,7 @@ export function FixedIncomeCard() {
             {all.map((f) => (
               <tr key={f.id}>
                 <th scope="row">
-                  {/* Also opens the dialog: on a narrow screen the last column is scrolled away. */}
-                  <button className="link" onClick={() => setOpenId(f.id)} tabIndex={-1}>
-                    {f.name}
-                  </button>{' '}
+                  {f.name}{' '}
                   {/* Product, start, IOF and IR and partial redemptions are in the dialog. */}
                   <span className="muted small-tag">{f.product}</span>
                   {f.status !== 'ACTIVE' && <span className="chip">{FI_STATUS[f.status]}</span>}

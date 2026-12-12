@@ -237,3 +237,10 @@ test('fits in fewer columns: rate and maturity under the name', async () => {
     `IPCA + 6,5% a.a. · vence ${LCI.maturity.split('-').reverse().join('/')}`,
   )
 })
+
+test('the name is plain text: redeeming is only the Resgatar button', async () => {
+  fakeApi({ 'GET /fixed-income': { body: [fixedIncome()] } })
+  renderWithApp(<FixedIncomeCard />)
+  const row = await screen.findByRole('row', { name: /CDB Banco X/ })
+  expect(within(row).getAllByRole('button').map((b) => b.textContent)).toEqual(['Editar', 'Resgatar…', 'Apagar'])
+})
