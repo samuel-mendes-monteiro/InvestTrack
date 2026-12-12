@@ -193,3 +193,21 @@ test('the price can be adjusted to the statement, and put back to the day', asyn
   const [sent] = await api.sent('POST /treasury')
   expect(sent).toMatchObject({ kind: 'IPCA', quantity: '1', unit_price: '2630' })
 })
+
+
+test('a title whose hundredth costs over R$ 30 says its own minimum', async () => {
+  fakeApi({ 'GET /treasury/titles': { body: TITLES } })
+  renderWithApp(<NewOperationDialog onClose={() => {}} />)
+  const { user, dialog } = await openTreasury()
+  await within(dialog).findByRole('option', { name: 'Tesouro Selic 2029' })
+  await user.selectOptions(within(dialog).getByLabelText(/^Título/), 'Tesouro Selic 2029')
+
+  await user.type(within(dialog).getByLabelText(/^Valor total/), '100') // not even 0,01 título
+  expect(within(dialog).getByLabelText(/^Quantidade/)).toHaveValue('0')
+  expect(within(dialog).getByText('O mínimo do Tesouro Selic 2029 é 0,01 título: R$ 204,77.')).toBeInTheDocument()
+  expect(within(dialog).getByRole('button', { name: 'Registrar' })).toBeDisabled()
+
+  await user.type(within(dialog).getByLabelText(/^Valor total/), '0') // R$ 1.000: 0,04 título
+  expect(within(dialog).queryByText(/O mínimo do/)).not.toBeInTheDocument()
+  expect(within(dialog).getByRole('button', { name: 'Registrar' })).toBeEnabled()
+})

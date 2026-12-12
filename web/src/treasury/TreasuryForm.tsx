@@ -7,7 +7,7 @@ import {
   type TreasuryInput,
   type TreasuryPurchase,
 } from '../api/queries'
-import { brDate, brl, todayIso } from '../format'
+import { brDate, brl, multiplyDecimals, todayIso } from '../format'
 import { WalletLine } from '../wallets/WalletLine'
 import { AmountFields } from './AmountFields'
 import { asTyped, scaled, useAmounts } from './amounts'
@@ -19,8 +19,9 @@ const keyOf = (t: Pick<Title, 'kind' | 'maturity'>) => `${t.kind}|${t.maturity}`
 
 const titleRate = (t: Title) => rateText(t.kind, t.rate_buy)
 
-/** The Tesouro takes no purchase under R$ 30 (and none under 0,01 título). */
+/** The Tesouro takes no purchase under R$ 30, and none under 0,01 título. */
 const MINIMUM = '30'
+const HUNDREDTH = '0.01'
 
 /**
  * A Tesouro Direto purchase, inside NewOperationDialog. The titles come from
@@ -56,7 +57,13 @@ export function TreasuryForm({ onClose, purchase }: { onClose: () => void; purch
   const unchanged = purchase && title && keyOf(title) === keyOf(purchase) && start === purchase.start
   const dayPrice = title ? (unchanged ? purchase.unit_price : title.pu_buy) : null
   const amounts = useAmounts(dayPrice, purchase ? asTyped(purchase.quantity) : '')
-  const tooSmall = amounts.total != null && scaled(amounts.total) < scaled(MINIMUM)
+  // For a title worth over R$ 3.000 (the Selic's is near R$ 20.000) 0,01 título costs more than R$ 30.
+  const hundredthCost = dayPrice ? multiplyDecimals(HUNDREDTH, dayPrice) : null
+  const hundredthRules = hundredthCost != null && scaled(hundredthCost) > scaled(MINIMUM)
+  const tooSmall =
+    amounts.units != null &&
+    amounts.total != null &&
+    (scaled(amounts.units) < scaled(HUNDREDTH) || scaled(amounts.total) < scaled(MINIMUM))
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -107,7 +114,9 @@ export function TreasuryForm({ onClose, purchase }: { onClose: () => void; purch
       </div>
       {tooSmall && (
         <p className="alert warning" role="status">
-          O Tesouro só aceita compras a partir de {brl(MINIMUM)}.
+          {hundredthRules && title
+            ? `O mínimo do ${title.label} é 0,01 título: ${brl(hundredthCost)}.`
+            : `O Tesouro só aceita compras a partir de ${brl(MINIMUM)}.`}
         </p>
       )}
       {titles.isSuccess && fetched.length > 0 && title && !onSale && (
