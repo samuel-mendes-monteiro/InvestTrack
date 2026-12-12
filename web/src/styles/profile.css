@@ -311,3 +311,22 @@ button.danger-solid {
   max-width: 100%;
   text-overflow: ellipsis;
 }
+
+/* A second, smaller line inside a table cell: the purchase date and rate
+   under a title, the custody under a net value. */
+table.data .cell-note {
+  display: block;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 400;
+}
+
+/* Long Tesouro names wrap instead of pushing the table past the card. */
+table.treasury-table tbody th {
+  white-space: normal;
+  min-width: 10rem;
+}
+
+table.treasury-table :is(th, td) {
+  padding-inline: 6px;
+}

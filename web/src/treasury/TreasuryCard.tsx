@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { useDeleteTreasury, useTreasury, type TreasuryPurchase } from '../api/queries'
 import { Modal } from '../components/Modal'
 import { useConfirm } from '../components/useConfirm'
-import { brDate, pct, quantity, sumDecimals, toneOf } from '../format'
+import { brDate, isZero, pct, quantity, sumDecimals, toneOf } from '../format'
 import { usePrivateFormat } from '../privacy'
 import { rateText } from './rate'
 import { TreasuryForm } from './TreasuryForm'
@@ -70,15 +70,13 @@ export function TreasuryCard() {
       </dl>
 
       <div className="table-wrap">
-        <table className="data" aria-label="Títulos do Tesouro">
+        <table className="data treasury-table" aria-label="Títulos do Tesouro">
           <thead>
             <tr>
               <th>Título</th>
-              <th>Taxa na compra</th>
               <th className="num">Qtd.</th>
               <th className="num">Aplicado</th>
               <th className="num">Bruto</th>
-              <th className="num">Custódia</th>
               <th className="num">Líquido</th>
               <th className="num">Rent. bruta</th>
               <th>
@@ -90,15 +88,21 @@ export function TreasuryCard() {
             {all.map((t) => (
               <tr key={t.id}>
                 <th scope="row">
-                  {t.label} <span className="muted small-tag">{brDate(t.start)}</span>
+                  {t.label}
                   {t.status !== 'ACTIVE' && <span className="chip">{t.status === 'SOLD' ? 'Vendido' : 'Vencido'}</span>}
+                  <span className="cell-note">
+                    {[brDate(t.start), rateText(t.kind, t.rate)].filter(Boolean).join(' · ')}
+                  </span>
                 </th>
-                <td>{rateText(t.kind, t.rate) ?? '—'}</td>
                 <td className="num">{quantity(t.held)}</td>
                 <td className="num">{brl(t.principal)}</td>
                 <td className="num">{brl(t.gross)}</td>
-                <td className="num">{brl(t.custody)}</td>
-                <td className="num">{brl(t.net)}</td>
+                <td className="num">
+                  {brl(t.net)}
+                  {t.custody != null && !isZero(t.custody) && (
+                    <span className="cell-note">custódia {brl(t.custody)}</span>
+                  )}
+                </td>
                 <td className={`num ${toneOf(t.gross_return) ?? ''}`}>{pct(t.gross_return)}</td>
                 <td>
                   <div className="row-actions">

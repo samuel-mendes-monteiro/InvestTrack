@@ -64,3 +64,24 @@ test('a purchase can be deleted after confirming', async () => {
 async function vi_wait(done: () => boolean) {
   await expect.poll(done).toBe(true)
 }
+
+test('fits in fewer columns: date and rate under the title, custody under the net value', async () => {
+  fakeApi({ 'GET /treasury': { body: [treasury({ custody: '12.92' }), SELIC] } })
+  renderWithApp(<TreasuryCard />)
+
+  const table = await screen.findByRole('table', { name: 'Títulos do Tesouro' })
+  expect(within(table).getAllByRole('columnheader').map((h) => h.textContent)).toEqual([
+    'Título',
+    'Qtd.',
+    'Aplicado',
+    'Bruto',
+    'Líquido',
+    'Rent. bruta',
+    'Ações',
+  ])
+  const row = within(table).getByRole('row', { name: /Tesouro IPCA\+ 2035/ })
+  expect(row).toHaveTextContent('02/06/2025 · IPCA + 7,16% a.a.')
+  expect(row).toHaveTextContent('custódia R$ 12,92')
+  // No custody (Selic under R$ 10 mil): nothing under the net value.
+  expect(within(table).getByRole('row', { name: /Tesouro Selic 2029/ })).not.toHaveTextContent('custódia')
+})
