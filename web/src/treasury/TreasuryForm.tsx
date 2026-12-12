@@ -7,7 +7,7 @@ import {
   type TreasuryInput,
   type TreasuryPurchase,
 } from '../api/queries'
-import { decimalField, quantity, todayIso } from '../format'
+import { brDate, decimalField, quantity, todayIso } from '../format'
 import { WalletLine } from '../wallets/WalletLine'
 import { rateText } from './rate'
 
@@ -47,6 +47,8 @@ export function TreasuryForm({ onClose, purchase }: { onClose: () => void; purch
   const fetched = titles.data ?? []
   const list = own && !fetched.some((t) => keyOf(t) === keyOf(own)) ? [own, ...fetched] : fetched
   const title = list.find((t) => keyOf(t) === chosen) ?? list[0]
+  // Only a title the Tesouro sold on that day can be bought on it.
+  const onSale = title != null && fetched.some((t) => keyOf(t) === keyOf(title))
   const shownPrice = price ?? (title ? asTyped(title.pu_buy) : '')
 
   function pick(key: string) {
@@ -59,6 +61,7 @@ export function TreasuryForm({ onClose, purchase }: { onClose: () => void; purch
     let body: TreasuryInput
     try {
       if (!title) throw new Error('Escolha o título.')
+      if (!onSale) throw new Error(`O ${title.label} não estava à venda em ${brDate(start)}.`)
       body = {
         kind: title.kind,
         maturity: title.maturity,
@@ -106,7 +109,12 @@ export function TreasuryForm({ onClose, purchase }: { onClose: () => void; purch
           <input inputMode="decimal" value={shownPrice} onChange={(e) => setPrice(e.target.value)} />
         </label>
       </div>
-      {titles.isSuccess && !fetched.length && !purchase && (
+      {titles.isSuccess && fetched.length > 0 && title && !onSale && (
+        <p className="alert warning" role="status">
+          O {title.label} não estava à venda em {brDate(start)}. Escolha outra data ou outro título.
+        </p>
+      )}
+      {titles.isSuccess && !fetched.length && (
         <p className="alert warning">Aguardando os preços do Tesouro. A lista aparece sozinha em instantes.</p>
       )}
       {titles.isError && <p className="alert error">{titles.error.message}</p>}
@@ -119,7 +127,7 @@ export function TreasuryForm({ onClose, purchase }: { onClose: () => void; purch
         <button type="button" onClick={onClose}>
           Cancelar
         </button>
-        <button type="submit" className="primary" disabled={saving.isPending}>
+        <button type="submit" className="primary" disabled={saving.isPending || !onSale}>
           {purchase ? 'Salvar' : 'Registrar'}
         </button>
       </div>

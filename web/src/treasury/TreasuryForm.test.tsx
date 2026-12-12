@@ -1,4 +1,4 @@
-import { screen, within } from '@testing-library/react'
+import { fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { expect, test, vi } from 'vitest'
 import { fakeApi } from '../test/fakeApi'
@@ -78,7 +78,7 @@ test('an invalid purchase shows the API message', async () => {
 
 test('editing starts from the purchase, keeps its price and saves with PUT', async () => {
   const api = fakeApi({
-    'GET /treasury/titles': { body: [] }, // no longer on sale that day: the purchase's title still shows
+    'GET /treasury/titles': { body: TITLES },
     'PUT /treasury/1': { body: treasury() },
   })
   const onClose = vi.fn()
@@ -86,6 +86,7 @@ test('editing starts from the purchase, keeps its price and saves with PUT', asy
   const user = userEvent.setup()
 
   expect(screen.getByLabelText('Data da compra')).toHaveValue('2025-06-02')
+  expect(await screen.findByRole('option', { name: 'Tesouro Selic 2029' })).toBeInTheDocument()
   expect(screen.getByLabelText(/^Título/)).toHaveDisplayValue('Tesouro IPCA+ 2035')
   expect(screen.getByLabelText('Preço unitário (R$)')).toHaveValue('2300')
   const units = screen.getByLabelText(/^Quantidade/)
@@ -98,4 +99,27 @@ test('editing starts from the purchase, keeps its price and saves with PUT', asy
   expect(await api.sent('PUT /treasury/1')).toEqual([
     { kind: 'IPCA', maturity: '2035-05-15', start: '2025-06-02', quantity: '2', unit_price: '2300' },
   ])
+})
+
+
+test('a title not on sale on the chosen day is flagged and cannot be saved', async () => {
+  const api = fakeApi({
+    'GET /treasury/titles': (request) => {
+      const day = new URL(request.url).searchParams.get('day')
+      return { body: day === '2025-06-02' ? TITLES : [TITLES[1]] } // later: only the Selic
+    },
+  })
+  renderWithApp(<TreasuryForm purchase={treasury()} onClose={() => {}} />)
+  const user = userEvent.setup()
+  await screen.findByRole('option', { name: 'Tesouro Selic 2029' })
+  expect(screen.getByRole('button', { name: 'Salvar' })).toBeEnabled()
+
+  fireEvent.change(screen.getByLabelText('Data da compra'), { target: { value: '2024-01-02' } })
+  expect(await screen.findByText('O Tesouro IPCA+ 2035 não estava à venda em 02/01/2024. Escolha outra data ou outro título.')).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Salvar' })).toBeDisabled()
+
+  await user.selectOptions(screen.getByLabelText(/^Título/), 'Tesouro Selic 2029')
+  expect(screen.queryByText(/não estava à venda/)).not.toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Salvar' })).toBeEnabled()
+  expect(api.requests.some((r) => r.method === 'PUT')).toBe(false)
 })
