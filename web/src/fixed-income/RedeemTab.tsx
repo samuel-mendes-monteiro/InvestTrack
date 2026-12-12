@@ -31,14 +31,21 @@ export function RedeemTab({ onClose }: { onClose: () => void }) {
           ))}
         </select>
       </label>
-      <div className="available" aria-label="Disponível para resgate">
-        <span className="available-label">Disponível</span>
-        <strong className="available-value">{brl(investment.gross)} bruto</strong>
-        <span className="muted small" title="Líquido: depois de IR e IOF. Do último dia com CDI publicado.">
-          {`${brl(investment.net)} líquido`}
-          {investment.as_of && ` · ${brDate(investment.as_of)}`}
-        </span>
-      </div>
+      <section className="available" aria-label="Disponível para resgate">
+        <dl>
+          <div>
+            <dt>Disponível (bruto)</dt>
+            <dd>{brl(investment.gross)}</dd>
+          </div>
+          <div>
+            <dt>Líquido, após IR e IOF</dt>
+            <dd>{brl(investment.net)}</dd>
+          </div>
+        </dl>
+        {investment.as_of && (
+          <small className="muted">Em {brDate(investment.as_of)}, último dia com CDI publicado.</small>
+        )}
+      </section>
       {/* Keyed: another investment starts a clean form. */}
       <RedemptionForm key={investment.id} investment={investment} onDone={onClose} onCancel={onClose} />
     </div>
