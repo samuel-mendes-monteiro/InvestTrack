@@ -1,0 +1,11 @@
+{
+  "files.exclude": {
+    "**/__pycache__": true,
+    "**/.pytest_cache": true,
+    "**/.ruff_cache": true,
+    "**/.coverage": true,
+    "**/*.egg-info": true,
+    ".superpowers": true,
+    ".claude/worktrees": true
+  }
+}
