@@ -8,7 +8,8 @@ import pytest
 from investtrack.core.treasury import Title, TitleKind
 from investtrack.sources.tesouro import TreasuryPriceRow
 from investtrack.storage.market_data import StaticMarketData
-from tests.test_api import api_client, log_in
+from tests.test_api import api_client, log_in, op
+from tests.test_api import fixed as fixed_income
 
 MON, TUE, WED = date(2026, 3, 2), date(2026, 3, 3), date(2026, 3, 4)
 PRE = Title(TitleKind.PREFIXADO, date(2031, 1, 1))
@@ -269,3 +270,31 @@ def test_history_of_an_unknown_title_is_empty(client):
     params = {"kind": "SELIC", "maturity": "2099-03-01", "since": "2026-01-01"}
     body = client.get("/treasury/history", params=params).json()
     assert body["points"] == [] and body["changes"]["day"] is None
+
+
+def test_performance_of_a_wallet_and_of_geral_counts_everything_in_them():
+    # The accumulated return covers stocks, fixed income and Tesouro: of the
+    # selected wallet only, or of all wallets in Geral.
+    market = StaticMarketData(
+        closes={"PETR4": {MON: Decimal("10"), TUE: Decimal("11")}},
+        series={
+            "IBOV": {d: Decimal("100") for d in (date(2026, 2, 27), MON, TUE)},
+            "CDI": {MON: Decimal("1")},  # 1% on Monday: the LCI is worth 1010 on Tuesday
+        },
+        treasury={PRE: rows(PRE, {MON: "100", TUE: "110"})},
+        last_day=TUE,
+    )
+    with api_client(market_data=market) as c:
+        stocks = c.post("/wallets", json={"name": "Ações"}).json()["id"]
+        fixed = c.post("/wallets", json={"name": "Renda fixa"}).json()["id"]
+        c.post("/operations", json=op(qty="100", price="10", day="2026-03-02", wallet_id=stocks))
+        c.post("/fixed-income", json=fixed_income(wallet_id=fixed))
+        c.post("/treasury", json=purchase(quantity="1", unit_price="100", wallet_id=fixed))
+
+        def last(**params):
+            body = c.get("/performance", params=params).json()
+            return body["points"][-1]["value"], body["twr"]
+
+        assert last(wallet=stocks) == ("1100.00", "10.00")  # 100 x 11
+        assert last(wallet=fixed) == ("1120.00", "1.82")  # 1010 + 110, from 1000 + 100
+        assert last() == ("2220.00", "5.71")  # all of it, from 2100

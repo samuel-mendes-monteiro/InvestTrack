@@ -54,7 +54,8 @@ export function PerformanceCard({
         <PerformanceChart points={perf.points} height={chartHeight} />
       </div>
       <p className="chart-note">
-        Até o último fechamento oficial. Rentabilidade ponderada pelo tempo (TWR): aportes e vendas não distorcem o
+        Até o último fechamento oficial. Conta tudo da carteira selecionada (na Geral, de todas): ações, FIIs, ETFs,
+        renda fixa e Tesouro Direto. Rentabilidade ponderada pelo tempo (TWR): aportes e vendas não distorcem o
         resultado. Só a variação da cotação, com as taxas: os proventos ficam de fora, na página Proventos.
       </p>
       {footer}
