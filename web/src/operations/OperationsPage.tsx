@@ -137,6 +137,17 @@ function treasuryRows(t: TreasuryPurchase): Row[] {
       total: sale.gross,
       td: { purchase: t, sale: true, saleId: sale.id },
     })),
+    // Semiannual interest: money out like a sale, gross, on the units held the day before.
+    ...t.coupons.map((coupon) => ({
+      ...base,
+      key: `td-${t.id}-coupon-${coupon.date}`,
+      date: coupon.date,
+      type: 'Juros',
+      moneyIn: false,
+      quantity: coupon.quantity,
+      total: coupon.gross,
+      td: { purchase: t, sale: true },
+    })),
   ]
   if (t.status === 'MATURED') {
     rows.push({
@@ -325,7 +336,7 @@ export function OperationsPage() {
         <Metric
           label="Total vendido"
           value={brl(amounts(false))}
-          help="Quantidade × preço, menos as taxas. Inclui os resgates e vencimentos da renda fixa e as vendas e vencimentos do Tesouro, pelo valor bruto."
+          help="Quantidade × preço, menos as taxas. Inclui os resgates e vencimentos da renda fixa e as vendas, juros semestrais e vencimentos do Tesouro, pelo valor bruto."
         />
         <Metric
           label="Taxas pagas"

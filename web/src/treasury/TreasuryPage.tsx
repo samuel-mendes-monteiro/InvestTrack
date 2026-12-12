@@ -208,7 +208,67 @@ export function TreasuryPage() {
           </p>
         )}
       </section>
+
+      <Coupons purchases={all} />
     </div>
+  )
+}
+
+/**
+ * The semiannual interest (coupons) paid by the titles *com Juros
+ * Semestrais*, newest first, with the income tax withheld on each.
+ */
+function Coupons({ purchases }: { purchases: TreasuryPurchase[] }) {
+  const { brl } = usePrivateFormat()
+  const paid = purchases
+    .flatMap((t) => t.coupons.map((c) => ({ ...c, label: t.label, key: `${t.id}-${c.date}` })))
+    .sort((a, b) => b.date.localeCompare(a.date))
+  if (!paid.length) return null
+  const net = sumDecimals(paid.map((c) => c.net))
+
+  return (
+    <section className="card" aria-labelledby="coupons-title">
+      <div className="card-head">
+        <h2 id="coupons-title">Juros recebidos</h2>
+      </div>
+      <div className="table-wrap">
+        <table className="data" aria-label="Juros recebidos">
+          <thead>
+            <tr>
+              <th>Data</th>
+              <th>Título</th>
+              <th className="num">Qtd.</th>
+              <th className="num">Bruto</th>
+              <th className="num">IR</th>
+              <th className="num">Líquido</th>
+            </tr>
+          </thead>
+          <tbody>
+            {paid.map((c) => (
+              <tr key={c.key}>
+                <td>{brDate(c.date)}</td>
+                <th scope="row">
+                  {c.label}
+                  {c.estimated && (
+                    <span className="chip" title="Usa um IPCA ainda não publicado: o valor pode mudar um pouco.">
+                      estimativa
+                    </span>
+                  )}
+                </th>
+                <td className="num">{quantity(c.quantity)}</td>
+                <td className="num">{brl(c.gross)}</td>
+                <td className="num">{brl(c.ir)}</td>
+                <td className="num">{brl(c.net)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="muted small">
+        {brl(net)} líquidos no total. O IR é retido sobre o cupom inteiro, pela alíquota dos dias desde a compra; o Tesouro
+        desconta do primeiro cupom os juros que já tinham corrido na compra, então o IR dele aqui sai um pouco maior.
+      </p>
+    </section>
   )
 }
 

@@ -55,3 +55,36 @@ function oneYearAgo(): string {
   d.setFullYear(d.getFullYear() - 1)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
+
+
+test('lists the semiannual interest received, with its tax, and flags an estimate', async () => {
+  const js = treasury({
+    kind: 'IPCA_JS',
+    label: 'Tesouro IPCA+ com Juros Semestrais 2035',
+    coupons: [
+      { date: '2025-11-17', quantity: '1.5', gross: '44.10', ir: '9.92', net: '34.18', estimated: false },
+      { date: '2026-05-15', quantity: '1.5', gross: '45.00', ir: '7.88', net: '37.12', estimated: true },
+    ],
+  })
+  fakeApi({ 'GET /treasury': { body: [js] }, 'GET /treasury/history': { body: treasuryHistory() } })
+  renderWithApp(<TreasuryPage />)
+
+  const table = await screen.findByRole('table', { name: 'Juros recebidos' })
+  const rows = within(table).getAllByRole('row').slice(1) // newest first, after the header
+  expect(rows[0]).toHaveTextContent('15/05/2026')
+  expect(rows[0]).toHaveTextContent('Juros Semestrais 2035')
+  expect(rows[0]).toHaveTextContent('R$ 45,00')
+  expect(rows[0]).toHaveTextContent('R$ 7,88')
+  expect(rows[0]).toHaveTextContent('R$ 37,12')
+  expect(rows[0]).toHaveTextContent('estimativa')
+  expect(rows[1]).toHaveTextContent('17/11/2025')
+  expect(rows[1]).not.toHaveTextContent('estimativa')
+  expect(screen.getByText(/R\$ 71,30 líquidos/)).toBeInTheDocument()
+})
+
+test('without semiannual interest there is no interest table', async () => {
+  fakeApi({ 'GET /treasury': { body: [treasury()] }, 'GET /treasury/history': { body: treasuryHistory() } })
+  renderWithApp(<TreasuryPage />)
+  await screen.findByRole('table', { name: 'Suas compras' })
+  expect(screen.queryByRole('table', { name: 'Juros recebidos' })).not.toBeInTheDocument()
+})

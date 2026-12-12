@@ -530,3 +530,23 @@ test('a Tesouro sale can be undone from the history', async () => {
   await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Desfazer venda' }))
   await expect.poll(() => api.requests.some((r) => r.method === 'DELETE' && r.url.endsWith('/treasury/5/sales/8'))).toBe(true)
 })
+
+test('Tesouro semiannual interest joins the history as money out, gross, with nothing to edit', async () => {
+  const withCoupon = treasury({
+    ...TESOURO,
+    kind: 'IPCA_JS',
+    label: 'Tesouro IPCA+ com Juros Semestrais 2035',
+    coupons: [{ date: '2026-05-15', quantity: '1.5', gross: '45.00', ir: '7.88', net: '37.12', estimated: false }],
+  })
+  fakeApi({ 'GET /operations': { body: [] }, 'GET /treasury': { body: [withCoupon] }, 'GET /stock-events': { body: [] } })
+  renderWithApp(<OperationsPage />)
+  const metric = (label: string) => screen.getByText(label, { selector: '.metric-label' }).parentElement!
+
+  const row = await screen.findByRole('row', { name: /15\/05\/2026/ })
+  expect(row).toHaveTextContent('Juros')
+  expect(row).toHaveTextContent('15/05/2026')
+  expect(row).toHaveTextContent('1,5')
+  expect(row).toHaveTextContent('R$ 45,00')
+  expect(within(row).queryByRole('button')).not.toBeInTheDocument()
+  expect(metric('Total vendido')).toHaveTextContent('R$ 1.245,00') // the sale and the coupon
+})
