@@ -54,7 +54,9 @@ const parsed = (text: string): string | null => {
  * units or the total in reais, and the other one follows: a total buys whole
  * hundredths of a title, rounded down. With `purchase`, it edits that
  * purchase: it starts from what was paid, at the price paid, and its wallet
- * and sales stay.
+ * and sales stay. "Ajustar preço" lets the price match the broker's statement
+ * (the Tesouro may reprice during the day, and an order after hours takes the
+ * next business day's price).
  */
 export function TreasuryForm({ onClose, purchase }: { onClose: () => void; purchase?: TreasuryPurchase }) {
   const today = todayIso()
@@ -65,6 +67,8 @@ export function TreasuryForm({ onClose, purchase }: { onClose: () => void; purch
     field: 'units',
     text: purchase ? asTyped(purchase.quantity) : '',
   })
+  // null: the day's price (or the price paid, when editing). Text: the user's own.
+  const [custom, setCustom] = useState<string | null>(null)
   const [invalid, setInvalid] = useState<string | null>(null)
   const titles = useTreasuryTitles(start)
   const create = useCreateTreasury()
@@ -82,7 +86,8 @@ export function TreasuryForm({ onClose, purchase }: { onClose: () => void; purch
   const onSale = title != null && fetched.some((t) => keyOf(t) === keyOf(title))
   // Editing the same title on the same day keeps the price that was paid.
   const unchanged = purchase && title && keyOf(title) === keyOf(purchase) && start === purchase.start
-  const price = title ? (unchanged ? purchase.unit_price : title.pu_buy) : null
+  const dayPrice = title ? (unchanged ? purchase.unit_price : title.pu_buy) : null
+  const price = custom != null ? parsed(custom) : dayPrice
 
   const entered = parsed(typed.text)
   const units = entered && price ? (typed.field === 'units' ? entered : unitsFor(entered, price)) : null
@@ -102,7 +107,7 @@ export function TreasuryForm({ onClose, purchase }: { onClose: () => void; purch
         maturity: title.maturity,
         start,
         quantity: units ?? decimalField('Quantidade', unitsText),
-        unit_price: price!,
+        unit_price: custom != null ? decimalField('Preço por título', custom) : dayPrice!,
       }
     } catch (e) {
       setInvalid((e as Error).message)
@@ -125,19 +130,37 @@ export function TreasuryForm({ onClose, purchase }: { onClose: () => void; purch
         </label>
         <label>
           Título
-          <select value={title ? keyOf(title) : ''} onChange={(e) => setChosen(e.target.value)} disabled={!list.length}>
+          <select value={title ? keyOf(title) : ''} onChange={(e) => {
+              setChosen(e.target.value)
+              setCustom(null) // another title has its own price
+            }} disabled={!list.length}>
             {list.map((t) => (
               <option key={keyOf(t)} value={keyOf(t)}>
                 {t.label}
               </option>
             ))}
           </select>
-          {title && price && (
+          {title && dayPrice && custom == null && (
             <small>
-              {brl(price)} por título{titleRate(title) && ` · taxa do dia: ${titleRate(title)}`}
+              {brl(dayPrice)} por título{titleRate(title) && ` · taxa do dia: ${titleRate(title)}`}{' '}
+              <button type="button" className="link" onClick={() => setCustom(asTyped(dayPrice))}>
+                Ajustar preço
+              </button>
             </small>
           )}
         </label>
+        {custom != null && (
+          <label>
+            Preço por título (R$)
+            <input inputMode="decimal" value={custom} onChange={(e) => setCustom(e.target.value)} />
+            <small>
+              O do seu extrato.{' '}
+              <button type="button" className="link" onClick={() => setCustom(null)}>
+                Usar o preço do dia
+              </button>
+            </small>
+          </label>
+        )}
         <label>
           Quantidade
           <input

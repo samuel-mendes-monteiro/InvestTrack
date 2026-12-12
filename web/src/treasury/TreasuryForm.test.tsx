@@ -161,3 +161,35 @@ test('a title not on sale on the chosen day is flagged and cannot be saved', asy
   expect(screen.getByRole('button', { name: 'Salvar' })).toBeEnabled()
   expect(api.requests.some((r) => r.method === 'PUT')).toBe(false)
 })
+
+test('the price can be adjusted to the statement, and put back to the day', async () => {
+  const api = fakeApi({
+    'GET /treasury/titles': { body: TITLES },
+    'POST /treasury': { status: 201, body: {} },
+  })
+  const onClose = vi.fn()
+  renderWithApp(<NewOperationDialog onClose={onClose} />)
+  const { user, dialog } = await openTreasury()
+  await within(dialog).findByRole('option', { name: 'Tesouro IPCA+ 2035' })
+  await user.type(within(dialog).getByLabelText(/^Quantidade/), '1')
+  expect(within(dialog).queryByLabelText(/^Preço por título/)).not.toBeInTheDocument()
+
+  await user.click(within(dialog).getByRole('button', { name: 'Ajustar preço' }))
+  const price = within(dialog).getByLabelText(/^Preço por título/)
+  expect(price).toHaveValue('2624,47')
+  await user.clear(price)
+  await user.type(price, '2630')
+  expect(within(dialog).getByLabelText(/^Valor total/)).toHaveValue('2.630,00')
+
+  await user.click(within(dialog).getByRole('button', { name: 'Usar o preço do dia' }))
+  expect(within(dialog).queryByLabelText(/^Preço por título/)).not.toBeInTheDocument()
+  expect(within(dialog).getByLabelText(/^Valor total/)).toHaveValue('2.624,47')
+
+  await user.click(within(dialog).getByRole('button', { name: 'Ajustar preço' }))
+  await user.clear(within(dialog).getByLabelText(/^Preço por título/))
+  await user.type(within(dialog).getByLabelText(/^Preço por título/), '2630')
+  await user.click(within(dialog).getByRole('button', { name: 'Registrar' }))
+  await vi.waitFor(() => expect(onClose).toHaveBeenCalled())
+  const [sent] = await api.sent('POST /treasury')
+  expect(sent).toMatchObject({ kind: 'IPCA', quantity: '1', unit_price: '2630' })
+})
