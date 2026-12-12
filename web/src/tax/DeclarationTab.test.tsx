@@ -67,8 +67,9 @@ function declaration(overrides: Partial<Declaration> = {}): Declaration {
         cnpj: null,
       },
     ],
-    isentos: [{ line: '09', cnpj: '33000167000101', name: 'PETROBRAS', tickers: ['PETR4'], fixed_income_ids: [], cnpj_corrected: false, amount: '45.12' }],
-    exclusiva: [{ line: '10', cnpj: null, name: 'ITAUSA', tickers: ['ITSA4'], fixed_income_ids: [], cnpj_corrected: false, amount: '18.08' }],
+    treasury: [],
+    isentos: [{ line: '09', cnpj: '33000167000101', name: 'PETROBRAS', tickers: ['PETR4'], fixed_income_ids: [], treasury_ids: [], cnpj_corrected: false, amount: '45.12' }],
+    exclusiva: [{ line: '10', cnpj: null, name: 'ITAUSA', tickers: ['ITSA4'], fixed_income_ids: [], treasury_ids: [], cnpj_corrected: false, amount: '18.08' }],
     variable_income: Array.from({ length: 12 }, (_, i) => row(i + 1)),
     warnings: [],
     ...overrides,
@@ -211,7 +212,7 @@ test('Renda Variável splits Comum and FII and links months before the start to 
     }),
     ...Array.from({ length: 9 }, (_, i) => row(i + 4)),
   ]
-  routes(declaration({ variable_income: rows, warnings: [{ code: 'BEFORE_START', months: rows.slice(0, 2).map((r) => r.month), tickers: [], fixed_income_ids: [] }] }))
+  routes(declaration({ variable_income: rows, warnings: [{ code: 'BEFORE_START', months: rows.slice(0, 2).map((r) => r.month), tickers: [], fixed_income_ids: [], treasury_ids: [] }] }))
   const user = await openTab()
 
   const table = await screen.findByRole('table', { name: 'Renda Variável por mês' })
@@ -228,7 +229,7 @@ test('Renda Variável splits Comum and FII and links months before the start to 
 })
 
 test('says the months before the first sale were not calculated when the opening was never saved', async () => {
-  routes(declaration({ warnings: [{ code: 'BEFORE_START', months: [`${THIS_YEAR}-01-01`], tickers: [], fixed_income_ids: [] }] }), {
+  routes(declaration({ warnings: [{ code: 'BEFORE_START', months: [`${THIS_YEAR}-01-01`], tickers: [], fixed_income_ids: [], treasury_ids: [] }] }), {
     'GET /tax/settings': { body: { start_month: null, comum_loss: '0.00', fii_loss: '0.00' } },
   })
   const user = await openTab()
@@ -251,12 +252,12 @@ test('offers years back to the first purchase or investment, never a future one'
 })
 
 test('asks the bank CNPJ of investments redeemed within the year, which have no Bens item', async () => {
-  const redeemed = { line: '06', cnpj: null, name: 'CDB Banco Y', tickers: [], fixed_income_ids: [9, 10], cnpj_corrected: false, amount: '30.00' }
+  const redeemed = { line: '06', cnpj: null, name: 'CDB Banco Y', tickers: [], fixed_income_ids: [9, 10], treasury_ids: [], cnpj_corrected: false, amount: '30.00' }
   const api = routes(
     declaration({
       fixed_income: [],
       exclusiva: [redeemed],
-      warnings: [{ code: 'MISSING_CNPJ', tickers: [], fixed_income_ids: [9, 10], months: [] }],
+      warnings: [{ code: 'MISSING_CNPJ', tickers: [], fixed_income_ids: [9, 10], treasury_ids: [], months: [] }],
     }),
     {
       // Only the full list knows their names.
@@ -287,7 +288,7 @@ test('says the year has not started when the API refuses it', async () => {
 })
 
 test('warns of bonus shares without a cost and links to the operations page', async () => {
-  routes(declaration({ warnings: [{ code: 'BONUS_COST_MISSING', tickers: ['ITSA4', 'PETR4'], fixed_income_ids: [], months: [] }] }))
+  routes(declaration({ warnings: [{ code: 'BONUS_COST_MISSING', tickers: ['ITSA4', 'PETR4'], fixed_income_ids: [], treasury_ids: [], months: [] }] }))
   await openTab()
 
   const note = await screen.findByText(
@@ -309,7 +310,7 @@ test('offers to delete a CNPJ only when it is the user correction', async () => 
   routes(
     declaration({
       assets: [asset(), asset({ ticker: 'VALE3', cnpj: '33592510000154', cnpj_corrected: true, name: 'VALE' })],
-      isentos: [{ line: '09', cnpj: '60746948000112', name: 'ITAUSA', tickers: ['ITSA4'], fixed_income_ids: [], cnpj_corrected: true, amount: '1.00' }],
+      isentos: [{ line: '09', cnpj: '60746948000112', name: 'ITAUSA', tickers: ['ITSA4'], fixed_income_ids: [], treasury_ids: [], cnpj_corrected: true, amount: '1.00' }],
     }),
   )
   const user = await openTab()

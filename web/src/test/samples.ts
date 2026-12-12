@@ -35,6 +35,7 @@ export function portfolio(
       income: '45.10',
       income_pending: '0.00',
       fixed_income: '0.00',
+      treasury: '0.00',
       ...totals,
     },
     syncing: false,

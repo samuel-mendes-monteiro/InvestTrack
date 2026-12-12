@@ -8,6 +8,13 @@ import { sumDecimals } from '../format'
  * a smaller, wrong total.
  */
 export function netWorth(totals: Schemas['PortfolioTotals']): string | null {
-  if (totals.current_value == null || totals.fixed_income == null) return null
-  return sumDecimals([totals.current_value, totals.fixed_income])
+  const fixed = fixedIncome(totals)
+  if (totals.current_value == null || fixed == null) return null
+  return sumDecimals([totals.current_value, fixed])
+}
+
+/** Fixed income and Tesouro Direto together, net: what the screens call "renda fixa". */
+export function fixedIncome(totals: Schemas['PortfolioTotals']): string | null {
+  if (totals.fixed_income == null || totals.treasury == null) return null
+  return sumDecimals([totals.fixed_income, totals.treasury])
 }

@@ -248,6 +248,29 @@ export function useCreateFixedIncome() {
   })
 }
 
+export type TreasuryInput = Omit<Schemas['TreasuryCreate'], 'wallet_id'>
+
+/** Titles on sale on `day`, with their price and rate, for the purchase form. */
+export function useTreasuryTitles(day: string) {
+  return useQuery({
+    queryKey: ['treasury-titles', day],
+    queryFn: () => call(api.GET('/api/treasury/titles', { params: { query: { day } } })),
+    enabled: /^\d{4}-\d{2}-\d{2}$/.test(day),
+    // The first time, the API downloads the Tesouro's file in the background:
+    // ask again until the titles arrive.
+    refetchInterval: (query) => (query.state.data?.length === 0 ? 5000 : false),
+  })
+}
+
+export function useCreateTreasury() {
+  const invalidate = useInvalidateAll()
+  const wallet = useSelectedWallet()
+  return useMutation({
+    mutationFn: (body: TreasuryInput) => call(api.POST('/api/treasury', { body: { ...body, wallet_id: wallet } })),
+    onSuccess: invalidate,
+  })
+}
+
 export function useUpdateFixedIncome() {
   const invalidate = useInvalidateAll()
   return useMutation({

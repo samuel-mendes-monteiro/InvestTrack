@@ -2,18 +2,20 @@ import { useState } from 'react'
 import { Modal } from '../components/Modal'
 import { FixedIncomeForm } from '../fixed-income/FixedIncomeForm'
 import { OperationFields } from './OperationForm'
+import { TreasuryForm } from './TreasuryForm'
 
-export type Kind = 'stock' | 'fixed-income'
+export type Kind = 'stock' | 'fixed-income' | 'treasury'
 
 const KINDS: { value: Kind; label: string }[] = [
   { value: 'stock', label: 'Bolsa' }, // ações, FIIs, ETFs e BDRs
   { value: 'fixed-income', label: 'Renda fixa' },
+  { value: 'treasury', label: 'Tesouro Direto' },
 ]
 
 /**
- * The "Nova operação" button's dialog: a trade on the exchange or a fixed
- * income investment. One frame for both, so switching doesn't close and
- * reopen the dialog (focus and scroll stay put).
+ * The "Nova operação" button's dialog: a trade on the exchange, a fixed
+ * income investment or a Tesouro Direto purchase. One frame for all, so
+ * switching doesn't close and reopen the dialog (focus and scroll stay put).
  */
 export function NewOperationDialog({
   onClose,
@@ -34,7 +36,9 @@ export function NewOperationDialog({
           </button>
         ))}
       </div>
-      {kind === 'stock' ? <OperationFields onClose={onClose} /> : <FixedIncomeForm onClose={onClose} />}
+      {kind === 'stock' && <OperationFields onClose={onClose} />}
+      {kind === 'fixed-income' && <FixedIncomeForm onClose={onClose} />}
+      {kind === 'treasury' && <TreasuryForm onClose={onClose} />}
     </Modal>
   )
 }
