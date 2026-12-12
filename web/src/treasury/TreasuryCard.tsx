@@ -1,12 +1,9 @@
-import { useState } from 'react'
 import { Link } from 'react-router'
-import { useDeleteTreasury, useTreasury, type TreasuryPurchase } from '../api/queries'
-import { Modal } from '../components/Modal'
-import { useConfirm } from '../components/useConfirm'
+import { useTreasury } from '../api/queries'
 import { brDate, isZero, pct, quantity, sumDecimals, toneOf } from '../format'
 import { usePrivateFormat } from '../privacy'
 import { rateText } from './rate'
-import { TreasuryForm } from './TreasuryForm'
+import { usePurchaseActions } from './usePurchaseActions'
 
 /**
  * Tesouro Direto on the Carteira, under the fixed income: each purchase with
@@ -16,10 +13,7 @@ import { TreasuryForm } from './TreasuryForm'
 export function TreasuryCard() {
   const { brl } = usePrivateFormat()
   const purchases = useTreasury()
-  const remove = useDeleteTreasury()
-  const confirm = useConfirm()
-  // The id, not the object: the dialog must show the refetched purchase.
-  const [editingId, setEditingId] = useState<number | null>(null)
+  const actions = usePurchaseActions(purchases.data ?? [])
 
   if (purchases.isPending) return null // the rest of the Carteira shows meanwhile
   if (purchases.isError) return <p className="alert error">{purchases.error.message}</p>
@@ -27,16 +21,10 @@ export function TreasuryCard() {
   const all = purchases.data
   if (!all.length) return null
   const active = all.filter((t) => t.status === 'ACTIVE')
-  const editing = all.find((t) => t.id === editingId)
   // Unknown if any value is unknown: a partial sum shown as the total would be wrong.
   const total = (key: 'principal' | 'gross' | 'net') => {
     const values = active.map((t) => t[key])
     return values.every((v) => v != null) ? sumDecimals(values as string[]) : null
-  }
-
-  async function ask(t: TreasuryPurchase) {
-    const message = `${t.label} comprado em ${brDate(t.start)}, com as vendas dele. Isso não pode ser desfeito.`
-    if (await confirm({ title: 'Apagar compra?', message, confirmLabel: 'Apagar' })) remove.mutate(t.id)
   }
 
   return (
@@ -45,11 +33,7 @@ export function TreasuryCard() {
         <h2 id="treasury-title">Tesouro Direto</h2>
         <Link to="/tesouro">Ver variações</Link>
       </div>
-      {remove.isError && (
-        <p className="alert error" role="alert">
-          Não foi possível apagar: {remove.error.message}
-        </p>
-      )}
+      {actions.error}
       {all.some((t) => t.as_of == null) && (
         <p className="alert warning">Aguardando os preços do Tesouro. Os valores aparecem sozinhos em instantes.</p>
       )}
@@ -105,19 +89,7 @@ export function TreasuryCard() {
                 </td>
                 <td className={`num ${toneOf(t.gross_return) ?? ''}`}>{pct(t.gross_return)}</td>
                 <td>
-                  <div className="row-actions">
-                    <button onClick={() => setEditingId(t.id)} aria-label={`Editar ${t.label}`}>
-                      Editar
-                    </button>
-                    <button
-                      className="danger"
-                      onClick={() => ask(t)}
-                      disabled={remove.isPending}
-                      aria-label={`Apagar ${t.label}`}
-                    >
-                      Apagar
-                    </button>
-                  </div>
+                  {actions.buttons(t)}
                 </td>
               </tr>
             ))}
@@ -128,11 +100,7 @@ export function TreasuryCard() {
         Pelo preço de recompra do último dia publicado pelo Tesouro. Custódia da B3 de 0,20% a.a. (o Tesouro Selic é
         isento até R$ 10 mil); IR e IOF como num CDB.
       </p>
-      {editing && (
-        <Modal title={`Editar ${editing.label}`} onClose={() => setEditingId(null)}>
-          <TreasuryForm key={editing.id} purchase={editing} onClose={() => setEditingId(null)} />
-        </Modal>
-      )}
+      {actions.dialog}
     </section>
   )
 }

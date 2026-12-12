@@ -5,6 +5,7 @@ import { Metric } from '../components/Metric'
 import { brDate, pct, quantity, sumDecimals, todayIso, toneOf } from '../format'
 import { usePrivateFormat } from '../privacy'
 import { payingInstallments, rateText } from './rate'
+import { usePurchaseActions } from './usePurchaseActions'
 
 type Period = '1M' | '6M' | '1Y' | 'BUY'
 
@@ -53,6 +54,7 @@ export function TreasuryPage() {
   const ofTitle = title ? held.filter((t) => keyOf(t) === keyOf(title)) : []
   const since = title ? sinceOf(period, ofTitle) : todayIso()
   const history = useTreasuryHistory(title, since)
+  const actions = usePurchaseActions(all)
 
   if (purchases.isPending) return <p className="muted">Carregando o Tesouro…</p>
   if (purchases.isError) return <p className="alert error">{purchases.error.message}</p>
@@ -160,6 +162,7 @@ export function TreasuryPage() {
         <div className="card-head">
           <h2 id="purchases-title">Suas compras</h2>
         </div>
+        {actions.error}
         <div className="table-wrap">
           <table className="data compact-table" aria-label="Suas compras">
             <thead>
@@ -170,6 +173,9 @@ export function TreasuryPage() {
                 <th className="num">Preço hoje</th>
                 <th className="num">Variação</th>
                 <th className="num">Líquido</th>
+                <th>
+                  <span className="sr-only">Ações</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -195,6 +201,7 @@ export function TreasuryPage() {
                   <td className="num">{brl(t.price)}</td>
                   <td className={`num ${toneOf(t.gross_return) ?? ''}`}>{pct(t.gross_return)}</td>
                   <td className="num">{brl(t.net)}</td>
+                  <td>{actions.buttons(t)}</td>
                 </tr>
               ))}
             </tbody>
@@ -209,6 +216,7 @@ export function TreasuryPage() {
       </section>
 
       <Coupons purchases={all} />
+      {actions.dialog}
     </div>
   )
 }

@@ -101,8 +101,29 @@ test('the purchases fit in fewer columns: date and rate under the title', async 
     'Preço hoje',
     'Variação',
     'Líquido',
+    'Ações',
   ])
   expect(within(table).getByRole('row', { name: /Tesouro IPCA\+ 2035/ })).toHaveTextContent(
     '02/06/2025 · IPCA + 7,16% a.a.',
   )
+})
+
+test('a purchase can be edited and deleted from the page, as on the Carteira', async () => {
+  const api = fakeApi({
+    'GET /treasury': { body: [treasury()] },
+    'GET /treasury/history': { body: treasuryHistory() },
+    'GET /treasury/titles': { body: [] },
+    'DELETE /treasury/1': { status: 204 },
+  })
+  renderWithApp(<TreasuryPage />)
+  const user = userEvent.setup()
+
+  await user.click(await screen.findByRole('button', { name: 'Editar Tesouro IPCA+ 2035' }))
+  const dialog = screen.getByRole('dialog', { name: 'Editar Tesouro IPCA+ 2035' })
+  expect(within(dialog).getByLabelText('Data da compra')).toHaveValue('2025-06-02')
+  await user.click(within(dialog).getByRole('button', { name: 'Cancelar' }))
+
+  await user.click(screen.getByRole('button', { name: 'Apagar Tesouro IPCA+ 2035' }))
+  await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Apagar' }))
+  await expect.poll(() => api.requests.some((r) => r.method === 'DELETE')).toBe(true)
 })
