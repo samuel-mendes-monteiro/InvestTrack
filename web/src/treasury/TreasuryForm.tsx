@@ -7,7 +7,7 @@ import {
   type TreasuryInput,
   type TreasuryPurchase,
 } from '../api/queries'
-import { brDate, decimalField, quantity, todayIso } from '../format'
+import { brDate, brDecimal, brl, decimalField, multiplyDecimals, parseDecimal, quantity, todayIso } from '../format'
 import { WalletLine } from '../wallets/WalletLine'
 import { rateText } from './rate'
 
@@ -20,20 +20,51 @@ const titleRate = (t: Title) => rateText(t.kind, t.rate_buy)
 // Shown as typed in Brazil ("2624,47"), not as the API sends it ("2624.47").
 const asTyped = (value: string) => quantity(value).replace(/\./g, '')
 
+/** The Tesouro takes no purchase under R$ 30 (and none under 0,01 título). */
+const MINIMUM = '30'
+
+/** A decimal string times 10^8, truncated: enough places for a price and a quantity. */
+function scaled(value: string): bigint {
+  const [whole, fraction = ''] = value.replace('-', '').split('.')
+  return BigInt(whole + fraction.padEnd(8, '0').slice(0, 8))
+}
+
+/** How many hundredths of a title `total` buys at `price`, rounded down, e.g. "0.38". */
+function unitsFor(total: string, price: string): string {
+  const hundredths = (scaled(total) * 100n) / scaled(price)
+  const digits = hundredths.toString().padStart(3, '0')
+  return `${digits.slice(0, -2)}.${digits.slice(-2)}`.replace(/\.?0+$/, '')
+}
+
+/** What `units` cost at `price`, in reais (rounded to cents when shown). */
+const costOf = (units: string, price: string) => multiplyDecimals(units, price)
+
+const parsed = (text: string): string | null => {
+  try {
+    return text.trim() ? parseDecimal(text) : null
+  } catch {
+    return null
+  }
+}
+
 /**
  * A Tesouro Direto purchase, inside NewOperationDialog. The titles come from
- * the Tesouro's own prices for the purchase day, and picking one fills in
- * that day's price (editable: the user may have paid a little more or less).
- * With `purchase`, it edits that purchase: it starts from what was paid, and
- * its wallet and sales stay.
+ * the Tesouro's own prices for the purchase day, and the purchase is made at
+ * that day's price, as on the Tesouro's site. The user types either the
+ * units or the total in reais, and the other one follows: a total buys whole
+ * hundredths of a title, rounded down. With `purchase`, it edits that
+ * purchase: it starts from what was paid, at the price paid, and its wallet
+ * and sales stay.
  */
 export function TreasuryForm({ onClose, purchase }: { onClose: () => void; purchase?: TreasuryPurchase }) {
   const today = todayIso()
   const [start, setStart] = useState(purchase?.start ?? today)
   const [chosen, setChosen] = useState<string | null>(purchase ? keyOf(purchase) : null)
-  const [count, setCount] = useState(purchase ? asTyped(purchase.quantity) : '')
-  // null: the title's price, untouched. Editing keeps the price paid.
-  const [price, setPrice] = useState<string | null>(purchase ? asTyped(purchase.unit_price) : null)
+  // What the user typed last, units or reais; the other field follows it.
+  const [typed, setTyped] = useState<{ field: 'units' | 'total'; text: string }>({
+    field: 'units',
+    text: purchase ? asTyped(purchase.quantity) : '',
+  })
   const [invalid, setInvalid] = useState<string | null>(null)
   const titles = useTreasuryTitles(start)
   const create = useCreateTreasury()
@@ -49,12 +80,16 @@ export function TreasuryForm({ onClose, purchase }: { onClose: () => void; purch
   const title = list.find((t) => keyOf(t) === chosen) ?? list[0]
   // Only a title the Tesouro sold on that day can be bought on it.
   const onSale = title != null && fetched.some((t) => keyOf(t) === keyOf(title))
-  const shownPrice = price ?? (title ? asTyped(title.pu_buy) : '')
+  // Editing the same title on the same day keeps the price that was paid.
+  const unchanged = purchase && title && keyOf(title) === keyOf(purchase) && start === purchase.start
+  const price = title ? (unchanged ? purchase.unit_price : title.pu_buy) : null
 
-  function pick(key: string) {
-    setChosen(key)
-    setPrice(null) // a new title brings its own price
-  }
+  const entered = parsed(typed.text)
+  const units = entered && price ? (typed.field === 'units' ? entered : unitsFor(entered, price)) : null
+  const cost = units && price ? costOf(units, price) : null
+  const unitsText = typed.field === 'units' ? typed.text : units ? quantity(units) : ''
+  const totalText = typed.field === 'total' ? typed.text : cost ? brDecimal(cost) : ''
+  const tooSmall = cost != null && scaled(cost) < scaled(MINIMUM)
 
   function submit(event: FormEvent) {
     event.preventDefault()
@@ -66,8 +101,8 @@ export function TreasuryForm({ onClose, purchase }: { onClose: () => void; purch
         kind: title.kind,
         maturity: title.maturity,
         start,
-        quantity: decimalField('Quantidade', count),
-        unit_price: decimalField('Preço unitário', shownPrice),
+        quantity: units ?? decimalField('Quantidade', unitsText),
+        unit_price: price!,
       }
     } catch (e) {
       setInvalid((e as Error).message)
@@ -90,25 +125,47 @@ export function TreasuryForm({ onClose, purchase }: { onClose: () => void; purch
         </label>
         <label>
           Título
-          <select value={title ? keyOf(title) : ''} onChange={(e) => pick(e.target.value)} disabled={!list.length}>
+          <select value={title ? keyOf(title) : ''} onChange={(e) => setChosen(e.target.value)} disabled={!list.length}>
             {list.map((t) => (
               <option key={keyOf(t)} value={keyOf(t)}>
                 {t.label}
               </option>
             ))}
           </select>
-          {title && titleRate(title) && <small>Taxa do dia: {titleRate(title)}</small>}
+          {title && price && (
+            <small>
+              {brl(price)} por título{titleRate(title) && ` · taxa do dia: ${titleRate(title)}`}
+            </small>
+          )}
         </label>
         <label>
           Quantidade
-          <input inputMode="decimal" value={count} onChange={(e) => setCount(e.target.value)} placeholder="1,5" />
+          <input
+            inputMode="decimal"
+            value={unitsText}
+            onChange={(e) => setTyped({ field: 'units', text: e.target.value })}
+            placeholder="0,5"
+          />
           <small>Em centésimos de título, como no Tesouro.</small>
         </label>
         <label>
-          Preço unitário (R$)
-          <input inputMode="decimal" value={shownPrice} onChange={(e) => setPrice(e.target.value)} />
+          Valor total (R$)
+          <input
+            inputMode="decimal"
+            value={totalText}
+            onChange={(e) => setTyped({ field: 'total', text: e.target.value })}
+            placeholder="1.000,00"
+          />
+          {typed.field === 'total' && units && cost && (
+            <small>{`${quantity(units)} título(s) saem por ${brl(cost)}.`}</small>
+          )}
         </label>
       </div>
+      {tooSmall && (
+        <p className="alert warning" role="status">
+          O Tesouro só aceita compras a partir de {brl(MINIMUM)}.
+        </p>
+      )}
       {titles.isSuccess && fetched.length > 0 && title && !onSale && (
         <p className="alert warning" role="status">
           O {title.label} não estava à venda em {brDate(start)}. Escolha outra data ou outro título.
@@ -127,7 +184,7 @@ export function TreasuryForm({ onClose, purchase }: { onClose: () => void; purch
         <button type="button" onClick={onClose}>
           Cancelar
         </button>
-        <button type="submit" className="primary" disabled={saving.isPending || !onSale}>
+        <button type="submit" className="primary" disabled={saving.isPending || !onSale || tooSmall}>
           {purchase ? 'Salvar' : 'Registrar'}
         </button>
       </div>

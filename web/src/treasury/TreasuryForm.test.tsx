@@ -19,7 +19,7 @@ async function openTreasury() {
   return { user, dialog }
 }
 
-test('a Tesouro purchase pre-fills the price of the chosen title', async () => {
+test('a Tesouro purchase uses the price of the chosen title, and the units fill the total', async () => {
   const api = fakeApi({
     'GET /treasury/titles': { body: TITLES },
     'POST /treasury': { status: 201, body: {} },
@@ -31,14 +31,51 @@ test('a Tesouro purchase pre-fills the price of the chosen title', async () => {
   const title = within(dialog).getByLabelText(/^Título/)
   await within(dialog).findByRole('option', { name: 'Tesouro Selic 2029' })
   await user.selectOptions(title, 'Tesouro Selic 2029')
-  expect(within(dialog).getByLabelText('Preço unitário (R$)')).toHaveValue('20476,77')
+  expect(within(dialog).queryByLabelText(/Preço unitário/)).not.toBeInTheDocument()
+  expect(within(dialog).getByText(/R\$ 20\.476,77 por título/)).toBeInTheDocument()
   expect(within(dialog).getByText(/Selic \+ 0,05% a\.a\./)).toBeInTheDocument()
-  await user.type(within(dialog).getByLabelText(/^Quantidade/), '0,5')
+  await user.type(within(dialog).getByLabelText(/^Quantidade/), '2')
+  expect(within(dialog).getByLabelText(/^Valor total/)).toHaveValue('40.953,54')
   await user.click(within(dialog).getByRole('button', { name: 'Registrar' }))
 
   await vi.waitFor(() => expect(onClose).toHaveBeenCalled())
   const [sent] = await api.sent('POST /treasury')
-  expect(sent).toMatchObject({ kind: 'SELIC', maturity: '2029-03-01', quantity: '0.5', unit_price: '20476.77', wallet_id: null })
+  expect(sent).toMatchObject({ kind: 'SELIC', maturity: '2029-03-01', quantity: '2', unit_price: '20476.77', wallet_id: null })
+})
+
+test('a total fills the units, in whole hundredths, and says what is really bought', async () => {
+  const api = fakeApi({
+    'GET /treasury/titles': { body: TITLES },
+    'POST /treasury': { status: 201, body: {} },
+  })
+  const onClose = vi.fn()
+  renderWithApp(<NewOperationDialog onClose={onClose} />)
+  const { user, dialog } = await openTreasury()
+  await within(dialog).findByRole('option', { name: 'Tesouro IPCA+ 2035' })
+
+  await user.type(within(dialog).getByLabelText(/^Valor total/), '1000')
+  expect(within(dialog).getByLabelText(/^Quantidade/)).toHaveValue('0,38')
+  expect(within(dialog).getByText('0,38 título(s) saem por R$ 997,30.')).toBeInTheDocument()
+  await user.click(within(dialog).getByRole('button', { name: 'Registrar' }))
+
+  await vi.waitFor(() => expect(onClose).toHaveBeenCalled())
+  const [sent] = await api.sent('POST /treasury')
+  expect(sent).toMatchObject({ kind: 'IPCA', quantity: '0.38', unit_price: '2624.47' })
+})
+
+test('a purchase under R$ 30 is flagged and cannot be registered', async () => {
+  fakeApi({ 'GET /treasury/titles': { body: TITLES } })
+  renderWithApp(<NewOperationDialog onClose={() => {}} />)
+  const { user, dialog } = await openTreasury()
+  await within(dialog).findByRole('option', { name: 'Tesouro IPCA+ 2035' })
+
+  await user.type(within(dialog).getByLabelText(/^Quantidade/), '0,01') // R$ 26,24
+  expect(within(dialog).getByText(/a partir de R\$ 30,00/)).toBeInTheDocument()
+  expect(within(dialog).getByRole('button', { name: 'Registrar' })).toBeDisabled()
+
+  await user.type(within(dialog).getByLabelText(/^Quantidade/), '{Backspace}2') // 0,02: R$ 52,49
+  expect(within(dialog).queryByText(/a partir de R\$ 30,00/)).not.toBeInTheDocument()
+  expect(within(dialog).getByRole('button', { name: 'Registrar' })).toBeEnabled()
 })
 
 test('the titles follow the purchase date', async () => {
@@ -70,7 +107,7 @@ test('an invalid purchase shows the API message', async () => {
   renderWithApp(<NewOperationDialog onClose={() => {}} />)
   const { user, dialog } = await openTreasury()
   await within(dialog).findByRole('option', { name: 'Tesouro IPCA+ 2035' })
-  await user.type(within(dialog).getByLabelText(/^Quantidade/), '0,005')
+  await user.type(within(dialog).getByLabelText(/^Quantidade/), '1')
   await user.click(within(dialog).getByRole('button', { name: 'Registrar' }))
   expect(await within(dialog).findByRole('alert')).toHaveTextContent('A quantidade vai em centésimos de título')
 })
@@ -88,16 +125,17 @@ test('editing starts from the purchase, keeps its price and saves with PUT', asy
   expect(screen.getByLabelText('Data da compra')).toHaveValue('2025-06-02')
   expect(await screen.findByRole('option', { name: 'Tesouro Selic 2029' })).toBeInTheDocument()
   expect(screen.getByLabelText(/^Título/)).toHaveDisplayValue('Tesouro IPCA+ 2035')
-  expect(screen.getByLabelText('Preço unitário (R$)')).toHaveValue('2300')
+  expect(screen.getByLabelText(/^Valor total/)).toHaveValue('3.450,00') // 1,5 at the R$ 2.300 paid
   const units = screen.getByLabelText(/^Quantidade/)
   expect(units).toHaveValue('1,5')
   await user.clear(units)
   await user.type(units, '2')
+  expect(screen.getByLabelText(/^Valor total/)).toHaveValue('4.600,00')
   await user.click(screen.getByRole('button', { name: 'Salvar' }))
 
   await vi.waitFor(() => expect(onClose).toHaveBeenCalled())
   expect(await api.sent('PUT /treasury/1')).toEqual([
-    { kind: 'IPCA', maturity: '2035-05-15', start: '2025-06-02', quantity: '2', unit_price: '2300' },
+    { kind: 'IPCA', maturity: '2035-05-15', start: '2025-06-02', quantity: '2', unit_price: '2300.00' },
   ])
 })
 
