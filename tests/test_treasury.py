@@ -18,6 +18,7 @@ from investtrack.core.treasury import (
     daily_series,
     maturity_value,
     money_in,
+    price_changes,
     sale_valuations,
     status,
     valuations,
@@ -369,3 +370,32 @@ def test_a_matured_selic_does_not_use_the_custody_exemption():
     both = valuations({1: gone, 2: new}, prices, date(2026, 6, 1))[2]
     assert alone.custody == 0
     assert both.custody == 0
+
+
+def test_educa_and_renda_are_named_by_the_year_payments_start():
+    # The file's maturity is the last of the monthly payments: Educa+ pays 5
+    # years (60 months), Renda+ 20 years (240 months), from January of the
+    # year in the product's name.
+    assert Title(TitleKind.EDUCA, date(2030, 12, 15)).label == "Tesouro Educa+ 2026"
+    assert Title(TitleKind.RENDA, date(2049, 12, 15)).label == "Tesouro Renda+ 2030"
+    assert Title(TitleKind.IPCA, date(2035, 5, 15)).label == "Tesouro IPCA+ 2035"
+
+
+def test_price_changes_over_a_day_a_month_and_a_year():
+    points = [
+        (date(2025, 6, 2), Decimal("800")),  # more than a year before: the 12 months use it
+        (date(2025, 12, 1), Decimal("900")),
+        (date(2026, 5, 4), Decimal("950")),  # exactly 30 days before
+        (date(2026, 6, 2), Decimal("990")),
+        (date(2026, 6, 3), Decimal("1000")),
+    ]
+    changes = price_changes(points)
+    assert round(changes["day"], 4) == Decimal("1.0101")  # 1000 / 990 - 1, %
+    assert round(changes["month"], 4) == Decimal("5.2632")  # 1000 / 950
+    assert changes["year"] == Decimal("25")  # 1000 / 800
+
+
+def test_price_changes_unknown_without_enough_history():
+    assert price_changes([]) == {"day": None, "month": None, "year": None}
+    one = price_changes([(date(2026, 6, 3), Decimal("1000"))])
+    assert one == {"day": None, "month": None, "year": None}

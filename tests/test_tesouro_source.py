@@ -69,8 +69,8 @@ def test_unreadable_row_raises():
     [
         (TitleKind.IPCA, date(2035, 5, 15), "Tesouro IPCA+ 2035"),
         (TitleKind.PREFIXADO_JS, date(2029, 1, 1), "Tesouro Prefixado com Juros Semestrais 2029"),
-        (TitleKind.RENDA, date(2049, 12, 15), "Tesouro Renda+ 2049"),
-        (TitleKind.EDUCA, date(2030, 12, 15), "Tesouro Educa+ 2030"),
+        (TitleKind.RENDA, date(2049, 12, 15), "Tesouro Renda+ 2030"),
+        (TitleKind.EDUCA, date(2030, 12, 15), "Tesouro Educa+ 2026"),
         (TitleKind.SELIC, date(2029, 3, 1), "Tesouro Selic 2029"),
     ],
 )

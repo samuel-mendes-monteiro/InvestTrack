@@ -340,10 +340,29 @@ class TreasuryOut(BaseModel):
     net: Money | None
     gross_return: Money | None = Field(description="Gross return since the purchase, %")
     maturity_value: Money | None = Field(description="Tesouro Prefixado: R$ 1,000 per unit")
+    price: Money | None = Field(description="The buy-back price per unit the value uses")
     sales: list[TreasurySaleOut]
     coupons: list[CouponOut]
     broker_cnpj: str | None = Field(description="The broker's CNPJ, for the IRPF report")
     wallet_id: int | None = Field(description="Goal wallet; null for Geral")
+
+
+class TreasuryPricePoint(BaseModel):
+    date: date
+    pu_sell: Money = Field(description="Buy-back price per unit")
+    rate_sell: Decimal | None = Field(description="The rate behind it, % a year")
+
+
+class TreasuryChangesOut(BaseModel):
+    day: Money | None = Field(description="% since the day before")
+    month: Money | None = Field(description="% in 30 days")
+    year: Money | None = Field(description="% in 12 months")
+
+
+class TreasuryHistoryOut(BaseModel):
+    label: str
+    points: list[TreasuryPricePoint]
+    changes: TreasuryChangesOut
 
 
 class TreasuryTitleOut(BaseModel):

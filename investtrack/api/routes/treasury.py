@@ -1,24 +1,41 @@
 """Tesouro Direto: purchases, sales, and the titles on sale for the form."""
 
-from datetime import date
+from datetime import date, timedelta
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, Query, status
 
-from investtrack.api.deps import MarketDep, SessionDep, UserDep, WalletDep, check_wallet
+from investtrack.api.deps import (
+    MarketDep,
+    SessionDep,
+    TodayDep,
+    UserDep,
+    WalletDep,
+    check_wallet,
+)
 from investtrack.api.errors import api_error
 from investtrack.api.schemas import (
     ErrorOut,
     IssuerCnpjIn,
     PastDate,
+    TreasuryChangesOut,
     TreasuryCreate,
+    TreasuryHistoryOut,
     TreasuryOut,
+    TreasuryPricePoint,
     TreasurySaleIn,
     TreasuryTitleOut,
     WalletTargetIn,
 )
 from investtrack.api.views import list_treasury, sync_treasury
-from investtrack.core.treasury import Sale, SaleTooLargeError, Title, Treasury
+from investtrack.core.treasury import (
+    Sale,
+    SaleTooLargeError,
+    Title,
+    TitleKind,
+    Treasury,
+    price_changes,
+)
 from investtrack.storage import treasury as repo
 from investtrack.storage.market_data import MarketDataSource
 
@@ -72,6 +89,32 @@ def titles(
             )
         )
     return result
+
+
+@router.get("/history")
+def history(
+    user: UserDep,  # only logged-in users
+    market: MarketDep,
+    kind: TitleKind,
+    maturity: date,
+    since: date,
+    today: TodayDep,
+) -> TreasuryHistoryOut:
+    """One title's buy-back price since a day, and how it moved in a day, 30 days and a year."""
+    title = Title(kind, maturity)
+    # The changes look a year back whatever `since` is: one query from then.
+    start = min(since, today - timedelta(days=400))
+    rows = market.treasury_history(title, start)
+    points = [(r.day, r.pu_sell) for r in rows]
+    return TreasuryHistoryOut(
+        label=title.label,
+        points=[
+            TreasuryPricePoint(date=r.day, pu_sell=r.pu_sell, rate_sell=r.rate_sell)
+            for r in rows
+            if r.day >= since
+        ],
+        changes=TreasuryChangesOut(**price_changes(points)),
+    )
 
 
 @router.get("")

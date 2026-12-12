@@ -3411,6 +3411,53 @@
         "title": "TitleKind",
         "type": "string"
       },
+      "TreasuryChangesOut": {
+        "properties": {
+          "day": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "% since the day before",
+            "title": "Day"
+          },
+          "month": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "% in 30 days",
+            "title": "Month"
+          },
+          "year": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "% in 12 months",
+            "title": "Year"
+          }
+        },
+        "required": [
+          "day",
+          "month",
+          "year"
+        ],
+        "title": "TreasuryChangesOut",
+        "type": "object"
+      },
       "TreasuryCreate": {
         "properties": {
           "kind": {
@@ -3481,6 +3528,31 @@
           "unit_price"
         ],
         "title": "TreasuryCreate",
+        "type": "object"
+      },
+      "TreasuryHistoryOut": {
+        "properties": {
+          "changes": {
+            "$ref": "#/components/schemas/TreasuryChangesOut"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/TreasuryPricePoint"
+            },
+            "title": "Points",
+            "type": "array"
+          }
+        },
+        "required": [
+          "label",
+          "points",
+          "changes"
+        ],
+        "title": "TreasuryHistoryOut",
         "type": "object"
       },
       "TreasuryOut": {
@@ -3621,6 +3693,18 @@
             ],
             "title": "Net"
           },
+          "price": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The buy-back price per unit the value uses",
+            "title": "Price"
+          },
           "principal": {
             "description": "Paid for the units still held",
             "title": "Principal",
@@ -3701,12 +3785,46 @@
           "net",
           "gross_return",
           "maturity_value",
+          "price",
           "sales",
           "coupons",
           "broker_cnpj",
           "wallet_id"
         ],
         "title": "TreasuryOut",
+        "type": "object"
+      },
+      "TreasuryPricePoint": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "pu_sell": {
+            "description": "Buy-back price per unit",
+            "title": "Pu Sell",
+            "type": "string"
+          },
+          "rate_sell": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rate behind it, % a year",
+            "title": "Rate Sell"
+          }
+        },
+        "required": [
+          "date",
+          "pu_sell",
+          "rate_sell"
+        ],
+        "title": "TreasuryPricePoint",
         "type": "object"
       },
       "TreasurySaleIn": {
@@ -6868,6 +6986,68 @@
           }
         },
         "summary": "Create Treasury",
+        "tags": [
+          "tesouro"
+        ]
+      }
+    },
+    "/api/treasury/history": {
+      "get": {
+        "description": "One title's buy-back price since a day, and how it moved in a day, 30 days and a year.",
+        "operationId": "history_api_treasury_history_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/TitleKind"
+            }
+          },
+          {
+            "in": "query",
+            "name": "maturity",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Maturity",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "since",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Since",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TreasuryHistoryOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "History",
         "tags": [
           "tesouro"
         ]

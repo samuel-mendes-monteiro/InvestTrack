@@ -48,7 +48,7 @@ maturity date (the file stops a few days before it).
 
 from bisect import bisect_left, bisect_right
 from collections import defaultdict
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, timedelta
 from decimal import Decimal
@@ -83,6 +83,9 @@ _NAMES = {
     TitleKind.EDUCA: "Tesouro Educa+",
 }
 
+# Years of monthly payments after the first, for the titles that pay them.
+_PAYMENT_YEARS = {TitleKind.EDUCA: 4, TitleKind.RENDA: 19}
+
 
 @dataclass(frozen=True, order=True)
 class Title:
@@ -96,7 +99,9 @@ class Title:
 
     @property
     def label(self) -> str:
-        return f"{_NAMES[self.kind]} {self.maturity.year}"
+        """The name on the Tesouro's site. Educa+ and Renda+ are named by the
+        year their monthly payments start; the file's maturity is the last one."""
+        return f"{_NAMES[self.kind]} {self.maturity.year - _PAYMENT_YEARS.get(self.kind, 0)}"
 
 
 def _decimal(value, field: str) -> None:
@@ -557,3 +562,31 @@ def money_in(investments: Mapping[int, Treasury], prices: Prices, today: date) -
                 total -= held * price
     total -= sum((c.gross for c in coupons(investments, prices, today)), ZERO)
     return total
+
+
+# --- price changes -------------------------------------------------------------
+
+
+def price_changes(points: Sequence[tuple[date, Decimal]]) -> dict[str, Decimal | None]:
+    """How much the buy-back price moved, in %: since the day before, in 30 days
+    and in 12 months, each against the last price on or before that day.
+
+    `points` are (day, price), oldest first. None where the history is too short.
+    """
+    if not points:
+        return {"day": None, "month": None, "year": None}
+    days = [d for d, _ in points]
+    last_day, last = points[-1]
+
+    def since(ref: date) -> Decimal | None:
+        i = bisect_right(days, ref)
+        if i == 0:
+            return None
+        before = points[i - 1][1]
+        return (last / before - 1) * 100
+
+    return {
+        "day": (last / points[-2][1] - 1) * 100 if len(points) > 1 else None,
+        "month": since(last_day - timedelta(days=30)),
+        "year": since(last_day - timedelta(days=365)),
+    }

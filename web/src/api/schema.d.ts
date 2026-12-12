@@ -831,6 +831,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/treasury/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * History
+         * @description One title's buy-back price since a day, and how it moved in a day, 30 days and a year.
+         */
+        get: operations["history_api_treasury_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/treasury/titles": {
         parameters: {
             query?: never;
@@ -2421,6 +2441,24 @@ export interface components {
          * @enum {string}
          */
         TitleKind: "SELIC" | "PREFIXADO" | "PREFIXADO_JS" | "IPCA" | "IPCA_JS" | "RENDA" | "EDUCA";
+        /** TreasuryChangesOut */
+        TreasuryChangesOut: {
+            /**
+             * Day
+             * @description % since the day before
+             */
+            day: string | null;
+            /**
+             * Month
+             * @description % in 30 days
+             */
+            month: string | null;
+            /**
+             * Year
+             * @description % in 12 months
+             */
+            year: string | null;
+        };
         /** TreasuryCreate */
         TreasuryCreate: {
             kind: components["schemas"]["TitleKind"];
@@ -2453,6 +2491,14 @@ export interface components {
              * @description Goal wallet; null for Geral. Ignored when editing
              */
             wallet_id?: number | null;
+        };
+        /** TreasuryHistoryOut */
+        TreasuryHistoryOut: {
+            changes: components["schemas"]["TreasuryChangesOut"];
+            /** Label */
+            label: string;
+            /** Points */
+            points: components["schemas"]["TreasuryPricePoint"][];
         };
         /** TreasuryOut */
         TreasuryOut: {
@@ -2510,6 +2556,11 @@ export interface components {
             /** Net */
             net: string | null;
             /**
+             * Price
+             * @description The buy-back price per unit the value uses
+             */
+            price: string | null;
+            /**
              * Principal
              * @description Paid for the units still held
              */
@@ -2543,6 +2594,24 @@ export interface components {
              * @description Goal wallet; null for Geral
              */
             wallet_id: number | null;
+        };
+        /** TreasuryPricePoint */
+        TreasuryPricePoint: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /**
+             * Pu Sell
+             * @description Buy-back price per unit
+             */
+            pu_sell: string;
+            /**
+             * Rate Sell
+             * @description The rate behind it, % a year
+             */
+            rate_sell: string | null;
         };
         /** TreasurySaleIn */
         TreasurySaleIn: {
@@ -4648,6 +4717,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    history_api_treasury_history_get: {
+        parameters: {
+            query: {
+                kind: components["schemas"]["TitleKind"];
+                maturity: string;
+                since: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TreasuryHistoryOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };

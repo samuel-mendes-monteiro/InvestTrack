@@ -342,6 +342,17 @@ def test_treasury_titles_on_a_day(engine):
     assert m.treasury_titles(date(2026, 1, 1)) == []
 
 
+def test_treasury_history_of_one_title(engine):
+    m = market(engine, fake_cotahist())
+    m.sync(date(2026, 11, 12), prices=False, treasury=True)
+    history = m.treasury_history(SELIC, date(2026, 11, 13))
+    assert [(r.day, r.pu_sell) for r in history] == [(date(2026, 11, 13), Decimal("17005"))]
+    assert [r.day for r in m.treasury_history(SELIC, date(2026, 1, 1))] == [
+        date(2026, 11, 12),
+        date(2026, 11, 13),
+    ]
+
+
 def test_treasury_quote_uses_last_day_before(engine):
     m = market(engine, fake_cotahist())
     m.sync(date(2026, 11, 12), prices=False, treasury=True)

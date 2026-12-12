@@ -66,6 +66,7 @@ def test_create_treasury_and_value_it(client):
     assert Decimal(body["net"]) < Decimal("1180")
     assert body["rate"] == "13.65"  # the file's rate on the purchase day
     assert body["maturity_value"] == "2000.00"
+    assert body["price"] == "590.00"  # the buy-back price the value uses
     assert body["sales"] == [] and body["coupons"] == []
     assert client.get("/treasury").json() == [body]
 
@@ -250,3 +251,21 @@ def test_declaration_lists_treasury(client):
     assert line["name"] == "Tesouro Prefixado 2031"
     [warning] = [w for w in body["warnings"] if w["code"] == "MISSING_CNPJ"]
     assert warning["treasury_ids"] == [created["id"]]
+
+
+def test_price_history_of_a_title(client):
+    params = {"kind": "PREFIXADO", "maturity": "2031-01-01", "since": "2026-03-03"}
+    body = client.get("/treasury/history", params=params).json()
+    assert body["label"] == "Tesouro Prefixado 2031"
+    assert body["points"] == [
+        {"date": "2026-03-03", "pu_sell": "585.00", "rate_sell": None},
+        {"date": "2026-03-04", "pu_sell": "590.00", "rate_sell": None},
+    ]
+    assert body["changes"]["day"] == "0.85"  # 590 / 585 - 1
+    assert body["changes"]["month"] is None and body["changes"]["year"] is None
+
+
+def test_history_of_an_unknown_title_is_empty(client):
+    params = {"kind": "SELIC", "maturity": "2099-03-01", "since": "2026-01-01"}
+    body = client.get("/treasury/history", params=params).json()
+    assert body["points"] == [] and body["changes"]["day"] is None

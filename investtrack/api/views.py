@@ -251,6 +251,7 @@ def treasury_out(
         net=v.net if v else None,
         gross_return=v.gross_return if v and v.principal else None,
         maturity_value=maturity_value(investment, today),
+        price=v.gross / v.quantity if v and v.quantity else None,
         sales=[
             TreasurySaleOut(
                 id=r.id,

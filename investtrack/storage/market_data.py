@@ -67,6 +67,7 @@ class MarketDataSource(Protocol):
         self, titles: set[Title], start: date
     ) -> dict[Title, dict[date, Decimal]]: ...
     def treasury_quote(self, title: Title, day: date) -> TreasuryPriceRow | None: ...
+    def treasury_history(self, title: Title, start: date) -> list[TreasuryPriceRow]: ...
     def treasury_titles(self, day: date) -> list[Title]: ...
 
 
@@ -412,6 +413,21 @@ class MarketData:
                     result[title][day] = price
         return dict(result)
 
+    def treasury_history(self, title: Title, start: date) -> list[TreasuryPriceRow]:
+        """One title's prices from `start`, oldest first (days with a buy-back price)."""
+        with Session(self._engine) as session:
+            rows = session.scalars(
+                select(TreasuryPrice)
+                .where(
+                    TreasuryPrice.kind == title.kind,
+                    TreasuryPrice.maturity == title.maturity,
+                    TreasuryPrice.date >= start,
+                    TreasuryPrice.pu_sell.is_not(None),
+                )
+                .order_by(TreasuryPrice.date)
+            )
+            return [_row(r) for r in rows]
+
     def treasury_quote(self, title: Title, day: date) -> TreasuryPriceRow | None:
         with Session(self._engine) as session:
             row = session.scalars(
@@ -509,6 +525,10 @@ class StaticMarketData:
             if t in titles
         }
         return {t: by_day for t, by_day in result.items() if by_day}
+
+    def treasury_history(self, title: Title, start: date) -> list[TreasuryPriceRow]:
+        rows = self._treasury.get(title, {})
+        return [rows[d] for d in sorted(rows) if d >= start and rows[d].pu_sell is not None]
 
     def treasury_quote(self, title: Title, day: date) -> TreasuryPriceRow | None:
         days = [d for d in self._treasury.get(title, {}) if d <= day]
