@@ -1,5 +1,19 @@
 {
   "skills": {
+    "avoid-ai-design": {
+      "commit": "2cac8120da96b10101b38b4a3941ae3d781e6326",
+      "computedHash": "491e2fafdf80b0e3843eae040bdaa4ae562cfd8291f3f3c1bb6a0a7fd659e805",
+      "skillPath": "SKILL.md",
+      "source": "funboy322/avoid-ai-design",
+      "sourceType": "github"
+    },
+    "frontend-design": {
+      "commit": "c82f95bc9d46711013adb11f692bcd915f559ce0",
+      "computedHash": "83485963700bcf11d5bf78118facb301676b69d918fee2e45a95e7f1a2840f6c",
+      "skillPath": "skills/frontend-design/SKILL.md",
+      "source": "anthropics/skills",
+      "sourceType": "github"
+    },
     "remotion-best-practices": {
       "commit": "95b307d6c8b2de01548b5c8f8a1e396c18c83bbd",
       "computedHash": "f4dfae9c1b7d3ae4af86983b706fbbeb539e9b771927d86daf0541d55186135e",
