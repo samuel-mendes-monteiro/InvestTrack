@@ -19,12 +19,10 @@ h2 {
 }
 
 .metric-label {
-  margin-bottom: 2px;
+  margin-bottom: 4px;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 500;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
 }
 
 .metric-value {
@@ -71,10 +69,8 @@ table.data td {
 
 table.data thead th {
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 500;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
 }
 
 table.data tbody th {
@@ -139,9 +135,18 @@ label.inline {
   display: flex;
   align-items: flex-start;
   justify-content: center;
-  padding: 10vh 16px 48px;
+  /* svh, not vh: the gap above a dialog stays put while a phone's address
+     bar slides in and out. */
+  padding: 10svh 16px 48px;
   overflow-y: auto;
   background: rgb(0 0 0 / 0.55);
+  animation: fade-in var(--dur-2) var(--ease-out);
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
 }
 
 .grid2 {
@@ -364,18 +369,16 @@ ul.small {
 
 /* The API reports progress file by file, every few seconds: glide between
    the steps instead of jumping. */
+/* The fill is always full width and scaled down from the left: a transform
+   glides on the compositor, where animating width would lay the page out again
+   on every frame. The track's overflow and radius round its ends. */
 .progress-fill {
-  display: block; /* the goal's fill is a <span>: inline, it would ignore its width */
+  display: block; /* the goal's fill is a <span>: inline, it would ignore its size */
+  width: 100%;
   height: 100%;
-  border-radius: inherit;
   background: var(--accent);
-  transition: width 0.6s ease-out;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .progress-fill {
-    transition: none;
-  }
+  transform-origin: left center;
+  transition: transform 0.6s var(--ease-out);
 }
 
 .center {
@@ -443,8 +446,7 @@ a.button.large {
 .app {
   display: grid;
   grid-template-columns: 232px minmax(0, 1fr);
-  min-height: 100vh;
-  min-height: 100dvh;
+  min-height: 100svh;
 }
 
 .sidebar {
@@ -453,11 +455,12 @@ a.button.large {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  /* Exactly the visible window, padding included, so the account at the foot
-     always shows. dvh: on Safari 100vh can be taller than what shows. */
+  /* The visible window, padding included, so the account at the foot always
+     shows. svh is the window with the browser's bars expanded: never taller
+     than what shows, and it doesn't change size, so nothing jumps when the
+     bars slide in and out (vh can be taller than what shows on Safari). */
   box-sizing: border-box;
-  height: 100vh;
-  height: 100dvh;
+  height: 100svh;
   padding: 16px 12px;
   overflow-y: auto;
   border-right: 1px solid var(--border);
@@ -483,6 +486,16 @@ a.button.large {
   color: var(--muted);
   text-decoration: none;
   white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* The icon leans toward the page it opens: a 2px nudge, on the compositor. */
+.app-nav a .icon {
+  transition: transform var(--dur-1) var(--ease-out);
+}
+
+.app-nav a:hover .icon {
+  transform: translateX(2px);
 }
 
 .app-nav a .icon {
@@ -659,21 +672,14 @@ a.button.large {
     transform: translateX(100%);
     visibility: hidden;
     transition:
-      transform 0.2s ease,
-      visibility 0s linear 0.2s;
+      transform var(--dur-2) var(--ease-out),
+      visibility 0s linear var(--dur-2);
   }
 
   .app-nav.open {
     transform: none;
     visibility: visible;
-    transition: transform 0.2s ease;
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .app-nav,
-    .app-nav.open {
-      transition: none;
-    }
+    transition: transform var(--dur-2) var(--ease-out);
   }
 
   .nav-close {
@@ -693,6 +699,7 @@ a.button.large {
     inset: 0;
     z-index: 25; /* above the top bar (10) */
     background: rgb(0 0 0 / 0.55);
+    animation: fade-in var(--dur-2) var(--ease-out);
   }
 
   .content-header {

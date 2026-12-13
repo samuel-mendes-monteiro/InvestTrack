@@ -8,6 +8,16 @@
   border-radius: 12px;
   background: var(--bg);
   box-shadow: var(--shadow-float);
+  animation: modal-in var(--dur-2) var(--ease-out);
+}
+
+/* A dialog settles into place: it rises 6px as it fades in, under the
+   backdrop's own fade. */
+@keyframes modal-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
 }
 
 @media (prefers-color-scheme: dark) {
@@ -34,8 +44,8 @@
 .modal-close {
   display: inline-grid;
   place-items: center;
-  width: 30px;
-  height: 30px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border: none;
   color: var(--muted);
@@ -70,10 +80,8 @@
 .modal-body h3 {
   margin: 0;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 500;
-  letter-spacing: 0.05em;
-  text-transform: uppercase;
 }
 
 /* The buttons that end a dialog sit in a footer across its whole width. */
@@ -95,7 +103,7 @@
 
 .modal.confirm {
   width: min(400px, 100%);
-  animation: confirm-in 120ms ease-out;
+  animation-name: confirm-in;
 }
 
 .modal.confirm p {
@@ -103,16 +111,11 @@
   color: var(--muted);
 }
 
+/* A question pops rather than rises: it is centred, with nothing to rise from. */
 @keyframes confirm-in {
   from {
     opacity: 0;
-    transform: scale(0.96);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .modal.confirm {
-    animation: none;
+    transform: scale(0.97);
   }
 }
 
@@ -167,6 +170,34 @@
 
 .notes li + li {
   margin-top: 4px;
+}
+
+/* A thumb's target for the close button, the same size as every other control. */
+@media (pointer: coarse) {
+  .modal-close {
+    width: 44px;
+    height: 44px;
+    margin-right: -8px;
+  }
+}
+
+/* Phones: less padding around a dialog's content, so fields keep their width. */
+@media (max-width: 480px) {
+  .modal-head {
+    padding: 10px 12px 10px 16px;
+  }
+
+  .modal-body {
+    padding: 16px 16px 20px;
+  }
+
+  .modal-body > .actions:last-child,
+  .modal-body > form > .actions:last-child,
+  .modal-body > .stack > form > .actions:last-child,
+  .modal-body > .stack > .actions:last-child {
+    margin: 8px -16px -20px;
+    padding: 12px 16px;
+  }
 }
 
 @media (max-width: 640px) {

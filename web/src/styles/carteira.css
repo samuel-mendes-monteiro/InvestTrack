@@ -85,8 +85,47 @@
   border: none;
 }
 
+/* The hero and the figures under it: a hairline between the page's one big
+   number and the row that breaks it down. */
+.portfolio-figures > .metrics {
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+/* Phones: two figures a row instead of one tall column of five. */
+@media (max-width: 640px) {
+  .portfolio .metrics,
+  .page .metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+  }
+}
+
+/* Wide screens: the figures on one line, each column parted by a hairline,
+   so the numbers line up like a ledger. Every page has at most four. */
+@media (min-width: 1024px) {
+  .portfolio .metrics,
+  .page .metrics {
+    grid-template-columns: none;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    gap: 0;
+  }
+
+  .portfolio .metric + .metric,
+  .page .metric + .metric {
+    padding-left: 20px;
+    border-left: 1px solid var(--border);
+  }
+
+  .portfolio .metric:not(:last-child),
+  .page .metric:not(:last-child) {
+    padding-right: 20px;
+  }
+}
+
 .metric-hero .metric-label {
-  font-size: 11px;
+  font-size: 13px;
 }
 
 .metric-hero .metric-value {
@@ -230,17 +269,15 @@ table.positions .value {
   font-variant-numeric: tabular-nums;
 }
 
-/* Same small uppercase label as the figures above the charts. */
+/* Same small label as the figures above the charts. */
 .donut-center .donut-label {
   max-width: 128px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--muted);
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 500;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .donut-center .donut-figure {
@@ -257,7 +294,7 @@ table.positions .value {
 .donut-slice {
   cursor: pointer;
   outline: none;
-  transition: fill-opacity 0.15s;
+  transition: opacity var(--dur-1) var(--ease-out);
 }
 
 /* The legend: hairline rows, name on the left, share and amount on the right. */
@@ -274,7 +311,7 @@ table.positions .value {
 
 .portfolio .legend tr {
   cursor: default;
-  transition: opacity 0.15s;
+  transition: opacity var(--dur-1) var(--ease-out);
 }
 
 .portfolio .legend tr:hover td {
@@ -355,11 +392,17 @@ table.positions .value {
   padding: 18px;
   text-align: left;
   font-weight: 400;
-  transition: border-color 0.15s, transform 0.15s;
+  transition: transform var(--dur-1) var(--ease-out);
 }
 
-.welcome-way:hover {
+/* The outline darkens at once; only the lift is animated. */
+.welcome-way:hover:not(:disabled) {
   border-color: var(--muted);
+  transform: translateY(-1px);
+}
+
+.welcome-way:active:not(:disabled) {
+  transform: scale(0.99);
 }
 
 .welcome-way strong {

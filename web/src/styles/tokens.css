@@ -39,6 +39,12 @@
   --shadow-float: 0 4px 12px rgb(0 0 0 / 0.08), 0 1px 3px rgb(0 0 0 / 0.06);
   --shadow: none;
 
+  /* Motion: short, decelerating, and only on transform and opacity, which the
+     compositor animates without layout or paint, so it holds 60 fps. */
+  --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --dur-1: 120ms; /* hover, press, small menus */
+  --dur-2: 200ms; /* dialogs, the drawer, progress */
+
   font: 14px/1.5 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   font-feature-settings: 'cv11', 'ss01'; /* Inter's straight-sided digits and simpler a */
   -webkit-font-smoothing: antialiased;
