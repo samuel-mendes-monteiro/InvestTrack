@@ -37,7 +37,7 @@ export function ChartLoading({
           aria-valuemax={100}
           aria-valuenow={percent}
         >
-          <div className="progress-fill" style={{ width: `${percent}%` }} />
+          <div className="progress-fill" style={{ transform: `scaleX(${percent / 100})` }} />
         </div>
       </div>
     </div>

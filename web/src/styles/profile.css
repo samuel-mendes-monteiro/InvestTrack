@@ -52,6 +52,16 @@
   border-radius: var(--radius-panel);
   background: var(--surface);
   box-shadow: var(--shadow-float);
+  transform-origin: bottom left;
+  animation: account-in var(--dur-1) var(--ease-out);
+}
+
+/* It opens upward from the account, so it rises instead of dropping. */
+@keyframes account-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98) translateY(2px);
+  }
 }
 
 .account-panel .account-email {
@@ -106,6 +116,8 @@
     bottom: auto;
     left: auto;
     right: 12px;
+    transform-origin: top right;
+    animation-name: float-in; /* it drops from the bar here */
   }
 }
 

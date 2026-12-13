@@ -3,7 +3,7 @@
 /* One centred column on the page's own background: no box around the form. */
 .narrow {
   max-width: 360px;
-  padding-top: clamp(40px, 12vh, 120px);
+  padding-top: clamp(40px, 12svh, 120px);
 }
 
 .narrow > h1 {

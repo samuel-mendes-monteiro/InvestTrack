@@ -81,6 +81,14 @@ button {
   border-radius: var(--radius);
   background: transparent;
   cursor: pointer;
+  /* Only the press moves; colours change at once, as a native control does. */
+  transition: transform var(--dur-1) var(--ease-out);
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* A press you can feel: the button gives a little under the pointer. */
+button:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 input::placeholder {
@@ -124,17 +132,38 @@ button.primary:hover:not(:disabled) {
 }
 
 .tabs [role='tab'] {
-  margin-bottom: -1px;
+  position: relative;
   border: none;
-  border-bottom: 2px solid transparent;
   border-radius: 0;
   color: var(--muted);
 }
 
+/* The underline is its own layer, drawn from the centre with a transform, so
+   switching tabs animates without touching layout. It sits on the tabs'
+   hairline, 2px over it. */
+.tabs [role='tab']::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: -1px;
+  left: 0;
+  height: 2px;
+  background: var(--text);
+  transform: scaleX(0);
+  transition: transform var(--dur-2) var(--ease-out);
+}
+
+.tabs [role='tab']:active:not(:disabled) {
+  transform: none; /* the underline moves instead */
+}
+
 .tabs [role='tab'][aria-selected='true'] {
-  border-bottom-color: var(--text);
   color: var(--text);
   font-weight: 600;
+}
+
+.tabs [role='tab'][aria-selected='true']::after {
+  transform: scaleX(1);
 }
 
 /* A notice: a coloured rule on the left over a quiet background; the text
@@ -190,6 +219,8 @@ button.primary:hover:not(:disabled) {
   border-radius: var(--radius-panel);
   background: var(--surface);
   box-shadow: var(--shadow-float);
+  transform-origin: top center;
+  animation: float-in var(--dur-1) var(--ease-out);
 }
 
 .combobox-list li {
@@ -203,4 +234,57 @@ button.primary:hover:not(:disabled) {
 
 .combobox-list li[aria-selected='true'] {
   background: var(--raised);
+}
+
+/* --- motion ---------------------------------------------------------------- */
+
+/* Anything that floats (menus, suggestion lists) grows in from its anchor. */
+@keyframes float-in {
+  from {
+    opacity: 0;
+    transform: scale(0.98) translateY(-2px);
+  }
+}
+
+/* Whoever asked for less motion gets none: every animation and transition
+   finishes at once, wherever it was declared. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+  }
+}
+
+/* --- touch ----------------------------------------------------------------- */
+
+/* A finger needs a bigger target than a cursor: 44px, Apple's and WCAG's
+   comfortable size. Fields go to 16px text too, or iOS zooms in on focus. */
+@media (pointer: coarse) {
+  button,
+  a.button,
+  input:not([type='checkbox'], [type='radio']),
+  select {
+    min-height: 44px;
+  }
+
+  input,
+  select {
+    font-size: 16px;
+  }
+
+  .combobox-list li {
+    padding: 12px 10px;
+  }
+
+  /* Inside table rows and running text, a full 44px would double the row:
+     these keep a smaller target, still well over WCAG's 24px minimum. */
+  .row-actions button,
+  .row-actions select,
+  button.copy {
+    min-height: 36px;
+  }
 }

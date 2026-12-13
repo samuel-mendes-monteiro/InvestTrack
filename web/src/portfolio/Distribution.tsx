@@ -66,7 +66,7 @@ export function Distribution({ slices }: { slices: Slice[] }) {
               <Sector
                 {...props}
                 outerRadius={props.index === active ? OUTER + GROW : OUTER}
-                fillOpacity={faded(props.index) ? 0.35 : 1}
+                opacity={faded(props.index) ? 0.35 : 1}
                 className="donut-slice"
               />
             )}

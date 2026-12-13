@@ -33,7 +33,7 @@ export function GoalProgress({ wallet }: { wallet: Wallet }) {
         aria-valuemax={100}
         aria-valuenow={wallet.progress == null ? undefined : barPercent(wallet.progress)}
       >
-        <span className="progress-fill" style={{ width: `${barPercent(wallet.progress)}%` }} />
+        <span className="progress-fill" style={{ transform: `scaleX(${barPercent(wallet.progress) / 100})` }} />
       </span>
       <span className="goal-line">
         {wallet.current == null ? (

@@ -46,6 +46,19 @@
   }
 }
 
+/* The smallest phones: the logo and both buttons only fit on one line with
+   tighter buttons (at 320px they ran 5px past the window). */
+@media (max-width: 380px) {
+  .public-nav {
+    gap: 6px;
+    padding: 10px 12px;
+  }
+
+  .public-nav a.button {
+    padding: 6px 10px;
+  }
+}
+
 .hero {
   display: grid;
   align-items: center;
@@ -63,10 +76,8 @@
 .eyebrow {
   margin: 0 0 16px;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 500;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
 }
 
 .hero h1 {
@@ -171,10 +182,8 @@
   padding-bottom: 8px;
   border-bottom: 1px solid var(--border);
   color: var(--muted);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
 .feature h4 {
@@ -315,4 +324,21 @@
   border: 1px solid var(--border);
   border-radius: 12px;
   background: #000;
+}
+
+/* The page's one entrance: the hero's text, then its preview, fade in once on
+   load. Nothing else on the page moves by itself. */
+.hero > * {
+  animation: hero-in 480ms var(--ease-out) both;
+}
+
+.hero > :nth-child(2) {
+  animation-delay: 80ms;
+}
+
+@keyframes hero-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
 }
