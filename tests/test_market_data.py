@@ -178,6 +178,16 @@ def test_cdi_is_fetched_again_when_the_start_moves_back(engine):
     assert "CDI" in m.missing(date(2025, 6, 2))  # loaded today, but not that far back
 
 
+def test_cdi_refresh_with_a_later_start_leaves_no_gap(engine):
+    # The Tesouro form asks for today's titles: a sync from today must still
+    # fetch the CDI from the newest rate stored, or the days between go missing
+    # for every user until the next day (and the CDI looks loaded meanwhile).
+    market(engine, fake_cotahist()).sync(date(2026, 10, 1), prices=False)  # CDI until Oct 1
+    later = market(engine, fake_cotahist(), today=date(2026, 11, 17))
+    later.sync(date(2026, 11, 17), prices=False)
+    later._fetch_cdi.assert_called_once_with(date(2026, 10, 1), date(2026, 11, 17))
+
+
 def test_ipca_is_downloaded_whole_and_stored(engine):
     m = market(engine, fake_cotahist())
     m.sync(date(2026, 11, 12))
