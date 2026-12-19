@@ -115,6 +115,9 @@ class MarketData:
         # One clock for "today" and for load timestamps, so tests control both.
         self._clock = clock
         self._lock = threading.Lock()
+        # The Tesouro file has its own lock: it must not wait minutes behind
+        # B3's price files, which hold `_lock` for the whole sync.
+        self._treasury_lock = threading.Lock()
         # A price asked for outside the history downloads its day during the
         # request, maybe while a sync runs: one writer at a time, so both never
         # insert the same (ticker, date).
@@ -268,23 +271,35 @@ class MarketData:
                 return
 
     def sync(self, start: date, *, prices: bool = True, treasury: bool = False) -> None:
-        """Download what is missing. Does nothing if a sync is already running."""
-        if not self._lock.acquire(blocking=False):
+        """Download what is missing. Each part already being downloaded is skipped:
+        the benchmarks and prices under `_lock`, the Tesouro file under its own."""
+        if self._lock.acquire(blocking=False):
+            try:
+                todo = self.missing(start, prices=prices)
+                self._done, self._total = 0, len(todo)
+                for period in todo:
+                    try:
+                        self._load(period, start)
+                    except HistoryUnavailableError as e:
+                        log.warning("Could not load %s: %s", period, e)
+                    self._done += 1  # a failed file is done too: it waits for the next sync
+            finally:
+                self._done = self._total = 0
+                self._lock.release()
+        if treasury:
+            self._sync_treasury(start)
+
+    def _sync_treasury(self, start: date) -> None:
+        if not self._treasury_lock.acquire(blocking=False):
             return
         try:
-            todo = self.missing(start, prices=prices, treasury=treasury)
-            self._done, self._total = 0, len(todo)
-            for period in todo:
-                try:
-                    self._load(period, start)
-                except HistoryUnavailableError as e:
-                    log.warning("Could not load %s: %s", period, e)
-                    if period == TESOURO:
-                        self._treasury_failed_at = self._clock()
-                self._done += 1  # a failed file is done too: it waits for the next sync
+            if TESOURO in self.missing(start, prices=False, treasury=True):
+                self._load(TESOURO, start)
+        except HistoryUnavailableError as e:
+            log.warning("Could not load %s: %s", TESOURO, e)
+            self._treasury_failed_at = self._clock()
         finally:
-            self._done = self._total = 0
-            self._lock.release()
+            self._treasury_lock.release()
 
     def _load(self, period: str, start: date) -> None:
         kind, _, key = period.partition(":")
@@ -349,8 +364,10 @@ class MarketData:
             session.commit()
 
     def _save_treasury(self, rows: list[TreasuryPriceRow], newest: date | None) -> None:
-        """Insert the days newer than the newest stored: the file always has them all."""
-        with Session(self._engine) as session:
+        """Insert the days newer than the newest stored: the file always has them all.
+        Under `_write_lock`: a price sync may be writing at the same time, and
+        SQLite takes one writer at a time."""
+        with self._write_lock, Session(self._engine) as session:
             new = [
                 {
                     "kind": r.title.kind,
