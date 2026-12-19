@@ -208,8 +208,9 @@ def list_fixed_income(
 
 
 def sync_treasury(market: MarketDataSource, start: date, background: BackgroundTasks) -> None:
-    """Download the Tesouro prices (and the IPCA, for coupons) after the response."""
-    if not market.syncing and not market.is_synced(start, prices=False, treasury=True):
+    """Download the Tesouro prices (and the IPCA, for coupons) after the response.
+    Not skipped while a price sync runs: the Tesouro file has its own lock."""
+    if not market.is_synced(start, prices=False, treasury=True):
         background.add_task(market.sync, start, prices=False, treasury=True)
 
 

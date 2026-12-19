@@ -375,3 +375,25 @@ def test_treasury_prices_are_downloaded_only_when_asked(engine):
     assert TESOURO not in m.missing(date(2026, 10, 1), prices=False)
     m.sync(date(2026, 10, 1), prices=False)
     m._fetch_treasury.assert_not_called()
+
+
+def test_treasury_is_not_held_up_by_a_running_price_sync(engine):
+    # B3's price files can take minutes; the Tesouro file must not wait for them.
+    m = market(engine, fake_cotahist())
+    m._lock.acquire()  # a price sync is running
+    try:
+        m.sync(date(2026, 11, 12), prices=False, treasury=True)
+    finally:
+        m._lock.release()
+    m._fetch_treasury.assert_called_once_with(None)
+    assert TESOURO not in m.missing(date(2026, 11, 12), prices=False, treasury=True)
+
+
+def test_treasury_sync_running_is_not_started_twice(engine):
+    m = market(engine, fake_cotahist())
+    m._treasury_lock.acquire()
+    try:
+        m.sync(date(2026, 11, 12), prices=False, treasury=True)  # returns at once
+    finally:
+        m._treasury_lock.release()
+    m._fetch_treasury.assert_not_called()
