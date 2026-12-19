@@ -327,7 +327,15 @@ class MarketData:
             year = int(key)
             self._save_series(IBOV, self._fetch_ibovespa(year), period)
         elif kind == CDI:
-            self._save_series(CDI, self._fetch_cdi(start, self._today()), period)
+            # From the newest rate stored when that is before `start`: a sync
+            # from a recent start (the Tesouro form asks for today) would
+            # otherwise mark the CDI loaded and leave the days between missing.
+            with Session(self._engine) as session:
+                newest = session.scalar(
+                    select(func.max(BenchmarkValue.date)).where(BenchmarkValue.series == CDI)
+                )
+            first = start if newest is None else min(start, newest)
+            self._save_series(CDI, self._fetch_cdi(first, self._today()), period)
         elif kind == IPCA:
             self._save_series(IPCA, self._fetch_ipca(IPCA_SINCE, self._today()), period)
         elif kind == TESOURO:
