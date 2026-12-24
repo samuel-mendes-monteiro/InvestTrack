@@ -85,15 +85,34 @@ table.data tbody tr:hover > * {
   text-align: right !important;
 }
 
+/* A row's actions are plain words, quiet until you point at one: a box around
+   each, repeated on every row, would compete with the figures. */
 .row-actions {
   display: flex;
-  gap: 6px;
+  align-items: center;
+  gap: 16px;
   justify-content: flex-end;
 }
 
-.row-actions button {
-  padding: 3px 10px;
+.row-actions button,
+.row-actions button.danger {
+  padding: 3px 0;
+  border: none;
   font-size: 0.85rem;
+  color: var(--muted);
+  white-space: nowrap;
+  text-underline-offset: 3px;
+}
+
+.row-actions button:hover:not(:disabled) {
+  background: none;
+  color: var(--text);
+  text-decoration: underline;
+}
+
+.row-actions button.danger:hover:not(:disabled) {
+  background: none;
+  color: var(--negative);
 }
 
 .toolbar {
