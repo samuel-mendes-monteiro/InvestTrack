@@ -52,10 +52,6 @@ table.ops tbody tr:hover > * {
   background: color-mix(in srgb, var(--raised) 60%, transparent);
 }
 
-.row-actions button.danger {
-  border-color: transparent;
-}
-
 .page .card > h2 {
   margin: 0 0 8px;
 }
@@ -151,11 +147,6 @@ table.ops tbody tr:hover > * {
 
   table.ops .row-actions {
     justify-content: flex-end;
-  }
-
-  table.ops .row-actions button {
-    padding: 4px 12px;
-    font-size: 0.85rem;
   }
 }
 

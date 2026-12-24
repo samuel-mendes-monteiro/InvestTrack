@@ -106,7 +106,7 @@ export function FixedIncomeCard() {
                       Editar
                     </button>
                     <button onClick={() => setOpenId(f.id)} aria-label={`Resgatar ${f.name}`}>
-                      Resgatar…
+                      Resgatar
                     </button>
                     <button
                       className="danger"

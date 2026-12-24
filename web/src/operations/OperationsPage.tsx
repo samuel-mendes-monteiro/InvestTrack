@@ -510,7 +510,7 @@ export function OperationsPage() {
                             onClick={() => setRedeemingFi(r.fi!.investment.id)}
                             aria-label={`Resgates de ${r.asset}`}
                           >
-                            Resgates…
+                            Resgates
                           </button>
                         ) : (
                           <>
